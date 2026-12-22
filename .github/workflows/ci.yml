@@ -1,0 +1,70 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    name: Lint, tipos, componentes y build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  e2e:
+    name: E2E (Playwright contra la imagen publicada de la API)
+    runs-on: ubuntu-latest
+    needs: frontend
+    env:
+      # Repositorio de la API publicado por flt-back (ver su workflow "imagen").
+      API_IMAGE: ghcr.io/${{ github.repository_owner }}/flt-back:latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Entorno de prueba
+        run: |
+          echo "API_IMAGE=$API_IMAGE" > .env
+          echo "POSTGRES_PASSWORD=ci-$(openssl rand -hex 8)" >> .env
+      - name: Levantar web, API y PostgreSQL
+        run: docker compose --env-file .env -f e2e/docker-compose.yml up -d --build --wait --wait-timeout 180
+      - name: Esperar a la API (migra la base al iniciar)
+        run: curl --retry 30 --retry-delay 2 --retry-all-errors --fail --silent http://localhost:5080/v1/salud
+      - run: npm ci
+        working-directory: e2e
+      - run: npx playwright install --with-deps chromium
+        working-directory: e2e
+      - run: npx playwright test
+        working-directory: e2e
+        env:
+          CI: "true"
+      - name: Registros si falla
+        if: failure()
+        run: docker compose --env-file .env -f e2e/docker-compose.yml logs --no-color
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: e2e/playwright-report

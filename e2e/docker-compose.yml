@@ -1,0 +1,36 @@
+# Entorno del E2E: la web se construye desde este repo; la API llega como imagen publicada por flt-back.
+#   docker compose --env-file ../.env -f docker-compose.yml up -d --build --wait
+# Localmente, construye la imagen de la API con:  docker build -t flt-api:local ../../flt-back  (y API_IMAGE=flt-api:local)
+name: flt-front-e2e
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: flt
+      POSTGRES_USER: flt
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U flt -d flt"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    image: ${API_IMAGE:?Define API_IMAGE en .env}
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__Flt: Host=postgres;Port=5432;Database=flt;Username=flt;Password=${POSTGRES_PASSWORD}
+      Database__MigrarAlIniciar: "true"
+      Cors__Origenes__0: http://localhost:3000
+    ports: ["5080:8080"]
+
+  web:
+    build:
+      context: ..
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:5080}
+    depends_on: [api]
+    ports: ["3000:3000"]
