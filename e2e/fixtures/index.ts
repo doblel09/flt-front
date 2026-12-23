@@ -1,9 +1,9 @@
 import { test as base } from "@playwright/test";
-import { EstadoPage } from "../pages/EstadoPage";
+import { StatusPage } from "../pages/StatusPage";
 
-export const test = base.extend<{ estadoPage: EstadoPage }>({
-  estadoPage: async ({ page }, use) => {
-    await use(new EstadoPage(page));
+export const test = base.extend<{ statusPage: StatusPage }>({
+  statusPage: async ({ page }, use) => {
+    await use(new StatusPage(page));
   },
 });
 
