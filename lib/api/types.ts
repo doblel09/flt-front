@@ -140,3 +140,13 @@ export type HoldDto = { id: string; date: string; start: string; end: string; ex
 export type AgendaAppointmentDto = { id: string; start: string; end: string; status: AppointmentStatus; travelAndMarginMinutes: number | null };
 export type AgendaDayDto = { date: string; closed: boolean; blocks: TimeBlockDto[]; appointments: AgendaAppointmentDto[] };
 export type AgendaDto = { from: string; to: string; days: AgendaDayDto[] };
+
+// --- archivos (011) ---
+
+export type UploadedFileDto = {
+  id: string;
+  fileName: string;
+  contentType: string;
+  size: number;
+  purpose: "CustomerPhoto" | "ProductPhoto";
+};

@@ -21,11 +21,37 @@ services:
     image: axllent/mailpit:v1.35
     ports: ["127.0.0.1:8025:8025"]
 
+  # Almacenamiento de archivos (011). Las llaves son solo de este entorno de pruebas; no protegen nada.
+  garage:
+    image: dxflrs/garage:v2.6.0
+    environment:
+      GARAGE_RPC_SECRET: "1111111111111111111111111111111111111111111111111111111111111111"
+      GARAGE_ADMIN_TOKEN: e2e-admin-token
+    volumes:
+      - ./garage/garage.toml:/etc/garage.toml:ro
+    ports: ["127.0.0.1:3900:3900"]
+
+  # Prepara Garage una vez (nodo, llave y bucket) y termina. La API espera a que acabe.
+  garage-init:
+    image: curlimages/curl:8.11.1
+    depends_on: [garage]
+    entrypoint: ["/bin/sh", "/init.sh"]
+    environment:
+      GARAGE_ADMIN_URL: http://garage:3903
+      GARAGE_ADMIN_TOKEN: e2e-admin-token
+      STORAGE_ACCESS_KEY: GK0123456789abcdef01234567
+      STORAGE_SECRET_KEY: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+      STORAGE_BUCKET: flt-files
+    volumes:
+      - ./garage/init.sh:/init.sh:ro
+    restart: "no"
+
   api:
     image: ${API_IMAGE:?Define API_IMAGE en .env}
     depends_on:
       postgres: { condition: service_healthy }
       mailpit: { condition: service_started }
+      garage-init: { condition: service_completed_successfully }
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ConnectionStrings__Flt: Host=postgres;Port=5432;Database=flt;Username=flt;Password=${POSTGRES_PASSWORD}
@@ -40,6 +66,12 @@ services:
       Web__BaseUrl: http://localhost:3000
       # Sin cuenta de Google: distancia en línea recta, solo para el E2E.
       Travel__Provider: StraightLine
+      Storage__Endpoint: http://garage:3900
+      Storage__PublicUrl: http://localhost:3900
+      Storage__Bucket: flt-files
+      Storage__AccessKey: GK0123456789abcdef01234567
+      Storage__SecretKey: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+      Storage__UrlTtlSeconds: "10" # para ver vencer un enlace sin esperar minutos
       Emails__Smtp__Host: mailpit
       Emails__Smtp__Port: "1025"
       Emails__Dispatch__IntervalSeconds: "1" # para no esperar 10 s por cada correo

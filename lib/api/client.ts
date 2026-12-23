@@ -1,4 +1,5 @@
 import type {
+  UploadedFileDto,
   ApplyRangeRequest,
   AgendaDto,
   AvailabilityDto,
@@ -200,3 +201,21 @@ export const releaseHold = (id: string) => request<void>(`/v1/visits/holds/${id}
 
 export const getAgenda = (area: AvailabilityArea, from?: string) =>
   request<AgendaDto>(`/v1/panel/agenda/${area}${from ? `?from=${from}` : ""}`);
+
+// --- archivos (011): una foto por envío ---
+
+export async function uploadPhoto(file: File): Promise<UploadedFileDto> {
+  const form = new FormData();
+  form.append("file", file);
+  let response: Response;
+  try {
+    response = await fetch(`${BASE_URL}/v1/files`, { method: "POST", credentials: "include", cache: "no-store", body: form });
+  } catch {
+    throw new ApiError("SIN_CONEXION", "No hay conexión con el servicio. Revisa tu internet e intenta de nuevo.");
+  }
+  if (!response.ok) throw await toError(response);
+  return (await response.json()) as UploadedFileDto;
+}
+
+/** La dirección que abre una foto: la API responde con un enlace temporal. */
+export const fileUrl = (id: string) => `${BASE_URL}/v1/files/${id}`;
