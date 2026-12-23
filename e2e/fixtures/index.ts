@@ -1,4 +1,5 @@
 import { test as base } from "@playwright/test";
+import { AvailabilityPage } from "../pages/AvailabilityPage";
 import { EnrollmentPage } from "../pages/EnrollmentPage";
 import { FailedEmailsPage } from "../pages/FailedEmailsPage";
 import { LoginPage } from "../pages/LoginPage";
@@ -22,6 +23,7 @@ type Fixtures = {
   recoverPage: RecoverPage;
   setPasswordPage: SetPasswordPage;
   settingsPage: SettingsPage;
+  availabilityPage: AvailabilityPage;
   /** El buzón de pruebas, ya vacío. */
   mailbox: MailboxPage;
   codes: TotpCodes;
@@ -40,6 +42,7 @@ export const test = base.extend<Fixtures>({
   recoverPage: async ({ page }, use) => use(new RecoverPage(page)),
   setPasswordPage: async ({ page }, use) => use(new SetPasswordPage(page)),
   settingsPage: async ({ page }, use) => use(new SettingsPage(page)),
+  availabilityPage: async ({ page }, use) => use(new AvailabilityPage(page)),
   mailbox: async ({}, use) => {
     const mailbox = await MailboxPage.open();
     await mailbox.clear();

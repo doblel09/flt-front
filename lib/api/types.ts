@@ -96,3 +96,15 @@ export type BusinessProfileDto = {
 export type BankAccountDto = { id: string; bank: string; number: string; holder: string; isActive: boolean };
 
 export type BankAccountRequest = { bank: string; number: string; holder: string };
+
+/** Un bloque de horas en 24 h («08:00» a «12:00»). */
+export type TimeBlockDto = { start: string; end: string };
+
+export type AvailabilityDayDto = { date: string; blocks: TimeBlockDto[] };
+
+/** El calendario de 14 días de un área (GET /v1/panel/availability/{area}). */
+export type AvailabilityDto = { from: string; to: string; days: AvailabilityDayDto[] };
+
+export type ApplyRangeRequest = { from: string; to: string; weekdays: number[]; blocks: TimeBlockDto[]; confirmReplace?: boolean };
+
+export type RangeResultDto = { daysChanged: number; availability: AvailabilityDto };

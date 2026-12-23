@@ -1,4 +1,6 @@
 import type {
+  ApplyRangeRequest,
+  AvailabilityDto,
   BankAccountDto,
   BankAccountRequest,
   BrandDto,
@@ -8,8 +10,10 @@ import type {
   FailedEmailDto,
   HealthDto,
   LoginResultDto,
+  RangeResultDto,
   RatesDto,
   SessionDto,
+  TimeBlockDto,
   UpdateRatesRequest,
   UserListItemDto,
 } from "./types";
@@ -162,3 +166,15 @@ export const createBankAccount = (body: BankAccountRequest) => request<BankAccou
 
 export const updateBankAccount = (id: string, body: BankAccountRequest & { isActive: boolean }) =>
   request<BankAccountDto>(`/v1/panel/bank-accounts/${id}`, { method: "PUT", body });
+
+// --- disponibilidad (008) ---
+
+export type AvailabilityArea = "intercom" | "electronics";
+
+export const getAvailability = (area: AvailabilityArea) => request<AvailabilityDto>(`/v1/panel/availability/${area}`);
+
+export const setAvailabilityDay = (area: AvailabilityArea, date: string, blocks: TimeBlockDto[]) =>
+  request<AvailabilityDto>(`/v1/panel/availability/${area}`, { method: "PUT", body: { date, blocks } });
+
+export const applyAvailabilityRange = (area: AvailabilityArea, body: ApplyRangeRequest) =>
+  request<RangeResultDto>(`/v1/panel/availability/${area}/range`, { method: "PUT", body });

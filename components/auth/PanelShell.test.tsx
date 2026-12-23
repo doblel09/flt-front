@@ -47,6 +47,14 @@ describe("PanelShell menu", () => {
     expect(await screen.findByTestId("panel-menu-ajustes")).toHaveAttribute("href", "/panel/ajustes");
   });
 
+  // 008: cada área publica sus horas.
+  it.each(["Administrator", "Technician", "Salesperson"])("gives %s a «Disponibilidad» entry", async (role) => {
+    getSession.mockResolvedValue(sessionOf(role));
+    renderShell();
+
+    expect(await screen.findByTestId("panel-menu-disponibilidad")).toHaveAttribute("href", "/panel/disponibilidad");
+  });
+
   it("does not show «Ajustes» to the salesperson", async () => {
     getSession.mockResolvedValue(sessionOf("Salesperson"));
     renderShell();
