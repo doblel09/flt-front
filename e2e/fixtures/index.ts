@@ -11,6 +11,7 @@ import { FailedEmailsPage } from "../pages/FailedEmailsPage";
 import { InvoicesPage } from "../pages/InvoicesPage";
 import { LoginPage } from "../pages/LoginPage";
 import { MailboxPage } from "../pages/MailboxPage";
+import { MobileReviewPage } from "../pages/MobileReviewPage";
 import { OrdersApiPage } from "../pages/OrdersApiPage";
 import { OrdersPanelPage } from "../pages/OrdersPanelPage";
 import { OrderTrackingPage } from "../pages/OrderTrackingPage";
@@ -28,6 +29,7 @@ import type { Credentials, RoleKey } from "../support/users";
 type Fixtures = {
   statusPage: StatusPage;
   site: PublicSitePage;
+  mobileReview: MobileReviewPage;
   businessApi: BusinessApiPage;
   loginPage: LoginPage;
   secondStepPage: SecondStepPage;
@@ -59,6 +61,7 @@ type Fixtures = {
 export const test = base.extend<Fixtures>({
   statusPage: async ({ page }, use) => use(new StatusPage(page)),
   site: async ({ page }, use) => use(new PublicSitePage(page)),
+  mobileReview: async ({ page }, use) => use(new MobileReviewPage(page)),
   businessApi: async ({ page }, use) => use(new BusinessApiPage(page)),
   loginPage: async ({ page }, use) => use(new LoginPage(page)),
   secondStepPage: async ({ page }, use) => use(new SecondStepPage(page)),
