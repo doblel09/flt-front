@@ -1,5 +1,6 @@
 import { Suspense, type ReactNode } from "react";
 import { BusinessProvider } from "@/lib/site/business";
+import { WhatsAppSubjectProvider } from "@/lib/site/subject";
 import { SiteFooter } from "./SiteFooter";
 import { SiteHeader } from "./SiteHeader";
 import { WhatsAppButton } from "./WhatsAppButton";
@@ -8,6 +9,7 @@ import { WhatsAppButton } from "./WhatsAppButton";
 export function SiteShell({ children }: { children: ReactNode }) {
   return (
     <BusinessProvider>
+      <WhatsAppSubjectProvider>
       <SiteHeader />
       <div className="flex flex-1 flex-col">{children}</div>
       <SiteFooter />
@@ -15,6 +17,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
       <Suspense>
         <WhatsAppButton />
       </Suspense>
+      </WhatsAppSubjectProvider>
     </BusinessProvider>
   );
 }

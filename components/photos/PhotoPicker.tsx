@@ -1,7 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { ApiError, uploadPhoto } from "@/lib/api/client";
+import { ApiError, uploadPhoto as uploadCustomerPhoto } from "@/lib/api/client";
+import type { UploadedFileDto } from "@/lib/api/types";
 import { MAX_PHOTOS, photoProblem } from "@/lib/files/photos";
 
 type Item = { key: string; name: string; file?: File; status: "uploading" | "ready" | "failed"; id?: string; error?: string };
@@ -13,12 +14,16 @@ type Props = {
   onPhotosChange?: (photos: { id: string; fileName: string }[]) => void;
   /** Fotos ya guardadas que se muestran de entrada (al volver al paso). */
   initial?: { id: string; fileName: string }[];
+  /** Cuántas fotos admite (3 por defecto; el catálogo admite 6). */
+  max?: number;
+  /** Cómo se sube cada foto (por defecto, la del cliente). */
+  upload?: (file: File) => Promise<UploadedFileDto>;
 };
 
 const GENERIC = "No pudimos subir la foto. Inténtalo de nuevo.";
 
 /** Selector de fotos (IMG-01): revisa cada una antes de enviarla, la sube sola (IMG-03) y conserva las demás si una falla. */
-export function PhotoPicker({ onChange, onPhotosChange, initial = [] }: Props) {
+export function PhotoPicker({ onChange, onPhotosChange, initial = [], max = MAX_PHOTOS, upload = uploadCustomerPhoto }: Props) {
   const start: Item[] = initial.map((p) => ({ key: p.id, name: p.fileName, status: "ready", id: p.id }));
   const [items, setItems] = useState<Item[]>(start);
   const [overflow, setOverflow] = useState(false);
@@ -36,7 +41,7 @@ export function PhotoPicker({ onChange, onPhotosChange, initial = [] }: Props) {
 
   const send = async (item: Item) => {
     try {
-      const done = await uploadPhoto(item.file!);
+      const done = await upload(item.file!);
       // Si la quitaron mientras subía, no vuelve.
       if (itemsRef.current.some((i) => i.key === item.key)) patch(item.key, { status: "ready", id: done.id, error: undefined });
     } catch (e) {
@@ -47,7 +52,7 @@ export function PhotoPicker({ onChange, onPhotosChange, initial = [] }: Props) {
   const choose = (files: FileList | null) => {
     if (!files) return;
     const picked = [...files];
-    const room = MAX_PHOTOS - itemsRef.current.length;
+    const room = max - itemsRef.current.length;
     setOverflow(picked.length > room);
     const added: Item[] = picked.slice(0, Math.max(room, 0)).map((file) => {
       const problem = photoProblem(file);
@@ -68,7 +73,7 @@ export function PhotoPicker({ onChange, onPhotosChange, initial = [] }: Props) {
     void send(item);
   };
 
-  const full = items.length >= MAX_PHOTOS;
+  const full = items.length >= max;
 
   return (
     <div className="flex flex-col gap-3">
@@ -114,7 +119,7 @@ export function PhotoPicker({ onChange, onPhotosChange, initial = [] }: Props) {
       </ul>
       {overflow ? (
         <p data-testid="fotos-limite" role="alert" className="text-rojo">
-          Puedes agregar hasta 3 fotos. Las demás no se agregaron.
+          Puedes agregar hasta {max} fotos. Las demás no se agregaron.
         </p>
       ) : null}
       <input ref={input} data-testid="fotos-input" type="file" accept="image/jpeg,image/png,image/webp" multiple className="sr-only" tabIndex={-1} onChange={(e) => choose(e.target.files)} />

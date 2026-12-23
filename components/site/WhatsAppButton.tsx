@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { useBusiness } from "@/lib/site/business";
+import { useWhatsAppSubjectValue } from "@/lib/site/subject";
 import { pageSubject, siteWhatsAppLink } from "@/lib/site/whatsapp";
 
 export function WhatsAppIcon({ className = "" }: { className?: string }) {
@@ -17,9 +18,10 @@ export function WhatsAppIcon({ className = "" }: { className?: string }) {
 export function WhatsAppButton({ subject }: { subject?: string }) {
   const pathname = usePathname();
   const { state } = useBusiness();
+  const pageNamed = useWhatsAppSubjectValue();
   if (state.kind !== "ok") return null;
 
-  const href = siteWhatsAppLink(state.business.whatsApp, subject ?? pageSubject(pathname));
+  const href = siteWhatsAppLink(state.business.whatsApp, subject ?? pageNamed ?? pageSubject(pathname));
   if (!href) return null;
 
   return (

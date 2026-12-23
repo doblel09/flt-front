@@ -1,5 +1,6 @@
 import { screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { WhatsAppSubjectProvider, useWhatsAppSubject } from "@/lib/site/subject";
 import { WhatsAppButton } from "./WhatsAppButton";
 import { EMPTY, FULL, getPublicBusiness, pathname, renderWithBusiness } from "./siteTestSupport";
 
@@ -16,7 +17,28 @@ afterEach(() => {
 
 const messageOf = (link: HTMLElement) => decodeURIComponent(link.getAttribute("href")!.split("?text=")[1]);
 
+function NamesEquipment() {
+  useWhatsAppSubject("el equipo Videoportero para casa");
+  return null;
+}
+
 describe("WhatsAppButton", () => {
+  it("names the equipment when a page asks for it, and goes back to the page when it leaves", async () => {
+    pathname.mockReturnValue("/equipos/abc");
+    const { rerender } = renderWithBusiness(
+      <WhatsAppSubjectProvider>
+        <NamesEquipment />
+        <WhatsAppButton />
+      </WhatsAppSubjectProvider>,
+    );
+    expect(messageOf(await screen.findByTestId("sitio-whatsapp"))).toContain("el equipo Videoportero para casa");
+    rerender(
+      <WhatsAppSubjectProvider>
+        <WhatsAppButton />
+      </WhatsAppSubjectProvider>,
+    );
+  });
+
   it("opens WhatsApp with the business number and names the page being viewed", async () => {
     pathname.mockReturnValue("/contacto");
     renderWithBusiness(<WhatsAppButton />);

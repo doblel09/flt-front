@@ -7,6 +7,8 @@ describe("pageSubject", () => {
     expect(pageSubject("/nosotros")).toBe("la página Nosotros");
     expect(pageSubject("/contacto")).toBe("la página de contacto");
     expect(pageSubject("/terminos")).toBe("los términos y el uso de datos");
+    expect(pageSubject("/equipos")).toBe("el catálogo de equipos");
+    expect(pageSubject("/equipos/abc")).toBe("el catálogo de equipos");
     expect(pageSubject("/reparar")).toBe("la solicitud de reparación");
     expect(pageSubject("/reparar/cita")).toBe("la solicitud de reparación");
     expect(pageSubject("/mi-orden/ABC123")).toBe("el seguimiento de mi orden");

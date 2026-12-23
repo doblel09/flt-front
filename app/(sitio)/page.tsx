@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { FeaturedProducts } from "@/components/catalog/FeaturedProducts";
 
 export const metadata: Metadata = { title: "FLT Technologies · Intercomunicadores y control de acceso" };
 
@@ -25,10 +26,7 @@ function IntercomIllustration() {
   );
 }
 
-/**
- * Inicio (diseño inicio). Mientras no existan el catálogo (019) y la tienda (023) no se muestran «Comprar equipos»,
- * «Equipos destacados» ni «Tienda de electrónicos»: no hay a dónde llevar al cliente.
- */
+/** Inicio (diseño inicio). La tienda de electrónicos (023) todavía no se muestra: no hay a dónde llevar al cliente. */
 export default function HomePage() {
   return (
     <main data-testid="inicio" className="flex flex-1 flex-col">
@@ -43,6 +41,9 @@ export default function HomePage() {
             </h1>
             <p className="mt-5 max-w-[30em] text-[19px] text-azul-claro">Instalamos y reparamos intercomunicadores y control de acceso en casas, apartamentos y edificios.</p>
             <div className="mt-8 flex flex-wrap gap-3.5">
+              <Link data-testid="inicio-comprar" href="/equipos" className="flex-[1_1_200px] rounded-md bg-white px-5 py-4 text-center font-semibold text-azul-oscuro hover:bg-azul-claro">
+                Comprar equipos
+              </Link>
               <Link data-testid="inicio-reparar" href="/reparar" className="flex-[1_1_200px] rounded-md border border-white bg-azul-oscuro px-5 py-4 text-center font-semibold text-white hover:bg-azul">
                 Reparar mi equipo
               </Link>
@@ -56,6 +57,7 @@ export default function HomePage() {
       </section>
 
       <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-20 px-6 py-14 md:py-[72px]">
+        <FeaturedProducts />
         <section className="flex flex-wrap items-start gap-x-16 gap-y-8">
           <div className="flex-[1_1_340px]">
             <h2 className="font-titulo text-[28px] font-bold leading-tight md:text-[32px]">¿Tu intercom dejó de funcionar?</h2>

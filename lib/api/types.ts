@@ -362,3 +362,92 @@ export type UpdateWarrantyRequest = { type: InvoiceType; days: number | null; us
 
 /** Datos públicos del negocio: lo que el administrador no escribió llega vacío. Nunca la dirección completa. */
 export type PublicBusinessDto = { name: string; phone: string; whatsApp: string; email: string; city: string };
+
+// --- catálogo de equipos (019) ---
+
+export type ProductCategory = "VideoIntercom" | "AudioIntercom" | "AccessControl";
+
+export type ProductSummaryDto = {
+  id: string;
+  name: string;
+  model: string | null;
+  category: ProductCategory | null;
+  categoryName: string | null;
+  brandId: string | null;
+  brandName: string | null;
+  price: number;
+  installationIncluded: boolean;
+  available: boolean;
+  propertyTypes: PropertyType[];
+  imageUrl: string | null;
+};
+
+export type ProductImageDto = { id: string; url: string };
+
+export type ProductDetailDto = {
+  id: string;
+  name: string;
+  model: string | null;
+  category: ProductCategory | null;
+  categoryName: string | null;
+  brandId: string | null;
+  brandName: string | null;
+  price: number;
+  installationIncluded: boolean;
+  /** 0 = sin definir: no se muestra «0 min». */
+  installMinutes: number;
+  available: boolean;
+  propertyTypes: PropertyType[];
+  description: string | null;
+  includes: string | null;
+  warranty: string | null;
+  images: ProductImageDto[];
+};
+
+export type ProductAdminDto = {
+  id: string;
+  area: "Intercom" | "Electronics";
+  name: string;
+  model: string | null;
+  category: ProductCategory | null;
+  categoryName: string | null;
+  brandId: string | null;
+  brandName: string | null;
+  price: number;
+  stock: number;
+  installMinutes: number;
+  isActive: boolean;
+  description: string | null;
+  includes: string | null;
+  propertyTypes: PropertyType[];
+  usage: string | null;
+  condition: string | null;
+  photos: ProductImageDto[];
+};
+
+export type SaveProductRequest = {
+  area: "Intercom" | "Electronics";
+  name: string;
+  model: string | null;
+  category: ProductCategory | null;
+  brandId: string | null;
+  price: number | null;
+  stock: number | null;
+  installMinutes: number | null;
+  isActive: boolean;
+  description: string | null;
+  includes: string | null;
+  propertyTypes: PropertyType[];
+  usage: string | null;
+  condition: string | null;
+  photoIds: string[];
+};
+
+export type ProductFilters = {
+  category?: ProductCategory;
+  brandId?: string;
+  minPrice?: number;
+  maxPrice?: number;
+  propertyType?: PropertyType;
+  q?: string;
+};

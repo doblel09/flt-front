@@ -1,5 +1,10 @@
 import type {
   UploadedFileDto,
+  ProductAdminDto,
+  ProductDetailDto,
+  ProductFilters,
+  ProductSummaryDto,
+  SaveProductRequest,
   TrackingDto,
   OrderDetailDto,
   OrderListItemDto,
@@ -323,3 +328,38 @@ export const updateWarranties = (warranties: UpdateWarrantyRequest[]) =>
   request<WarrantyDto[]>("/v1/panel/warranties", { method: "PUT", body: { warranties } });
 
 export const getPublicBusiness = () => request<PublicBusinessDto>("/v1/negocio");
+
+// --- catálogo de equipos (019) ---
+
+export const getProducts = (filters: ProductFilters = {}) => {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(filters)) if (value !== undefined && value !== "") query.set(key, String(value));
+  const text = query.toString();
+  return request<ProductSummaryDto[]>(`/v1/products${text ? `?${text}` : ""}`, { refreshOn401: false });
+};
+
+export const getProduct = (id: string) => request<ProductDetailDto>(`/v1/products/${encodeURIComponent(id)}`, { refreshOn401: false });
+
+export const getPanelProducts = (area: "Intercom" | "Electronics" = "Intercom") => request<ProductAdminDto[]>(`/v1/panel/products?area=${area}`);
+
+export const getPanelProduct = (id: string) => request<ProductAdminDto>(`/v1/panel/products/${id}`);
+
+export const createProduct = (body: SaveProductRequest) => request<ProductAdminDto>("/v1/panel/products", { method: "POST", body });
+
+export const updateProduct = (id: string, body: SaveProductRequest) => request<ProductAdminDto>(`/v1/panel/products/${id}`, { method: "PUT", body });
+
+/** Una foto de producto por envío (011). Solo con sesión del panel. */
+export async function uploadProductPhoto(file: File): Promise<UploadedFileDto> {
+  const form = new FormData();
+  form.append("file", file);
+  const post = () => fetch(`${BASE_URL}/v1/panel/files/product-photos`, { method: "POST", credentials: "include", cache: "no-store", body: form });
+  let response: Response;
+  try {
+    response = await post();
+    if (response.status === 401 && (await refreshOnce())) response = await post();
+  } catch {
+    throw new ApiError("SIN_CONEXION", "No hay conexión con el servicio. Revisa tu internet e intenta de nuevo.");
+  }
+  if (!response.ok) throw await toError(response);
+  return (await response.json()) as UploadedFileDto;
+}

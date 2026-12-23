@@ -4,7 +4,7 @@ import Link from "next/link";
 export const metadata: Metadata = { title: "Nosotros · FLT Technologies" };
 
 const SERVICES = [
-  { title: "Instalamos", text: "Videoporteros, intercoms y control de acceso para casas, apartamentos y edificios. El precio de cada equipo incluye la instalación." },
+  { title: "Instalamos", text: "Videoporteros, intercoms y control de acceso para casas, apartamentos y edificios. El precio de cada equipo incluye la instalación.", link: { id: "equipos", href: "/equipos", label: "Ver equipos" } },
   { title: "Reparamos", text: "Equipos de intercomunicación y control de acceso Kocom, Golmar, Commax y otras marcas. Primero hacemos una evaluación en el lugar.", link: { id: "reparar", href: "/reparar", label: "Solicitar una evaluación" } },
   { title: "Vendemos electrónicos", text: "Móviles, laptops, consolas y accesorios, nuevos y usados. De cada usado describimos su condición antes de que ordenes." },
 ];
@@ -15,7 +15,7 @@ const EXPECT = [
   ["Garantía por escrito", "Tu factura indica qué cubre y hasta cuándo."],
 ];
 
-/** Nosotros (diseño nosotros). Los enlaces a equipos y tienda llegan con 019 y 023; la foto del equipo no existe. */
+/** Nosotros (diseño nosotros). El enlace a equipos existe desde 019; el de la tienda llega con 023; la foto del equipo no existe. */
 export default function AboutPage() {
   return (
     <main data-testid="nosotros" className="flex flex-1 flex-col">

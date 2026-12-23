@@ -3,10 +3,12 @@
 import Link from "next/link";
 import { useRef, useState, type KeyboardEvent } from "react";
 import { Logo } from "@/components/ui/Logo";
+import { useCartCount } from "@/lib/cart/cart";
 
-// Equipos y Electrónicos se agregan cuando existan sus páginas (019, 023).
+// Electrónicos se agrega cuando exista su página (023).
 const LINKS = [
   { id: "inicio", label: "Inicio", href: "/" },
+  { id: "equipos", label: "Equipos", href: "/equipos" },
   { id: "reparar", label: "Reparar", href: "/reparar" },
   { id: "nosotros", label: "Nosotros", href: "/nosotros" },
   { id: "contacto", label: "Contacto", href: "/contacto" },
@@ -25,6 +27,7 @@ function CartIcon() {
 /** Encabezado del cliente: en celular, carrito y menú hamburguesa (E2E-16). */
 export function SiteHeader() {
   const [open, setOpen] = useState(false);
+  const count = useCartCount();
   const button = useRef<HTMLButtonElement>(null);
 
   // Con el teclado el menú se cierra con Escape y el foco vuelve al botón.
@@ -53,10 +56,10 @@ export function SiteHeader() {
           ))}
         </nav>
 
-        <div data-testid="sitio-carrito" role="img" aria-label="Carrito" className="relative flex size-11 items-center justify-center">
+        <div data-testid="sitio-carrito" role="img" aria-label={count === 1 ? "Carrito, 1 equipo" : `Carrito, ${count} equipos`} className="relative flex size-11 items-center justify-center">
           <CartIcon />
           <span data-testid="sitio-carrito-contador" className="absolute right-0.5 top-0.5 flex size-[18px] items-center justify-center rounded-full bg-azul text-[11px] font-semibold leading-none text-white">
-            0
+            {count}
           </span>
         </div>
 

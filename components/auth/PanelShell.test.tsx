@@ -73,6 +73,16 @@ describe("PanelShell menu", () => {
     else expect(screen.queryByTestId("panel-menu-facturas")).not.toBeInTheDocument();
   });
 
+  // 019: el catálogo de intercomunicación lo administran el técnico y el administrador.
+  it.each([["Administrator", true], ["Technician", true], ["Salesperson", false]])("gives %s the «Catálogo» entry: %s", async (role, expected) => {
+    getSession.mockResolvedValue(sessionOf(role as string));
+    renderShell();
+
+    await screen.findByTestId("panel-usuario");
+    if (expected) expect(screen.getByTestId("panel-menu-catalogo")).toHaveAttribute("href", "/panel/catalogo");
+    else expect(screen.queryByTestId("panel-menu-catalogo")).not.toBeInTheDocument();
+  });
+
   it.each(["Administrator", "Technician", "Salesperson"])("gives %s an «Agenda» entry", async (role) => {
     getSession.mockResolvedValue(sessionOf(role));
     renderShell();

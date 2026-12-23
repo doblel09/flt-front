@@ -8,6 +8,7 @@ const PAGES: [prefix: string, subject: string][] = [
   ["/nosotros", "la página Nosotros"],
   ["/contacto", "la página de contacto"],
   ["/terminos", "los términos y el uso de datos"],
+  ["/equipos", "el catálogo de equipos"],
   ["/reparar", "la solicitud de reparación"],
   ["/mi-orden", "el seguimiento de mi orden"],
 ];

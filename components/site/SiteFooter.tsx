@@ -16,6 +16,9 @@ export function SiteFooter() {
           {business?.phone && <div data-testid="sitio-pie-telefono">{business.phone}</div>}
           {business?.email && <div data-testid="sitio-pie-correo">{business.email}</div>}
           {business?.city && <div data-testid="sitio-pie-ciudad">{business.city}</div>}
+          <Link data-testid="sitio-pie-equipos" href="/equipos" className="underline">
+            Equipos
+          </Link>
           <Link data-testid="sitio-pie-terminos" href="/terminos" className="underline">
             Términos y privacidad
           </Link>

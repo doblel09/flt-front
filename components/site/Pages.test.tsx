@@ -11,20 +11,46 @@ vi.mock("next/navigation", () => ({ usePathname: () => pathname() }));
 vi.mock("@/lib/api/client", async (original) => ({
   ...(await original<typeof import("@/lib/api/client")>()),
   getPublicBusiness: () => getPublicBusiness(),
+  getProducts: () => getProducts(),
 }));
+const getProducts = vi.hoisted(() => vi.fn());
+const product = (id: string, available: boolean) => ({ id, name: "Equipo " + id, model: null, category: "VideoIntercom", categoryName: "Videoporteros", brandId: null, brandName: null, price: 1000, installationIncluded: true, available, propertyTypes: [], imageUrl: null });
 
-afterEach(() => getPublicBusiness.mockReset());
+afterEach(() => {
+  getPublicBusiness.mockReset();
+  getProducts.mockReset();
+});
 
 describe("Inicio", () => {
-  it("offers the repair request and hides the sections of pages that do not exist yet", () => {
+  it("offers the repair request and the equipment, and hides the featured section when there is none", async () => {
+    getProducts.mockResolvedValue([]);
     renderWithBusiness(<HomePage />);
 
     expect(screen.getByTestId("inicio-titulo")).toHaveTextContent("Sabe quién llega antes de abrir");
     expect(screen.getByTestId("inicio-reparar")).toHaveAttribute("href", "/reparar");
     expect(screen.getByTestId("inicio-evaluacion")).toHaveAttribute("href", "/reparar");
-    expect(screen.queryByTestId("inicio-equipos-destacados")).not.toBeInTheDocument();
-    expect(screen.queryByText("Comprar equipos")).not.toBeInTheDocument();
+    expect(screen.getByTestId("inicio-comprar")).toHaveAttribute("href", "/equipos");
+    await vi.waitFor(() => expect(getProducts).toHaveBeenCalled());
+    expect(screen.queryByTestId("inicio-destacados")).not.toBeInTheDocument();
     expect(screen.queryByText("Ver la tienda")).not.toBeInTheDocument();
+  });
+
+  it("shows the first 3 available products as featured", async () => {
+    getProducts.mockResolvedValue([product("a", false), product("b", true), product("c", true), product("d", true), product("e", true)]);
+    renderWithBusiness(<HomePage />);
+
+    expect(await screen.findByTestId("inicio-destacados")).toBeInTheDocument();
+    expect(screen.getAllByTestId(/^inicio-destacado-tarjeta-/)).toHaveLength(3);
+    expect(screen.queryByTestId("inicio-destacado-tarjeta-a")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("inicio-destacado-tarjeta-e")).not.toBeInTheDocument();
+    expect(screen.getByTestId("inicio-destacado-enlace-b")).toHaveAttribute("href", "/equipos/b");
+  });
+
+  it("hides the featured section when the catalog fails to load", async () => {
+    getProducts.mockRejectedValue(new Error("x"));
+    renderWithBusiness(<HomePage />);
+    await vi.waitFor(() => expect(getProducts).toHaveBeenCalled());
+    expect(screen.queryByTestId("inicio-destacados")).not.toBeInTheDocument();
   });
 });
 

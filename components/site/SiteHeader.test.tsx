@@ -13,11 +13,19 @@ vi.mock("@/lib/api/client", async (original) => ({
 afterEach(() => getPublicBusiness.mockReset());
 
 describe("SiteHeader", () => {
+  it("counts the units in the cart", () => {
+    window.localStorage.setItem("flt-cart", JSON.stringify([{ id: "a", quantity: 2 }, { id: "b", quantity: 1 }]));
+    renderWithBusiness(<SiteHeader />);
+    expect(screen.getByTestId("sitio-carrito-contador")).toHaveTextContent("3");
+    window.localStorage.clear();
+  });
+
   it("shows the logo, the links of the pages that exist and the cart with no items", () => {
     renderWithBusiness(<SiteHeader />);
 
     expect(screen.getByTestId("sitio-logo")).toHaveAttribute("href", "/");
     expect(screen.getByTestId("sitio-nav-inicio")).toHaveAttribute("href", "/");
+    expect(screen.getByTestId("sitio-nav-equipos")).toHaveAttribute("href", "/equipos");
     expect(screen.getByTestId("sitio-nav-reparar")).toHaveAttribute("href", "/reparar");
     expect(screen.getByTestId("sitio-nav-nosotros")).toHaveAttribute("href", "/nosotros");
     expect(screen.getByTestId("sitio-nav-contacto")).toHaveAttribute("href", "/contacto");
@@ -26,7 +34,6 @@ describe("SiteHeader", () => {
 
   it("does not link to pages that do not exist yet", () => {
     renderWithBusiness(<SiteHeader />);
-    expect(screen.queryByText("Intercomunicadores")).not.toBeInTheDocument();
     expect(screen.queryByText("Electrónicos")).not.toBeInTheDocument();
   });
 
@@ -43,6 +50,7 @@ describe("SiteHeader", () => {
     expect(screen.getByTestId("sitio-menu-nosotros")).toHaveAttribute("href", "/nosotros");
     expect(screen.getByTestId("sitio-menu-contacto")).toHaveAttribute("href", "/contacto");
     expect(screen.getByTestId("sitio-menu-reparar")).toHaveAttribute("href", "/reparar");
+    expect(screen.getByTestId("sitio-menu-equipos")).toHaveAttribute("href", "/equipos");
 
     await userEvent.click(screen.getByTestId("sitio-menu-nosotros"));
     expect(screen.queryByTestId("sitio-menu")).not.toBeInTheDocument();

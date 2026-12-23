@@ -1,0 +1,112 @@
+import { expect, test } from "../fixtures";
+import { solidPng } from "../support/images";
+
+// Crea y desactiva un producto, así que corre con las demás de cierre-*. No depende de otras: solo de que el técnico ya tenga su segundo paso (primer-acceso).
+test.describe.configure({ mode: "serial" });
+
+const suffix = Date.now().toString(36);
+const NAME = `Videoportero de prueba ${suffix}`;
+
+test.describe("Catálogo de equipos (EQU-01, EQU-08)", () => {
+  test("el técnico crea un producto, el cliente lo encuentra con filtros, lo abre y lo agrega al carrito; al desactivarlo desaparece", async ({
+    page,
+    signInAs,
+    panelPage,
+    catalogPanel,
+    catalog,
+  }) => {
+    await signInAs("technician");
+
+    // El técnico ve «Catálogo» en el menú y crea el producto con una imagen generada en el momento.
+    await expect(catalogPanel.menuEntry).toBeVisible();
+    await catalogPanel.menuEntry.click();
+    await expect(catalogPanel.title).toBeVisible();
+    expect(await catalogPanel.overflowsHorizontally()).toBe(false);
+
+    await catalogPanel.create({
+      name: NAME,
+      model: `FT-${suffix}`,
+      category: "VideoIntercom",
+      price: "6500",
+      stock: "8",
+      minutes: "60",
+      description: "Producto ficticio para la prueba.",
+      propertyTypes: ["Apartment"],
+      active: true,
+      photo: { name: "equipo.png", mimeType: "image/png", buffer: solidPng(64, 48, [30, 60, 200]) },
+    });
+    await expect(catalogPanel.title).toBeVisible();
+    await expect(catalogPanel.status(NAME)).toHaveText("Activo");
+    await expect(catalogPanel.row(NAME)).toContainText("RD$6,500");
+    expect(await catalogPanel.overflowsHorizontally()).toBe(false);
+
+    // El cliente (sin cambiar de sesión: el catálogo es público) lo encuentra en el catálogo.
+    await catalog.open();
+    await expect(catalog.title).toBeVisible();
+    await catalog.search.fill(NAME);
+    await expect(catalog.card(NAME)).toBeVisible();
+    await expect(catalog.card(NAME)).toContainText("Incluye instalación");
+    await expect(catalog.card(NAME)).toContainText("RD$6,500");
+    expect(await catalog.overflowsHorizontally()).toBe(false);
+
+    // Filtros: categoría, tipo de inmueble y precio.
+    await catalog.chooseCategory("AudioIntercom");
+    await expect(catalog.empty).toBeVisible();
+    await catalog.chooseCategory("VideoIntercom");
+    await expect(catalog.card(NAME)).toBeVisible();
+    await catalog.chooseProperty("House");
+    await expect(catalog.empty).toBeVisible();
+    await catalog.chooseProperty("Apartment");
+    await expect(catalog.card(NAME)).toBeVisible();
+    await catalog.minPrice.fill("7000");
+    await expect(catalog.empty).toBeVisible();
+    await catalog.minPrice.fill("6000");
+    await catalog.maxPrice.fill("7000");
+    await expect(catalog.card(NAME)).toBeVisible();
+
+    // Detalle: precio, imagen descargada, cantidad, carrito y «Ordenar» deshabilitado.
+    const id = await catalog.idOf(NAME);
+    await catalog.card(NAME).getByRole("link", { name: "Ver equipo" }).click();
+    await expect(catalog.name).toHaveText(NAME);
+    await expect(catalog.price).toHaveText("RD$6,500");
+    expect(await catalog.mainImageLoaded()).toBe(true);
+    await expect(catalog.order).toBeDisabled();
+    await expect(catalog.order).toContainText("Disponible pronto");
+    await expect(catalog.warranty).toHaveCount(0); // la garantía de equipos nuevos no está configurada: no se inventa
+    expect(await catalog.overflowsHorizontally()).toBe(false);
+
+    await expect(catalog.cartCount).toHaveText("0");
+    await catalog.addToCart.click();
+    await expect(catalog.added).toBeVisible();
+    await expect(catalog.cartCount).toHaveText("1");
+
+    // El carrito sobrevive a recargar la página.
+    await page.reload();
+    await expect(catalog.cartCount).toHaveText("1");
+
+    // El técnico lo desactiva y deja de aparecer, también por su dirección.
+    await catalogPanel.open();
+    await catalogPanel.toggle(NAME).click();
+    await expect(catalogPanel.status(NAME)).toHaveText("Inactivo");
+
+    await catalog.open();
+    await catalog.search.fill(NAME);
+    await expect(catalog.empty).toBeVisible();
+    await catalog.openDetail(id);
+    await expect(catalog.notFound).toBeVisible();
+    await expect(catalog.backLink).toBeVisible();
+
+    // En el panel sigue, con «Activar».
+    await panelPage.open();
+    await catalogPanel.open();
+    await expect(catalogPanel.toggle(NAME)).toHaveText("Activar");
+  });
+
+  test("el vendedor no ve «Catálogo» ni puede abrirlo", async ({ signInAs, panelPage, catalogPanel }) => {
+    await signInAs("salesperson");
+    await panelPage.expectOpen();
+    await expect(catalogPanel.menuEntry).toHaveCount(0);
+    await catalogPanel.open();
+    await expect(catalogPanel.forbidden).toBeVisible();
+  });
+});
