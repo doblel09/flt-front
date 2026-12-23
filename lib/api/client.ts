@@ -1,5 +1,8 @@
 import type {
   UploadedFileDto,
+  PublicBrandDto,
+  CreateRepairRequest,
+  OrderCreatedDto,
   ApplyRangeRequest,
   AgendaDto,
   AvailabilityDto,
@@ -219,3 +222,9 @@ export async function uploadPhoto(file: File): Promise<UploadedFileDto> {
 
 /** La dirección que abre una foto: la API responde con un enlace temporal. */
 export const fileUrl = (id: string) => `${BASE_URL}/v1/files/${id}`;
+
+// --- solicitud de reparación (012, público) ---
+
+export const getPublicBrands = () => request<PublicBrandDto[]>("/v1/brands", { refreshOn401: false });
+
+export const createRepair = (body: CreateRepairRequest) => request<OrderCreatedDto>("/v1/repairs", { method: "POST", body, refreshOn401: false });

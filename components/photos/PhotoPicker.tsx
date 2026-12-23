@@ -4,32 +4,39 @@ import { useRef, useState } from "react";
 import { ApiError, uploadPhoto } from "@/lib/api/client";
 import { MAX_PHOTOS, photoProblem } from "@/lib/files/photos";
 
-type Item = { key: string; file: File; status: "uploading" | "ready" | "failed"; id?: string; error?: string };
+type Item = { key: string; name: string; file?: File; status: "uploading" | "ready" | "failed"; id?: string; error?: string };
 
 type Props = {
   /** Los identificadores de las fotos que ya están guardadas, en orden. */
   onChange: (ids: string[]) => void;
+  /** Lo mismo con el nombre de cada foto, para poder volver a mostrarlas al regresar a este paso. */
+  onPhotosChange?: (photos: { id: string; fileName: string }[]) => void;
+  /** Fotos ya guardadas que se muestran de entrada (al volver al paso). */
+  initial?: { id: string; fileName: string }[];
 };
 
 const GENERIC = "No pudimos subir la foto. Inténtalo de nuevo.";
 
 /** Selector de fotos (IMG-01): revisa cada una antes de enviarla, la sube sola (IMG-03) y conserva las demás si una falla. */
-export function PhotoPicker({ onChange }: Props) {
-  const [items, setItems] = useState<Item[]>([]);
+export function PhotoPicker({ onChange, onPhotosChange, initial = [] }: Props) {
+  const start: Item[] = initial.map((p) => ({ key: p.id, name: p.fileName, status: "ready", id: p.id }));
+  const [items, setItems] = useState<Item[]>(start);
   const [overflow, setOverflow] = useState(false);
-  const itemsRef = useRef<Item[]>([]);
+  const itemsRef = useRef<Item[]>(start);
   const input = useRef<HTMLInputElement>(null);
 
   const commit = (next: Item[]) => {
     itemsRef.current = next;
     setItems(next);
-    onChange(next.filter((i) => i.status === "ready").map((i) => i.id!));
+    const ready = next.filter((i) => i.status === "ready");
+    onChange(ready.map((i) => i.id!));
+    onPhotosChange?.(ready.map((i) => ({ id: i.id!, fileName: i.name })));
   };
   const patch = (key: string, change: Partial<Item>) => commit(itemsRef.current.map((i) => (i.key === key ? { ...i, ...change } : i)));
 
   const send = async (item: Item) => {
     try {
-      const done = await uploadPhoto(item.file);
+      const done = await uploadPhoto(item.file!);
       // Si la quitaron mientras subía, no vuelve.
       if (itemsRef.current.some((i) => i.key === item.key)) patch(item.key, { status: "ready", id: done.id, error: undefined });
     } catch (e) {
@@ -44,7 +51,7 @@ export function PhotoPicker({ onChange }: Props) {
     setOverflow(picked.length > room);
     const added: Item[] = picked.slice(0, Math.max(room, 0)).map((file) => {
       const problem = photoProblem(file);
-      return { key: `${file.name}`, file, status: problem ? "failed" : "uploading", error: problem ?? undefined } as Item;
+      return { key: `${file.name}`, name: file.name, file, status: problem ? "failed" : "uploading", error: problem ?? undefined } as Item;
     });
     commit([...itemsRef.current, ...added]);
     added.filter((i) => i.status === "uploading").forEach((i) => void send(i));
@@ -72,7 +79,7 @@ export function PhotoPicker({ onChange }: Props) {
         {items.map((item) => (
           <li key={item.key} data-testid={`fotos-foto-${item.key}`} data-status={item.status} className="flex flex-col gap-2 rounded-md border border-borde bg-white p-3">
             <div className="flex items-center justify-between gap-3">
-              <span className="truncate font-semibold text-azul-oscuro">{item.file.name}</span>
+              <span className="truncate font-semibold text-azul-oscuro">{item.name}</span>
               <span className="text-gris" aria-live="polite">
                 {item.status === "uploading" ? "Subiendo…" : item.status === "ready" ? "Lista" : ""}
               </span>
@@ -90,7 +97,7 @@ export function PhotoPicker({ onChange }: Props) {
                 <p data-testid={`fotos-error-${item.key}`} role="alert" className="text-rojo">
                   {item.error}
                 </p>
-                {!photoProblem(item.file) ? (
+                {item.file && !photoProblem(item.file) ? (
                   <button
                     type="button"
                     data-testid={`fotos-reintentar-${item.key}`}

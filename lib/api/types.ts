@@ -150,3 +150,40 @@ export type UploadedFileDto = {
   size: number;
   purpose: "CustomerPhoto" | "ProductPhoto";
 };
+
+// --- solicitud de reparación (012) ---
+
+export type PublicBrandDto = { id: string; name: string };
+export type RepairSymptom = "NoRing" | "NoAudio" | "DoesNotOpen" | "NoImage" | "Other";
+export type PropertyType = "House" | "Apartment" | "Building";
+export type PaymentMethod = "Cash" | "Transfer";
+
+export type CreateRepairRequest = {
+  brandId: string | null;
+  otherBrand: string | null;
+  model: string | null;
+  symptoms: RepairSymptom[];
+  description: string | null;
+  propertyType: PropertyType | null;
+  address: string;
+  city: string;
+  reference: string | null;
+  latitude: number;
+  longitude: number;
+  holdId: string | null;
+  name: string;
+  phone: string;
+  email: string;
+  paymentMethod: PaymentMethod | null;
+  acceptedTerms: boolean;
+  photoIds: string[];
+};
+
+export type OrderCreatedDto = {
+  id: string;
+  number: string;
+  status: string;
+  trackingCode: string;
+  total: number | null;
+  appointment: { id: string; date: string; start: string; end: string; status: string } | null;
+};

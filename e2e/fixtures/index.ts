@@ -1,5 +1,8 @@
 import { test as base } from "@playwright/test";
 import { AgendaPage } from "../pages/AgendaPage";
+import { AppointmentPage } from "../pages/AppointmentPage";
+import { RepairConfirmPage } from "../pages/RepairConfirmPage";
+import { RepairEquipmentPage } from "../pages/RepairEquipmentPage";
 import { AvailabilityPage } from "../pages/AvailabilityPage";
 import { VisitLocationPage } from "../pages/VisitLocationPage";
 import { EnrollmentPage } from "../pages/EnrollmentPage";
@@ -28,6 +31,9 @@ type Fixtures = {
   availabilityPage: AvailabilityPage;
   agendaPage: AgendaPage;
   visitLocationPage: VisitLocationPage;
+  appointmentPage: AppointmentPage;
+  repairEquipmentPage: RepairEquipmentPage;
+  repairConfirmPage: RepairConfirmPage;
   /** El buzón de pruebas, ya vacío. */
   mailbox: MailboxPage;
   codes: TotpCodes;
@@ -49,6 +55,9 @@ export const test = base.extend<Fixtures>({
   availabilityPage: async ({ page }, use) => use(new AvailabilityPage(page)),
   agendaPage: async ({ page }, use) => use(new AgendaPage(page)),
   visitLocationPage: async ({ page }, use) => use(new VisitLocationPage(page)),
+  appointmentPage: async ({ page }, use) => use(new AppointmentPage(page)),
+  repairEquipmentPage: async ({ page }, use) => use(new RepairEquipmentPage(page)),
+  repairConfirmPage: async ({ page }, use) => use(new RepairConfirmPage(page)),
   mailbox: async ({}, use) => {
     const mailbox = await MailboxPage.open();
     await mailbox.clear();

@@ -27,6 +27,11 @@ export class AppointmentPage {
     this.pending = page.getByTestId("cita-pendiente");
   }
 
+  async expectOpen() {
+    await expect(this.step).toContainText("Paso 3 de 4");
+    await expect(this.calendar).toBeVisible();
+  }
+
   async open(latitude = 18.4861, longitude = -69.8312) {
     await this.page.goto(`/reparar/cita?lat=${latitude}&lon=${longitude}`);
     await expect(this.step).toContainText("Paso 3 de 4");

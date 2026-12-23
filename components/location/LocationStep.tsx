@@ -28,12 +28,12 @@ type Distance = { kind: "idle" } | { kind: "loading" } | { kind: "error"; messag
  * Al marcar el punto pregunta la distancia al servidor. Hasta la cobertura deja continuar; más lejos ofrece WhatsApp.
  * Si no se puede medir, también deja continuar: el técnico coordina con el cliente (TAR-06).
  */
-export function LocationStep({ onContinue }: { onContinue: (location: VisitLocation) => void }) {
-  const [address, setAddress] = useState("");
-  const [city, setCity] = useState("");
-  const [references, setReferences] = useState("");
-  const [point, setPoint] = useState<Point | null>(null);
-  const [distance, setDistance] = useState<Distance>({ kind: "idle" });
+export function LocationStep({ onContinue, initial }: { onContinue: (location: VisitLocation) => void; /** Lo que ya se llenó, al volver a este paso. */ initial?: VisitLocation | null }) {
+  const [address, setAddress] = useState(initial?.address ?? "");
+  const [city, setCity] = useState(initial?.city ?? "");
+  const [references, setReferences] = useState(initial?.references ?? "");
+  const [point, setPoint] = useState<Point | null>(initial ? { latitude: initial.latitude, longitude: initial.longitude } : null);
+  const [distance, setDistance] = useState<Distance>(initial ? { kind: "loading" } : { kind: "idle" });
   const [dismissed, setDismissed] = useState(false);
   const [errors, setErrors] = useState<{ address?: string; city?: string; point?: string }>({});
   const [geoError, setGeoError] = useState<string | null>(null);
