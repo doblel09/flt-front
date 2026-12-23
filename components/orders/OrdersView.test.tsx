@@ -133,3 +133,20 @@ describe("OrdersView — electronics orders (025)", () => {
     expect(screen.getByTestId("ordenes-filtro-enroute")).toBeInTheDocument();
   });
 });
+
+describe("OrdersView — delivered store orders (026)", () => {
+  const as = (role: string) =>
+    ({ status: "authenticated", user: { id: "u", name: "X", email: "x@x.com", role } }) as unknown as SessionContextValue;
+  it("a closed store order is labeled Entregada and the salesperson filter is Entregadas", async () => {
+    api.getOrders.mockResolvedValue([row({ id: "s9", type: "Store", status: "Closed", appointmentStart: null, pickupStart: "2026-12-24T14:00:00Z", pickupPoint: "Punto Centro" }), row({ id: "o9", status: "Closed" })]);
+    render(
+      <SessionContext.Provider value={as("Salesperson")}>
+        <OrdersView />
+      </SessionContext.Provider>,
+    );
+
+    expect(await screen.findByTestId("ordenes-estado-s9")).toHaveTextContent("Entregada");
+    expect(screen.getByTestId("ordenes-estado-o9")).toHaveTextContent("Cerrada");
+    expect(screen.getByTestId("ordenes-filtro-closed")).toHaveTextContent("Entregadas");
+  });
+});

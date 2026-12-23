@@ -8,7 +8,7 @@ import { OrderDetail } from "./OrderDetail";
 const api = vi.hoisted(() => ({
   getOrder: vi.fn(), approveAppointment: vi.fn(), rejectAppointment: vi.fn(), proposeAppointment: vi.fn(), addOrderNote: vi.fn(),
   evaluateOrder: vi.fn(), registerPayment: vi.fn(), closeOrder: vi.fn(), findSlots: vi.fn(), registerInitialPayment: vi.fn(), changeOrderStatus: vi.fn(),
-  getPickupPoints: vi.fn(), getPickupHours: vi.fn(), changeStorePickup: vi.fn(), cancelStoreOrder: vi.fn(),
+  getPickupPoints: vi.fn(), getPickupHours: vi.fn(), changeStorePickup: vi.fn(), cancelStoreOrder: vi.fn(), getProofFile: vi.fn(), verifyProof: vi.fn(), deliverOrder: vi.fn(),
 }));
 vi.mock("@/lib/api/client", async (original) => ({ ...(await original<typeof import("@/lib/api/client")>()), ...api }));
 
@@ -593,5 +593,149 @@ describe("OrderDetail — electronics order (025)", () => {
     await userEvent.click(screen.getByTestId("detalle-cancelar-confirmar"));
 
     expect(await screen.findByTestId("detalle-cancelar-error")).toHaveTextContent("La orden ya no se puede cancelar.");
+  });
+});
+
+// 026: comprobante y entrega en el detalle del panel.
+describe("OrderDetail — proof and delivery (026)", () => {
+  const proofOf = (change: Partial<NonNullable<OrderDetailDto["proof"]>> = {}): NonNullable<OrderDetailDto["proof"]> => ({
+    id: "pr1", status: "PendingReview", rejectionReason: null, uploadedAt: "2026-12-22T21:00:00Z", verifiedAt: null, verifiedBy: null,
+    fileName: "pago.png", contentType: "image/png", size: 2048, ...change,
+  });
+  const store = (change: Partial<OrderDetailDto> = {}): OrderDetailDto => ({
+    ...detail({
+      service: "Compra de electrónicos", brand: "", model: null, symptoms: [], address: "", city: "", reference: null, latitude: 0, longitude: 0,
+      distanceKm: null, baseFee: null, distanceFee: null, total: 64000, appointment: null, paymentMethod: "Transfer",
+    }),
+    id: "s1", number: "0007", type: "Store", status: "Pending",
+    lines: [{ name: "Laptop Lenovo", quantity: 2, unitPrice: 32000, subtotal: 64000 }],
+    pickup: { pointId: "p1", pointName: "Punto Centro", pointAddress: "Calle 1", date: "2026-12-24", start: "10:00", end: "11:00", releaseAt: "2026-12-26T14:00:00Z" },
+    proof: proofOf(), ...change,
+  });
+
+  it("TIE-03: shows the proof data and opens the file in a new tab with the temporary URL", async () => {
+    api.getOrder.mockResolvedValue(store());
+    api.getProofFile.mockResolvedValue({ url: "https://files.example/pago", fileName: "pago.png", contentType: "image/png", expiresInSeconds: 300 });
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    render(<OrderDetail id="s1" />);
+
+    expect(await screen.findByTestId("detalle-comprobante-estado")).toHaveTextContent("Por revisar");
+    expect(screen.getByTestId("detalle-comprobante-archivo")).toHaveTextContent("pago.png");
+    await userEvent.click(screen.getByTestId("detalle-comprobante-ver"));
+
+    expect(api.getProofFile).toHaveBeenCalledWith("pr1");
+    await waitFor(() => expect(open).toHaveBeenCalledWith("https://files.example/pago", "_blank", "noopener,noreferrer"));
+    open.mockRestore();
+  });
+
+  it("TIE-03: approving sends approve and shows the updated order", async () => {
+    api.getOrder.mockResolvedValue(store());
+    api.verifyProof.mockResolvedValue(store({ proof: proofOf({ status: "Approved", verifiedBy: "Vendedor", verifiedAt: "2026-12-22T22:00:00Z" }) }));
+    render(<OrderDetail id="s1" />);
+
+    await userEvent.click(await screen.findByTestId("detalle-comprobante-aprobar"));
+
+    expect(api.verifyProof).toHaveBeenCalledWith("pr1", true);
+    expect(await screen.findByTestId("detalle-comprobante-estado")).toHaveTextContent("Aprobado");
+    expect(screen.queryByTestId("detalle-comprobante-aprobar")).not.toBeInTheDocument();
+  });
+
+  it("TIE-03: rejecting needs a reason before asking the server and then shows it", async () => {
+    api.getOrder.mockResolvedValue(store());
+    api.verifyProof.mockResolvedValue(store({ proof: proofOf({ status: "Rejected", rejectionReason: "No se ve el monto." }) }));
+    render(<OrderDetail id="s1" />);
+
+    await userEvent.click(await screen.findByTestId("detalle-comprobante-rechazar"));
+    await userEvent.click(screen.getByTestId("detalle-comprobante-rechazo-confirmar"));
+    expect(screen.getByTestId("detalle-comprobante-motivo")).toHaveAccessibleDescription("Escribe el motivo del rechazo.");
+    expect(api.verifyProof).not.toHaveBeenCalled();
+
+    await userEvent.type(screen.getByTestId("detalle-comprobante-motivo"), " No se ve el monto. ");
+    await userEvent.click(screen.getByTestId("detalle-comprobante-rechazo-confirmar"));
+
+    expect(api.verifyProof).toHaveBeenCalledWith("pr1", false, "No se ve el monto.");
+    expect(await screen.findByTestId("detalle-comprobante-estado")).toHaveTextContent("Rechazado");
+    expect(screen.getByTestId("detalle-comprobante-rechazo")).toHaveTextContent("No se ve el monto.");
+  });
+
+  it("shows the error of the server when verifying fails", async () => {
+    api.getOrder.mockResolvedValue(store());
+    api.verifyProof.mockRejectedValue(new ApiError("ESTADO_INVALIDO", "El comprobante ya se verificó."));
+    render(<OrderDetail id="s1" />);
+
+    await userEvent.click(await screen.findByTestId("detalle-comprobante-aprobar"));
+
+    expect(await screen.findByTestId("detalle-comprobante-error")).toHaveTextContent("El comprobante ya se verificó.");
+  });
+
+  it("without proof yet it says the customer has not uploaded one", async () => {
+    api.getOrder.mockResolvedValue(store({ proof: null }));
+    render(<OrderDetail id="s1" />);
+
+    expect(await screen.findByTestId("detalle-comprobante-vacio")).toHaveTextContent("El cliente todavía no subió el comprobante.");
+  });
+
+  it("a cash order has no proof card", async () => {
+    api.getOrder.mockResolvedValue(store({ paymentMethod: "Cash", proof: null }));
+    render(<OrderDetail id="s1" />);
+
+    await screen.findByTestId("detalle-titulo");
+    expect(screen.queryByTestId("detalle-comprobante")).not.toBeInTheDocument();
+  });
+
+  it("TIE-04: a transfer order cannot be delivered until the proof is approved, and says why", async () => {
+    api.getOrder.mockResolvedValue(store());
+    render(<OrderDetail id="s1" />);
+
+    expect(await screen.findByTestId("detalle-entregar")).toBeDisabled();
+    expect(screen.getByTestId("detalle-entregar-motivo")).toHaveTextContent("Verifica el comprobante de la transferencia");
+  });
+
+  it("TIE-04: with the proof approved it delivers and shows Entregada", async () => {
+    api.getOrder.mockResolvedValue(store({ proof: proofOf({ status: "Approved" }) }));
+    api.deliverOrder.mockResolvedValue(store({ status: "Closed", proof: proofOf({ status: "Approved" }) }));
+    render(<OrderDetail id="s1" />);
+
+    await userEvent.click(await screen.findByTestId("detalle-entregar"));
+
+    expect(api.deliverOrder).toHaveBeenCalledWith("s1", undefined);
+    expect(await screen.findByTestId("detalle-estado")).toHaveTextContent("Entregada");
+    expect(screen.queryByTestId("detalle-entregar")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("detalle-cancelar")).not.toBeInTheDocument();
+  });
+
+  it("TIE-04: a cash order asks to confirm the cash received before delivering", async () => {
+    api.getOrder.mockResolvedValue(store({ paymentMethod: "Cash", proof: null }));
+    api.deliverOrder.mockResolvedValue(store({ paymentMethod: "Cash", proof: null, status: "Closed" }));
+    render(<OrderDetail id="s1" />);
+
+    expect(await screen.findByTestId("detalle-efectivo")).toHaveTextContent("Recibí RD$64,000 en efectivo");
+    expect(screen.getByTestId("detalle-entregar")).toBeDisabled();
+    expect(screen.getByTestId("detalle-entregar-motivo")).toHaveTextContent("Confirma que recibiste el efectivo");
+
+    await userEvent.click(screen.getByTestId("detalle-efectivo-confirmar"));
+    await userEvent.click(screen.getByTestId("detalle-entregar"));
+
+    expect(api.deliverOrder).toHaveBeenCalledWith("s1", true);
+    expect(await screen.findByTestId("detalle-estado")).toHaveTextContent("Entregada");
+  });
+
+  it("shows the error of the server when delivering fails (PAGO_REQUERIDO)", async () => {
+    api.getOrder.mockResolvedValue(store({ paymentMethod: "Cash", proof: null }));
+    api.deliverOrder.mockRejectedValue(new ApiError("PAGO_REQUERIDO", "Falta registrar el pago."));
+    render(<OrderDetail id="s1" />);
+
+    await userEvent.click(await screen.findByTestId("detalle-efectivo-confirmar"));
+    await userEvent.click(screen.getByTestId("detalle-entregar"));
+
+    expect(await screen.findByTestId("detalle-entregar-error")).toHaveTextContent("Falta registrar el pago.");
+  });
+
+  it("an equipment order paid by transfer shows the proof to view and verify, and no delivery", async () => {
+    api.getOrder.mockResolvedValue(detail({ type: "Equipment", paymentMethod: "Transfer", appointment: null, proof: proofOf() }));
+    render(<OrderDetail id="o1" />);
+
+    expect(await screen.findByTestId("detalle-comprobante-aprobar")).toBeInTheDocument();
+    expect(screen.queryByTestId("detalle-entregar")).not.toBeInTheDocument();
   });
 });

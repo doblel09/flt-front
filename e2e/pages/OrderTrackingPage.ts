@@ -29,6 +29,15 @@ export class OrderTrackingPage {
   readonly accounts: Locator;
   readonly cancelConfirm: Locator;
   readonly keep: Locator;
+  /** Comprobante de la transferencia (026). */
+  readonly proofCard: Locator;
+  readonly proofStatus: Locator;
+  readonly proofReason: Locator;
+  readonly proofHelp: Locator;
+  readonly proofUploading: Locator;
+  readonly proofError: Locator;
+  readonly proofUpload: Locator;
+  private readonly proofInput: Locator;
 
   constructor(private readonly page: Page) {
     this.number = page.getByTestId("orden-numero");
@@ -55,10 +64,23 @@ export class OrderTrackingPage {
     this.accounts = page.getByTestId("orden-cuentas");
     this.cancelConfirm = page.getByTestId("orden-cancelar-confirmar");
     this.keep = page.getByTestId("orden-cancelar-volver");
+    this.proofCard = page.getByTestId("orden-comprobante");
+    this.proofStatus = page.getByTestId("orden-comprobante-estado");
+    this.proofReason = page.getByTestId("orden-comprobante-motivo");
+    this.proofHelp = page.getByTestId("orden-comprobante-ayuda");
+    this.proofUploading = page.getByTestId("orden-comprobante-subiendo");
+    this.proofError = page.getByTestId("orden-comprobante-error");
+    this.proofUpload = page.getByTestId("orden-comprobante-subir");
+    this.proofInput = page.getByTestId("orden-comprobante-input");
   }
 
   step(id: "recibida" | "cita" | "camino" | "visita" | "cerrada" | "recogida"): Locator {
     return this.page.getByTestId(`orden-paso-${id}`);
+  }
+
+  /** Elige el archivo del comprobante (imagen o PDF) con el selector de la tarjeta. */
+  async chooseProof(file: { name: string; mimeType: string; buffer: Buffer }) {
+    await this.proofInput.setInputFiles(file);
   }
 
   /** Abre el enlace que llegó en el correo (o uno cualquiera). */

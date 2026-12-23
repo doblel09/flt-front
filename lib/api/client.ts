@@ -6,6 +6,7 @@ import type {
   ProductSummaryDto,
   SaveProductRequest,
   TrackingDto,
+  ProofFileDto,
   OrderDetailDto,
   OrderListItemDto,
   PaymentMethod,
@@ -301,6 +302,20 @@ export const respondToProposal = (code: string, accept: boolean) =>
 export const cancelAppointment = (code: string) =>
   request<TrackingDto>(`/v1/tracking/${encodeURIComponent(code)}/appointment`, { method: "DELETE", refreshOn401: false });
 
+/** 026: el cliente sube el comprobante de su transferencia (imagen o PDF) con su enlace privado. */
+export async function uploadProof(code: string, file: File): Promise<TrackingDto> {
+  const form = new FormData();
+  form.append("file", file);
+  let response: Response;
+  try {
+    response = await fetch(`${BASE_URL}/v1/tracking/${encodeURIComponent(code)}/proof`, { method: "POST", credentials: "include", cache: "no-store", body: form });
+  } catch {
+    throw new ApiError("SIN_CONEXION", "No hay conexión con el servicio. Revisa tu internet e intenta de nuevo.");
+  }
+  if (!response.ok) throw await toError(response);
+  return (await response.json()) as TrackingDto;
+}
+
 // --- órdenes del panel (014) ---
 
 export const getOrders = (status?: string) => request<OrderListItemDto[]>(`/v1/panel/orders${status ? `?status=${status}` : ""}`);
@@ -333,6 +348,16 @@ export const cancelStoreOrder = (id: string, reason?: string) => orderAction(id,
 /** 025: cambia el punto o la hora de recogida de una orden de tienda pendiente. */
 export const changeStorePickup = (id: string, pickupPointId: string, date: string, start: string) =>
   request<OrderDetailDto>(`/v1/panel/orders/${id}/pickup`, { method: "PUT", body: { pickupPointId, date, start } });
+
+/** 026: la URL temporal del archivo de un comprobante (solo con sesión del área). */
+export const getProofFile = (proofId: string) => request<ProofFileDto>(`/v1/panel/payment-proofs/${proofId}/file`);
+
+/** 026: aprueba o rechaza un comprobante; rechazar exige un motivo. */
+export const verifyProof = (proofId: string, approve: boolean, reason?: string) =>
+  request<OrderDetailDto>(`/v1/panel/payment-proofs/${proofId}/verify`, { method: "POST", body: approve ? { approve } : { approve, reason } });
+
+/** 026: entrega una orden de tienda; en efectivo `cashReceived` confirma que se recibió el total. */
+export const deliverOrder = (id: string, cashReceived?: boolean) => orderAction(id, "deliver", cashReceived ? { cashReceived: true } : {});
 
 export const closeOrder = (id: string) => orderAction(id, "close");
 

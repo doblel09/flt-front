@@ -9,7 +9,7 @@ import type { OrderListItemDto } from "@/lib/api/types";
 import { SessionContext } from "@/lib/auth/SessionProvider";
 import { momentText } from "@/lib/tracking/moment";
 import { pesos } from "@/lib/visits/money";
-import { STATUS_LABEL, STATUS_STYLE } from "./labels";
+import { STATUS_STYLE, statusLabel } from "./labels";
 
 /** El vendedor solo ve compras de electrónicos (025): sin confirmadas, en camino, instaladas ni evaluadas. */
 const STORE_FILTERS = ["all", "pending", "closed", "cancelled"];
@@ -78,7 +78,7 @@ export function OrdersView() {
             }}
             className={`min-h-11 shrink-0 rounded-full border px-4 font-semibold focus-visible:outline-2 focus-visible:outline-azul ${filter === f.key ? "border-azul bg-azul text-white" : "border-borde bg-white text-azul-oscuro"}`}
           >
-            {f.label}
+            {storeOnly && f.key === "closed" ? "Entregadas" : f.label}
           </button>
         ))}
       </div>
@@ -112,7 +112,7 @@ export function OrdersView() {
                     <span data-testid={`ordenes-numero-${o.id}`}>{o.number}</span> · {o.customer}
                   </p>
                   <span data-testid={`ordenes-estado-${o.id}`} className={`rounded-full px-3 py-1 text-sm font-semibold ${STATUS_STYLE[o.status]}`}>
-                    {STATUS_LABEL[o.status]}
+                    {statusLabel(o.status, o.type)}
                   </span>
                 </div>
                 <p className="mt-1 text-gris">

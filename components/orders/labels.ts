@@ -29,3 +29,6 @@ export const STATUS_STYLE: Record<OrderStatus, string> = {
   Closed: "bg-[#E3F4EB] text-verde",
   Cancelled: "bg-[#FBE9E7] text-rojo",
 };
+
+/** 026: una orden de tienda cerrada es una orden «Entregada». */
+export const statusLabel = (status: OrderStatus, type?: string): string => (type === "Store" && status === "Closed" ? "Entregada" : STATUS_LABEL[status]);

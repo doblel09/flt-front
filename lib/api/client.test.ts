@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiError, getFailedEmails, getHealth, getUsers, requestPasswordLink, setPassword, setUserStatus, getSession, login, logout, refreshSession, verifySecondStep } from "./client";
+import { ApiError, deliverOrder, getFailedEmails, getHealth, getUsers, requestPasswordLink, setPassword, setUserStatus, getSession, login, logout, refreshSession, uploadProof, verifyProof, verifySecondStep } from "./client";
 
 const session = { user: { id: "1", name: "Técnico", email: "t@flt.example", role: "Technician", isActive: true }, expiresAt: "2026-03-10T11:15:00Z" };
 
@@ -265,5 +265,47 @@ describe("users", () => {
     stubFetch(json(409, { code: "ADMINISTRADOR_NO_DESACTIVABLE", message: "El administrador no se puede desactivar." }));
 
     await expect(setUserStatus("a1", false)).rejects.toMatchObject({ code: "ADMINISTRADOR_NO_DESACTIVABLE" });
+  });
+});
+
+describe("026: proof and delivery", () => {
+  it("uploads the proof as multipart in the field `file` to the tracking link, without a JSON content type", async () => {
+    const fetchMock = stubFetch(json(200, { number: "0007" }));
+    const file = new File([new Uint8Array(10)], "p.png", { type: "image/png" });
+
+    await expect(uploadProof("abc", file)).resolves.toMatchObject({ number: "0007" });
+
+    expect(String(fetchMock.mock.calls[0][0])).toMatch(/\/v1\/tracking\/abc\/proof$/);
+    const init = fetchMock.mock.calls[0][1] as RequestInit;
+    expect(init.method).toBe("POST");
+    expect((init.body as FormData).get("file")).toBeInstanceOf(File);
+  });
+
+  it("throws the API error when the proof is invalid", async () => {
+    stubFetch(json(400, { code: "ARCHIVO_INVALIDO", message: "El archivo no es válido." }));
+
+    await expect(uploadProof("abc", new File([new Uint8Array(1)], "p.png"))).rejects.toMatchObject({ code: "ARCHIVO_INVALIDO" });
+  });
+
+  it("verifies a proof sending the reason only when rejecting", async () => {
+    const fetchMock = stubFetch(json(200, {}), json(200, {}));
+
+    await verifyProof("p1", true);
+    await verifyProof("p1", false, "Borroso");
+
+    expect(String(fetchMock.mock.calls[0][0])).toMatch(/\/v1\/panel\/payment-proofs\/p1\/verify$/);
+    expect(fetchMock.mock.calls[0][1]).toMatchObject({ body: JSON.stringify({ approve: true }) });
+    expect(fetchMock.mock.calls[1][1]).toMatchObject({ body: JSON.stringify({ approve: false, reason: "Borroso" }) });
+  });
+
+  it("delivers with cashReceived only when it is a cash order", async () => {
+    const fetchMock = stubFetch(json(200, {}), json(200, {}));
+
+    await deliverOrder("o1", true);
+    await deliverOrder("o1");
+
+    expect(String(fetchMock.mock.calls[0][0])).toMatch(/\/v1\/panel\/orders\/o1\/deliver$/);
+    expect(fetchMock.mock.calls[0][1]).toMatchObject({ body: JSON.stringify({ cashReceived: true }) });
+    expect(fetchMock.mock.calls[1][1]).toMatchObject({ body: JSON.stringify({}) });
   });
 });

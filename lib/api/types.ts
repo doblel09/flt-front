@@ -298,7 +298,29 @@ export type TrackingDto = {
   /** 025: en una orden de tienda no hay cita ni dirección; trae el punto y la hora de recogida. */
   pickup?: { pointName: string; pointAddress: string; date: string; start: string; end: string } | null;
   transferAccounts?: TransferAccountsDto | null;
+  /** 026: el comprobante de una orden que se paga por transferencia; nulo si es efectivo. Nunca trae el archivo. */
+  proof?: TrackingProofDto | null;
 };
+
+export type ProofStatus = "PendingReview" | "Approved" | "Rejected";
+
+/** 026: lo que el cliente ve de su comprobante (estado y motivo de rechazo, sin archivo). */
+export type TrackingProofDto = { canUpload: boolean; status: ProofStatus | null; rejectionReason: string | null; uploadedAt: string | null };
+
+/** 026: el comprobante vigente de una orden, para el panel. El archivo se abre con una URL temporal. */
+export type PanelProofDto = {
+  id: string;
+  status: ProofStatus;
+  rejectionReason: string | null;
+  uploadedAt: string;
+  verifiedAt: string | null;
+  verifiedBy: string | null;
+  fileName: string;
+  contentType: string;
+  size: number;
+};
+
+export type ProofFileDto = { url: string; fileName: string; contentType: string; expiresInSeconds: number };
 
 // --- órdenes del panel (014) ---
 
@@ -371,6 +393,8 @@ export type OrderDetailDto = {
   paymentSummary?: EquipmentPaymentDto | null;
   /** 025: el punto, la hora y cuándo se libera una orden de tienda. */
   pickup?: { pointId: string; pointName: string; pointAddress: string; date: string; start: string; end: string; releaseAt: string } | null;
+  /** 026: el comprobante vigente de una transferencia; nulo si todavía no hay. */
+  proof?: PanelProofDto | null;
 };
 
 /** 022: total, pagado y saldo de una compra de equipos; el pago inicial y la factura están vacíos hasta recibir el pago inicial. */

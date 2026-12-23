@@ -17,9 +17,10 @@ import { appointmentText } from "@/lib/repair/appointmentText";
 import { momentText } from "@/lib/tracking/moment";
 import { pesos } from "@/lib/visits/money";
 import { STATUS_LABEL as INVOICE_STATUS_LABEL } from "@/components/invoices/labels";
+import { DeliverCard, PaymentProofCard } from "./ProofParts";
 import { StoreCancelCard, StorePickupCard } from "./StoreOrderParts";
 import { Card, Row } from "./parts";
-import { PROPERTY_LABEL, STATUS_LABEL, STATUS_STYLE, SYMPTOM_LABEL } from "./labels";
+import { PROPERTY_LABEL, STATUS_STYLE, statusLabel, SYMPTOM_LABEL } from "./labels";
 
 const GENERIC = "Ocurrió un error inesperado. Intenta de nuevo.";
 
@@ -213,7 +214,7 @@ export function OrderDetail({ id }: { id: string }) {
           </h1>
         </div>
         <span data-testid="detalle-estado" className={`rounded-full px-3 py-1 text-sm font-semibold ${STATUS_STYLE[order.status]}`}>
-          {STATUS_LABEL[order.status]}
+          {statusLabel(order.status, order.type)}
         </span>
       </div>
 
@@ -536,6 +537,10 @@ export function OrderDetail({ id }: { id: string }) {
           </Button>
         </Card>
       ) : null}
+
+      <PaymentProofCard order={order} onUpdated={(updated) => setState({ kind: "ready", order: updated })} />
+
+      {isStore ? <DeliverCard order={order} onUpdated={(updated) => setState({ kind: "ready", order: updated })} /> : null}
 
       {isStore ? <StoreCancelCard order={order} onUpdated={(updated) => setState({ kind: "ready", order: updated })} /> : null}
 

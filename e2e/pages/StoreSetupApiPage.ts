@@ -29,6 +29,25 @@ export class StoreSetupApiPage {
     if (!response.ok()) throw new Error(`No se pudo crear la cuenta: ${response.status()}`);
   }
 
+  /** El cliente ordena por la API pública (el recorrido de pantallas ya lo cubre cierre-catalogo-tienda-orden). Devuelve el id, el número y el enlace privado. */
+  async createStoreOrder(order: { pointId: string; date: string; start: string; productId: string; email: string; method: "Cash" | "Transfer" }): Promise<{ id: string; number: string; trackingCode: string }> {
+    const response = await this.page.request.post(`${API_URL}/v1/orders/store`, {
+      data: {
+        pickupPointId: order.pointId, date: order.date, start: order.start, name: "Cliente de Prueba", phone: "8095550123", email: order.email,
+        paymentMethod: order.method, acceptedTerms: true, items: [{ productId: order.productId, quantity: 1 }],
+      },
+    });
+    if (!response.ok()) throw new Error(`No se pudo crear la orden: ${response.status()} ${await response.text()}`);
+    return (await response.json()) as { id: string; number: string; trackingCode: string };
+  }
+
+  /** Intenta entregar una orden de tienda por la API del panel: devuelve el estado HTTP y el código del error. */
+  async deliver(orderId: string): Promise<{ status: number; code: string | null }> {
+    const response = await this.page.request.post(`${API_URL}/v1/panel/orders/${orderId}/deliver`, { data: {} });
+    const body = (await response.json().catch(() => null)) as { code?: string } | null;
+    return { status: response.status(), code: body?.code ?? null };
+  }
+
   /** El estado HTTP que da el panel a la sesión del navegador. */
   async panelStatus(path: string): Promise<number> {
     return (await this.page.request.get(`${API_URL}${path}`)).status();

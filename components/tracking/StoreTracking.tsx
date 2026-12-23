@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { TransferAccountsList } from "@/components/store/TransferAccountsList";
+import { ProofCard } from "@/components/tracking/ProofCard";
 import { Button } from "@/components/ui/Button";
 import { ErrorMessage } from "@/components/ui/ErrorMessage";
 import { ApiError, cancelAppointment } from "@/lib/api/client";
@@ -32,7 +33,7 @@ export function StoreTracking({ code, order, onUpdated, onStale }: { code: strin
   const headline = cancelled
     ? { title: "Tu orden se canceló", message: "Los productos volvieron a la tienda. Si aún los quieres, puedes ordenar de nuevo." }
     : closed
-      ? { title: "Tu orden está cerrada", message: "Gracias por confiar en FLT Technologies." }
+      ? { title: "Tu orden fue entregada", message: "Gracias por confiar en FLT Technologies." }
       : { title: "Tu orden espera que la recojas", message: pickup ? `Recógela el ${appointmentText(pickup.date, pickup.start).toLowerCase()}.` : "Te esperamos en el punto de recogida." };
 
   const cancel = async () => {
@@ -125,6 +126,8 @@ export function StoreTracking({ code, order, onUpdated, onStale }: { code: strin
           <TransferAccountsList prefix="orden" accounts={accounts} />
         </section>
       ) : null}
+
+      {order.proof ? <ProofCard code={code} proof={order.proof} onUpdated={onUpdated} /> : null}
 
       {pending ? (
         <section className="flex flex-col items-start gap-2">

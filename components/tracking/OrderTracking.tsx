@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { ProofCard } from "@/components/tracking/ProofCard";
 import { StoreTracking } from "@/components/tracking/StoreTracking";
 import { Button } from "@/components/ui/Button";
 import { ErrorMessage } from "@/components/ui/ErrorMessage";
@@ -229,6 +230,8 @@ export function OrderTracking({ code }: { code: string }) {
           ) : null}
         </dl>
       </section>
+
+      {order.proof ? <ProofCard code={code} proof={order.proof} onUpdated={(updated) => setState({ kind: "ready", order: updated })} /> : null}
 
       {expired && whatsAppHref ? <WhatsAppLink href={whatsAppHref} /> : null}
 

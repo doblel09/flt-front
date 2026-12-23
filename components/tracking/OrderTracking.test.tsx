@@ -5,7 +5,7 @@ import { ApiError } from "@/lib/api/client";
 import type { TrackingDto } from "@/lib/api/types";
 import { OrderTracking } from "./OrderTracking";
 
-const api = vi.hoisted(() => ({ getTracking: vi.fn(), respondToProposal: vi.fn(), cancelAppointment: vi.fn() }));
+const api = vi.hoisted(() => ({ getTracking: vi.fn(), respondToProposal: vi.fn(), cancelAppointment: vi.fn(), uploadProof: vi.fn() }));
 vi.mock("@/lib/api/client", async (original) => ({ ...(await original<typeof import("@/lib/api/client")>()), ...api }));
 
 const order = (change: Partial<TrackingDto> = {}): TrackingDto => ({
@@ -389,5 +389,49 @@ describe("OrderTracking — electronics order (025)", () => {
 
     expect(await screen.findByTestId("orden-accion-error")).toHaveTextContent("Ya no puedes cancelar.");
     expect(api.getTracking).toHaveBeenCalledTimes(2);
+  });
+});
+
+// 026: el comprobante en Mi orden.
+describe("OrderTracking — proof (026)", () => {
+  const store = (change: Partial<TrackingDto> = {}): TrackingDto => ({
+    number: "0007", status: "Pending", service: "Compra de electrónicos", brand: "", address: "", city: "", total: 64000, paymentMethod: "Transfer",
+    createdAt: "2026-12-22T20:10:00Z", appointment: null, canCancel: true, whatsApp: null, type: "Store",
+    lines: [{ name: "Laptop Lenovo", quantity: 2, unitPrice: 32000, subtotal: 64000 }],
+    pickup: { pointName: "Punto Centro", pointAddress: "Calle 1", date: "2026-12-24", start: "10:00", end: "11:00" },
+    transferAccounts: { accounts: [{ bank: "Banco Uno", holder: "FLT", number: "000-1" }] }, proof: { canUpload: true, status: null, rejectionReason: null, uploadedAt: null }, ...change,
+  });
+
+  it("a store order paid by transfer offers to upload the proof and shows the new state after uploading", async () => {
+    api.getTracking.mockResolvedValue(store());
+    api.uploadProof.mockResolvedValue(store({ proof: { canUpload: true, status: "PendingReview", rejectionReason: null, uploadedAt: "2026-12-22T21:00:00Z" } }));
+    render(<OrderTracking code="abc" />);
+
+    await userEvent.upload(await screen.findByTestId("orden-comprobante-input"), new File([new Uint8Array(100)], "p.png", { type: "image/png" }));
+
+    expect(await screen.findByTestId("orden-comprobante-estado")).toHaveTextContent("Lo estamos revisando");
+  });
+
+  it("an order paid in cash has no proof card", async () => {
+    api.getTracking.mockResolvedValue(store({ paymentMethod: "Cash", proof: null }));
+    render(<OrderTracking code="abc" />);
+
+    await screen.findByTestId("orden-numero");
+    expect(screen.queryByTestId("orden-comprobante")).not.toBeInTheDocument();
+  });
+
+  it("a delivered store order says Entregada", async () => {
+    api.getTracking.mockResolvedValue(store({ status: "Closed", canCancel: false, proof: { canUpload: false, status: "Approved", rejectionReason: null, uploadedAt: "2026-12-22T21:00:00Z" } }));
+    render(<OrderTracking code="abc" />);
+
+    expect(await screen.findByTestId("orden-titulo")).toHaveTextContent("Tu orden fue entregada");
+    expect(screen.getByTestId("orden-paso-recogida")).toHaveTextContent("Entregada");
+  });
+
+  it("an equipment order paid by transfer also shows the proof card", async () => {
+    api.getTracking.mockResolvedValue(order({ type: "Equipment", paymentMethod: "Transfer", proof: { canUpload: true, status: "Rejected", rejectionReason: "Borroso.", uploadedAt: "2026-12-22T21:00:00Z" } }));
+    render(<OrderTracking code="abc" />);
+
+    expect(await screen.findByTestId("orden-comprobante-motivo")).toHaveTextContent("Borroso.");
   });
 });

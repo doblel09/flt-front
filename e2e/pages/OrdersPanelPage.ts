@@ -67,6 +67,22 @@ export class OrdersPanelPage {
   readonly keepOrder: Locator;
   readonly paymentMethod: Locator;
   readonly subtitle: Locator;
+  /** Comprobante y entrega (026). */
+  readonly proofStatus: Locator;
+  readonly proofFile: Locator;
+  readonly proofEmpty: Locator;
+  readonly proofRejection: Locator;
+  readonly proofView: Locator;
+  readonly proofApprove: Locator;
+  readonly proofReject: Locator;
+  readonly proofReason: Locator;
+  readonly proofReasonError: Locator;
+  readonly proofConfirmReject: Locator;
+  readonly proofError: Locator;
+  readonly cashReceived: Locator;
+  readonly deliver: Locator;
+  readonly deliverReason: Locator;
+  readonly deliverError: Locator;
 
   /** Solo lo que se ve: Next deja ocultas las pantallas anteriores en el documento, con los mismos identificadores. */
   private visible(id: string): Locator {
@@ -134,6 +150,21 @@ export class OrdersPanelPage {
     this.keepOrder = this.visible("detalle-cancelar-volver");
     this.paymentMethod = this.visible("detalle-pago-metodo");
     this.subtitle = this.visible("ordenes-subtitulo");
+    this.proofStatus = this.visible("detalle-comprobante-estado");
+    this.proofFile = this.visible("detalle-comprobante-archivo");
+    this.proofEmpty = this.visible("detalle-comprobante-vacio");
+    this.proofRejection = this.visible("detalle-comprobante-rechazo");
+    this.proofView = this.visible("detalle-comprobante-ver");
+    this.proofApprove = this.visible("detalle-comprobante-aprobar");
+    this.proofReject = this.visible("detalle-comprobante-rechazar");
+    this.proofReason = this.visible("detalle-comprobante-motivo");
+    this.proofReasonError = this.visible("detalle-comprobante-motivo-error");
+    this.proofConfirmReject = this.visible("detalle-comprobante-rechazo-confirmar");
+    this.proofError = this.visible("detalle-comprobante-error");
+    this.cashReceived = this.visible("detalle-efectivo-confirmar");
+    this.deliver = this.visible("detalle-entregar");
+    this.deliverReason = this.visible("detalle-entregar-motivo");
+    this.deliverError = this.visible("detalle-entregar-error");
   }
 
   filter(key: "all" | "pending" | "confirmed" | "enroute" | "installed" | "evaluated" | "closed" | "cancelled"): Locator {
@@ -196,6 +227,14 @@ export class OrdersPanelPage {
     await this.menuEntry.click();
     await expect(this.page.getByTestId("ordenes-filtro-all")).toBeVisible();
     await expect(this.loading).toHaveCount(0);
+  }
+
+  /** «Ver comprobante» abre el archivo en otra pestaña: devuelve la dirección temporal a la que fue. */
+  async viewProof(): Promise<string> {
+    const [popup] = await Promise.all([this.page.waitForEvent("popup"), this.proofView.click()]);
+    const url = popup.url();
+    await popup.close();
+    return url;
   }
 
   /** Abre la lista directamente (ya con sesión). */
