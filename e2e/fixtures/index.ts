@@ -5,6 +5,7 @@ import { RepairConfirmPage } from "../pages/RepairConfirmPage";
 import { RepairEquipmentPage } from "../pages/RepairEquipmentPage";
 import { AvailabilityPage } from "../pages/AvailabilityPage";
 import { VisitLocationPage } from "../pages/VisitLocationPage";
+import { CustomerDataErasurePage } from "../pages/CustomerDataErasurePage";
 import { EnrollmentPage } from "../pages/EnrollmentPage";
 import { FailedEmailsPage } from "../pages/FailedEmailsPage";
 import { InvoicesPage } from "../pages/InvoicesPage";
@@ -39,6 +40,7 @@ type Fixtures = {
   orderTrackingPage: OrderTrackingPage;
   ordersPanelPage: OrdersPanelPage;
   invoicesPage: InvoicesPage;
+  customerDataErasurePage: CustomerDataErasurePage;
   ordersApi: OrdersApiPage;
   repairEquipmentPage: RepairEquipmentPage;
   repairConfirmPage: RepairConfirmPage;
@@ -67,6 +69,7 @@ export const test = base.extend<Fixtures>({
   orderTrackingPage: async ({ page }, use) => use(new OrderTrackingPage(page)),
   ordersPanelPage: async ({ page }, use) => use(new OrdersPanelPage(page)),
   invoicesPage: async ({ page }, use) => use(new InvoicesPage(page)),
+  customerDataErasurePage: async ({ page }, use) => use(new CustomerDataErasurePage(page)),
   ordersApi: async ({ playwright }, use) => {
     const request = await playwright.request.newContext();
     await use(new OrdersApiPage(request));

@@ -18,7 +18,7 @@ const detail = (change: Partial<OrderDetailDto> = {}): OrderDetailDto => ({
   address: "Calle Duarte 12", city: "Santo Domingo Este", reference: "Portón negro", latitude: 18.48, longitude: -69.83,
   distanceKm: 8.4, baseFee: 1000, distanceFee: 420, total: 1420, paymentMethod: "Cash",
   appointment: { id: "a1", date: "2026-12-23", start: "11:00", end: "12:00", status: "Pending", reason: null, proposalExpiresAt: null, requestedDate: null, requestedStart: null },
-  photoUrls: [], notes: [], payments: [], createdAt: "2026-12-22T20:10:00Z", ...change,
+  photoUrls: [], notes: [], payments: [], createdAt: "2026-12-22T20:10:00Z", dataErasedAt: null, ...change,
 });
 const approved = () => detail({ status: "Confirmed", appointment: { ...detail().appointment!, status: "Approved" } });
 

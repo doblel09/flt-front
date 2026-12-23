@@ -273,7 +273,12 @@ export type OrderDetailDto = {
   notes: NoteDto[];
   payments: PaymentDto[];
   createdAt: string;
+  /** 016: cuándo se borraron los datos del cliente (null si no se han borrado). */
+  dataErasedAt: string | null;
 };
+
+/** 016: resultado de borrar los datos del cliente. */
+export type EraseCustomerDataResultDto = { ordersErased: number; erasedAt: string };
 
 // --- facturas y garantías (015) ---
 

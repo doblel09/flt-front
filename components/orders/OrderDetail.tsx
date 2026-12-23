@@ -1,15 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { ErrorMessage } from "@/components/ui/ErrorMessage";
+import { EraseCustomerData } from "@/components/privacy/EraseCustomerData";
 import { Field } from "@/components/ui/Field";
 import {
   addOrderNote, approveAppointment, ApiError, closeOrder, evaluateOrder, findSlots, getOrder, proposeAppointment, registerPayment, rejectAppointment,
 } from "@/lib/api/client";
 import type { OrderDetailDto, SlotDayDto } from "@/lib/api/types";
 import { optionLabel, timeLabel } from "@/lib/availability/blocks";
+import { SessionContext } from "@/lib/auth/SessionProvider";
 import { appointmentText } from "@/lib/repair/appointmentText";
 import { momentText } from "@/lib/tracking/moment";
 import { pesos } from "@/lib/visits/money";
@@ -22,6 +24,8 @@ type Panel = "none" | "reject" | "propose";
 
 /** Detalle de la orden (014, diseño panel-orden-detalle): responder la cita, notas internas, evaluar, cobrar y cerrar. */
 export function OrderDetail({ id }: { id: string }) {
+  const session = useContext(SessionContext);
+  const isAdministrator = session?.user?.role === "Administrator";
   const [state, setState] = useState<Load>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -362,6 +366,13 @@ export function OrderDetail({ id }: { id: string }) {
           </Button>
         </Card>
       ) : null}
+
+      <EraseCustomerData
+        orderId={order.id}
+        canErase={isAdministrator}
+        erasedAt={order.dataErasedAt}
+        onErased={() => void getOrder(order.id).then((fresh) => setState({ kind: "ready", order: fresh }), () => {})}
+      />
     </div>
   );
 }
@@ -379,7 +390,7 @@ function Row({ testId, label, value }: { testId: string; label: string; value: s
   return (
     <div data-testid={testId} className="flex flex-wrap items-baseline justify-between gap-x-4 border-b border-borde py-2 last:border-b-0">
       <span className="text-gris">{label}</span>
-      <span className="font-semibold text-azul-oscuro">{value}</span>
+      <span className="min-w-0 font-semibold text-azul-oscuro [overflow-wrap:anywhere]">{value}</span>
     </div>
   );
 }

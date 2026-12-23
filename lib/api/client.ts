@@ -28,6 +28,7 @@ import type {
   UpdateRatesRequest,
   UserListItemDto,
   CreateInvoiceRequest,
+  EraseCustomerDataResultDto,
   InvoiceDto,
   InvoiceListDto,
   UpdateInvoiceRequest,
@@ -269,6 +270,11 @@ export const evaluateOrder = (id: string, note: string) => orderAction(id, "eval
 export const registerPayment = (id: string, amount: number) => orderAction(id, "payments", { amount, method: "Cash" });
 
 export const closeOrder = (id: string) => orderAction(id, "close");
+
+// --- eliminación de datos (016) ---
+
+export const eraseCustomerData = (orderId: string) =>
+  request<EraseCustomerDataResultDto>(`/v1/panel/orders/${orderId}/customer-data`, { method: "DELETE", body: { identityConfirmed: true } });
 
 // --- facturas y garantías (015) ---
 
