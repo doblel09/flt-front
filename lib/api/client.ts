@@ -1,4 +1,4 @@
-import type { ErrorDto, HealthDto } from "./types";
+import type { EnrollmentDto, ErrorDto, HealthDto, LoginResultDto, SessionDto } from "./types";
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5080";
 
@@ -13,19 +13,77 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string): Promise<T> {
-  let response: Response;
+type Options = {
+  method?: "GET" | "POST" | "DELETE";
+  body?: unknown;
+  /** Si la API responde 401, renueva la sesión una vez y repite la petición. */
+  refreshOn401?: boolean;
+};
+
+/** Hace la petición. Siempre manda las cookies: la sesión vive en cookies HttpOnly. */
+async function send(path: string, { method = "GET", body }: Options): Promise<Response> {
   try {
-    response = await fetch(`${BASE_URL}${path}`, { headers: { Accept: "application/json" }, cache: "no-store" });
+    return await fetch(`${BASE_URL}${path}`, {
+      method,
+      credentials: "include",
+      cache: "no-store",
+      headers: { Accept: "application/json", ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
   } catch {
     throw new ApiError("SIN_CONEXION", "No hay conexión con el servicio. Revisa tu internet e intenta de nuevo.");
   }
+}
 
-  if (!response.ok) {
-    const error = (await response.json().catch(() => null)) as Partial<ErrorDto> | null;
-    throw new ApiError(error?.code ?? "ERROR_DESCONOCIDO", error?.message ?? "Ocurrió un error inesperado. Intenta de nuevo.");
+async function toError(response: Response): Promise<ApiError> {
+  const error = (await response.json().catch(() => null)) as Partial<ErrorDto> | null;
+  return new ApiError(error?.code ?? "ERROR_DESCONOCIDO", error?.message ?? "Ocurrió un error inesperado. Intenta de nuevo.");
+}
+
+// Una sola renovación a la vez: si varias peticiones fallan juntas, comparten la misma. La API revoca la
+// sesión si le llega dos veces el mismo refresh token, así que no se puede renovar en paralelo.
+let refreshing: Promise<boolean> | null = null;
+
+function refreshOnce(): Promise<boolean> {
+  refreshing ??= send("/v1/auth/refresh", { method: "POST" })
+    .then((response) => response.ok)
+    .catch(() => false)
+    .finally(() => {
+      refreshing = null;
+    });
+  return refreshing;
+}
+
+async function request<T>(path: string, options: Options = {}): Promise<T> {
+  let response = await send(path, options);
+
+  if (response.status === 401 && options.refreshOn401 !== false && (await refreshOnce())) {
+    response = await send(path, options);
   }
+
+  if (!response.ok) throw await toError(response);
+  if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
 }
 
-export const getHealth = () => request<HealthDto>("/v1/salud");
+export const getHealth = () => request<HealthDto>("/v1/health");
+
+// --- inicio de sesión (los pasos del acceso no renuevan: un 401 ahí es una respuesta, no una sesión vencida) ---
+
+export const login = (email: string, password: string) =>
+  request<LoginResultDto>("/v1/auth/login", { method: "POST", body: { email, password }, refreshOn401: false });
+
+export const startEnrollment = () =>
+  request<EnrollmentDto>("/v1/auth/second-step/enrollment", { method: "POST", refreshOn401: false });
+
+export const confirmEnrollment = (code: string) =>
+  request<SessionDto>("/v1/auth/second-step/enrollment/confirm", { method: "POST", body: { code }, refreshOn401: false });
+
+export const verifySecondStep = (code: string) =>
+  request<SessionDto>("/v1/auth/second-step", { method: "POST", body: { code }, refreshOn401: false });
+
+export const refreshSession = () => request<SessionDto>("/v1/auth/refresh", { method: "POST", refreshOn401: false });
+
+export const getSession = () => request<SessionDto>("/v1/auth/session");
+
+export const logout = () => request<void>("/v1/auth/session", { method: "DELETE" });
