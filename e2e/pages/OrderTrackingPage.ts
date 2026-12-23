@@ -21,6 +21,14 @@ export class OrderTrackingPage {
   /** Compra de equipos (021). */
   readonly lines: Locator;
   readonly distance: Locator;
+  /** Compra de electrónicos (025). */
+  readonly pickupPoint: Locator;
+  readonly pickupAddress: Locator;
+  readonly pickupHour: Locator;
+  readonly payment: Locator;
+  readonly accounts: Locator;
+  readonly cancelConfirm: Locator;
+  readonly keep: Locator;
 
   constructor(private readonly page: Page) {
     this.number = page.getByTestId("orden-numero");
@@ -40,9 +48,16 @@ export class OrderTrackingPage {
     this.actionError = page.getByTestId("orden-accion-error");
     this.lines = page.locator("[data-testid^='orden-linea-']");
     this.distance = page.getByTestId("orden-distancia");
+    this.pickupPoint = page.getByTestId("orden-punto");
+    this.pickupAddress = page.getByTestId("orden-punto-direccion");
+    this.pickupHour = page.getByTestId("orden-hora-recogida");
+    this.payment = page.getByTestId("orden-pago");
+    this.accounts = page.getByTestId("orden-cuentas");
+    this.cancelConfirm = page.getByTestId("orden-cancelar-confirmar");
+    this.keep = page.getByTestId("orden-cancelar-volver");
   }
 
-  step(id: "recibida" | "cita" | "camino" | "visita" | "cerrada"): Locator {
+  step(id: "recibida" | "cita" | "camino" | "visita" | "cerrada" | "recogida"): Locator {
     return this.page.getByTestId(`orden-paso-${id}`);
   }
 

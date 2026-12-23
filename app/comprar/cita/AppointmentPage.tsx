@@ -17,7 +17,7 @@ import { useRepairDraft } from "@/lib/repair/draft";
 export function EquipmentAppointmentPage() {
   const router = useRouter();
   const params = useSearchParams();
-  const lines = useCart();
+  const lines = useCart("equipment");
   const { draft, update, ready } = useRepairDraft();
   const signature = cartSignature(lines);
   // Mismo contenido, misma lista: el paso no vuelve a pedir las horas en cada dibujo.

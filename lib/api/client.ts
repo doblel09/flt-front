@@ -21,6 +21,9 @@ import type {
   PickupHoursDto,
   PickupPointDto,
   PublicPickupPointDto,
+  CreateStoreOrderRequest,
+  StoreOrderCreatedDto,
+  TransferAccountsDto,
   SavePickupPointRequest,
   BankAccountDto,
   HoldDto,
@@ -280,6 +283,14 @@ export const createRepair = (body: CreateRepairRequest) => request<OrderCreatedD
 export const createEquipmentOrder = (body: CreateEquipmentOrderRequest) =>
   request<OrderCreatedDto>("/v1/orders/equipment", { method: "POST", body, refreshOn401: false });
 
+// --- orden de tienda (025) ---
+
+export const createStoreOrder = (body: CreateStoreOrderRequest) =>
+  request<StoreOrderCreatedDto>("/v1/orders/store", { method: "POST", body, refreshOn401: false });
+
+/** Las cuentas activas donde transferir (TIE-02): públicas, solo banco, titular y número. */
+export const getTransferAccounts = () => request<TransferAccountsDto>("/v1/bank-accounts", { refreshOn401: false });
+
 // --- seguimiento de la orden (013, enlace privado: sin sesión que renovar) ---
 
 export const getTracking = (code: string) => request<TrackingDto>(`/v1/tracking/${encodeURIComponent(code)}`, { refreshOn401: false });
@@ -315,6 +326,13 @@ export const registerPayment = (id: string, amount: number, method: PaymentMetho
 export const registerInitialPayment = (id: string, amount: number, method: PaymentMethod) => orderAction(id, "initial-payment", { amount, method });
 
 export const changeOrderStatus = (id: string, status: "EnRoute" | "Installed") => orderAction(id, "status", { status });
+
+/** 025: cancela una orden de tienda pendiente; el motivo es opcional. */
+export const cancelStoreOrder = (id: string, reason?: string) => orderAction(id, "cancel", reason ? { reason } : {});
+
+/** 025: cambia el punto o la hora de recogida de una orden de tienda pendiente. */
+export const changeStorePickup = (id: string, pickupPointId: string, date: string, start: string) =>
+  request<OrderDetailDto>(`/v1/panel/orders/${id}/pickup`, { method: "PUT", body: { pickupPointId, date, start } });
 
 export const closeOrder = (id: string) => orderAction(id, "close");
 

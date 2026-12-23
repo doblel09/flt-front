@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, getProduct } from "@/lib/api/client";
 import type { ProductDetailDto } from "@/lib/api/types";
+import { lineKind } from "./cart";
 import type { CartLine } from "./cart";
 
 export type ProductState = { kind: "loading" } | { kind: "ok"; product: ProductDetailDto } | { kind: "gone" } | { kind: "error"; message: string };
@@ -55,12 +56,16 @@ export function useCartProducts(lines: CartLine[]): { entries: CartEntry[]; relo
   return { entries: lines.map((line) => ({ line, state: states[line.id] ?? { kind: "loading" } })), reload };
 }
 
-/** Por qué un equipo no deja continuar (EQU-02), o `null` si está bien. */
+/** Por qué un producto no deja continuar (EQU-02, TIE-05), o `null` si está bien. Un electrónico no lleva instalación. */
 export function lineProblem(entry: CartEntry): string | null {
   const { state } = entry;
-  if (state.kind === "gone") return "Este equipo ya no está disponible. Quítalo para continuar.";
+  const electronics = lineKind(entry.line) === "electronics";
+  if (state.kind === "gone") return `Este ${electronics ? "producto" : "equipo"} ya no está disponible. Quítalo para continuar.`;
   if (state.kind !== "ok") return null;
   if (!state.product.available) return "Agotado. Quítalo para continuar.";
+  // Un id de equipo en la pestaña de electrónicos (o al revés) no es de esa clase: no se vende ahí.
+  if (electronics !== Boolean(state.product.usage)) return `Este ${electronics ? "producto" : "equipo"} ya no está disponible. Quítalo para continuar.`;
+  if (electronics) return null;
   if (state.product.installMinutes <= 0) return "Este equipo no se ordena en línea porque su instalación se coordina aparte. Escríbenos por WhatsApp.";
   return null;
 }
@@ -68,6 +73,6 @@ export function lineProblem(entry: CartEntry): string | null {
 /** El carrito puede avanzar: todos los equipos revisados y sin problema. */
 export const cartReady = (entries: CartEntry[]) => entries.length > 0 && entries.every((e) => e.state.kind === "ok" && lineProblem(e) === null);
 
-/** Lo que cuestan los equipos buenos del carrito. */
+/** Lo que cuestan los productos buenos del carrito (equipos o electrónicos). */
 export const equipmentSubtotal = (entries: CartEntry[]) =>
   entries.reduce((sum, e) => (e.state.kind === "ok" && lineProblem(e) === null ? sum + e.state.product.price * e.line.quantity : sum), 0);

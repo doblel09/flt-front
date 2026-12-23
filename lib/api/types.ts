@@ -221,6 +221,40 @@ export type CreateEquipmentOrderRequest = {
   items: CartItemDto[];
 };
 
+/** 025: la orden de electrónicos que se recogen. `date` («2026-03-11») y `start` («10:00») salen de las horas del punto. */
+export type CreateStoreOrderRequest = {
+  pickupPointId: string;
+  date: string;
+  start: string;
+  name: string;
+  phone: string;
+  email: string;
+  paymentMethod: PaymentMethod;
+  acceptedTerms: boolean;
+  items: CartItemDto[];
+};
+
+/** Una cuenta donde transferir (GET /v1/bank-accounts y la respuesta de la orden). */
+export type TransferAccountDto = { bank: string; holder: string; number: string };
+export type TransferAccountsDto = { accounts: TransferAccountDto[] };
+
+/** Dónde y cuándo se recoge, en la hora de Santo Domingo. */
+export type StorePickupDto = { pointId: string; pointName: string; pointAddress: string; date: string; start: string; end: string };
+
+export type StoreOrderCreatedDto = {
+  id: string;
+  number: string;
+  status: string;
+  trackingCode: string;
+  total: number;
+  paymentMethod: PaymentMethod;
+  pickup: StorePickupDto;
+  lines: OrderLineDto[];
+  /** Solo con transferencia. */
+  transferAccounts: TransferAccountsDto | null;
+  releaseAt: string;
+};
+
 export type OrderCreatedDto = {
   id: string;
   number: string;
@@ -261,11 +295,14 @@ export type TrackingDto = {
   lines?: OrderLineDto[] | null;
   distanceKm?: number | null;
   distanceFee?: number | null;
+  /** 025: en una orden de tienda no hay cita ni dirección; trae el punto y la hora de recogida. */
+  pickup?: { pointName: string; pointAddress: string; date: string; start: string; end: string } | null;
+  transferAccounts?: TransferAccountsDto | null;
 };
 
 // --- órdenes del panel (014) ---
 
-export type OrderType = "Repair" | "Equipment";
+export type OrderType = "Repair" | "Equipment" | "Store";
 
 export type OrderStatus = "Pending" | "Confirmed" | "EnRoute" | "Installed" | "Evaluated" | "Closed" | "Cancelled";
 
@@ -278,6 +315,9 @@ export type OrderListItemDto = {
   total: number | null;
   appointmentStart: string | null;
   appointmentStatus: AppointmentStatus | null;
+  /** 025: la hora de recogida (UTC) y el punto de una orden de tienda. */
+  pickupStart?: string | null;
+  pickupPoint?: string | null;
 };
 
 export type PanelAppointmentDto = {
@@ -329,6 +369,8 @@ export type OrderDetailDto = {
   lines?: OrderLineDto[] | null;
   /** 022: las cuentas de una compra de equipos; null en una reparación. */
   paymentSummary?: EquipmentPaymentDto | null;
+  /** 025: el punto, la hora y cuándo se libera una orden de tienda. */
+  pickup?: { pointId: string; pointName: string; pointAddress: string; date: string; start: string; end: string; releaseAt: string } | null;
 };
 
 /** 022: total, pagado y saldo de una compra de equipos; el pago inicial y la factura están vacíos hasta recibir el pago inicial. */

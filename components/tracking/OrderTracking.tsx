@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { StoreTracking } from "@/components/tracking/StoreTracking";
 import { Button } from "@/components/ui/Button";
 import { ErrorMessage } from "@/components/ui/ErrorMessage";
 import { ApiError, cancelAppointment, getTracking, respondToProposal } from "@/lib/api/client";
@@ -86,6 +87,8 @@ export function OrderTracking({ code }: { code: string }) {
     );
 
   const { order } = state;
+  // 025: una compra de electrónicos no tiene cita ni dirección; su seguimiento es otro.
+  if (order.type === "Store") return <StoreTracking code={code} order={order} onUpdated={(updated) => setState({ kind: "ready", order: updated })} onStale={() => setAttempt((n) => n + 1)} />;
   const appt = order.appointment;
   const when = appt ? appointmentText(appt.date, appt.start) : null;
   const proposed = appt?.status === "Proposed";

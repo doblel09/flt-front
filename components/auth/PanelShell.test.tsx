@@ -55,7 +55,8 @@ describe("PanelShell menu", () => {
     expect(await screen.findByTestId("panel-menu-disponibilidad")).toHaveAttribute("href", "/panel/disponibilidad");
   });
 
-  it.each([["Administrator", true], ["Technician", true], ["Salesperson", false]])("gives %s the «Órdenes» entry: %s", async (role, expected) => {
+  // 025: el vendedor ve las órdenes de tienda.
+  it.each([["Administrator", true], ["Technician", true], ["Salesperson", true]])("gives %s the «Órdenes» entry: %s", async (role, expected) => {
     getSession.mockResolvedValue(sessionOf(role as string));
     renderShell();
 

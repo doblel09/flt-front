@@ -3,6 +3,8 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api/client";
 import type { OrderListItemDto } from "@/lib/api/types";
+import { SessionContext } from "@/lib/auth/SessionProvider";
+import type { SessionContextValue } from "@/lib/auth/SessionProvider";
 import { OrdersView } from "./OrdersView";
 
 const api = vi.hoisted(() => ({ getOrders: vi.fn() }));
@@ -85,5 +87,49 @@ describe("OrdersView", () => {
     expect(screen.getByTestId("ordenes-fila-o3")).toHaveTextContent("Compra de equipos");
     expect(screen.getByTestId("ordenes-fila-o3")).not.toHaveTextContent("Reparación");
     expect(screen.getByTestId("ordenes-tipo-o3")).toHaveTextContent("Compra de equipos");
+  });
+});
+
+// 025: órdenes de tienda y el vendedor.
+describe("OrdersView — electronics orders (025)", () => {
+  const as = (role: string) =>
+    ({ status: "authenticated", user: { id: "u", name: "X", email: "x@x.com", role } }) as unknown as SessionContextValue;
+  const store = row({ id: "s1", number: "0007", customer: "Luis Gómez", type: "Store", appointmentStart: null, appointmentStatus: null, total: 64000, pickupStart: "2026-12-24T14:00:00Z", pickupPoint: "Punto Centro" });
+
+  it("shows the type and the pickup (hour and point) of a store order, and never «Sin cita»", async () => {
+    api.getOrders.mockResolvedValue([store]);
+    render(<OrdersView />);
+
+    expect(await screen.findByTestId("ordenes-tipo-s1")).toHaveTextContent("Compra de electrónicos");
+    expect(screen.getByTestId("ordenes-recogida-s1")).toHaveTextContent("Recoge Jueves 24, 10:00 a. m., Punto Centro");
+    expect(screen.getByTestId("ordenes-fila-s1")).toHaveTextContent("RD$64,000");
+    expect(screen.getByTestId("ordenes-fila-s1")).not.toHaveTextContent("Sin cita");
+  });
+
+  it("the salesperson sees the store title and only the filters that apply to store orders", async () => {
+    api.getOrders.mockResolvedValue([store]);
+    render(
+      <SessionContext.Provider value={as("Salesperson")}>
+        <OrdersView />
+      </SessionContext.Provider>,
+    );
+
+    expect(await screen.findByTestId("ordenes-fila-s1")).toBeInTheDocument();
+    expect(screen.getByTestId("ordenes-subtitulo")).toHaveTextContent("Compras de electrónicos para recoger");
+    for (const key of ["all", "pending", "closed", "cancelled"]) expect(screen.getByTestId(`ordenes-filtro-${key}`)).toBeInTheDocument();
+    for (const key of ["confirmed", "enroute", "installed", "evaluated"]) expect(screen.queryByTestId(`ordenes-filtro-${key}`)).not.toBeInTheDocument();
+  });
+
+  it("the technician keeps all the filters and the repair subtitle", async () => {
+    api.getOrders.mockResolvedValue([row()]);
+    render(
+      <SessionContext.Provider value={as("Technician")}>
+        <OrdersView />
+      </SessionContext.Provider>,
+    );
+
+    await screen.findByTestId("ordenes-fila-o1");
+    expect(screen.getByTestId("ordenes-subtitulo")).toHaveTextContent("Reparaciones de intercomunicación");
+    expect(screen.getByTestId("ordenes-filtro-enroute")).toBeInTheDocument();
   });
 });

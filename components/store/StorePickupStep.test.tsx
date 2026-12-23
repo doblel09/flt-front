@@ -1,0 +1,207 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "@/lib/api/client";
+import type { PickupHoursDto, ProductDetailDto, StoreOrderCreatedDto } from "@/lib/api/types";
+import { addToCart, readCart } from "@/lib/cart/cart";
+import { RepairDraftProvider, STORE_STORAGE_KEY } from "@/lib/repair/draft";
+import { readStoreResult } from "@/lib/store/result";
+import { StorePickupStep } from "./StorePickupStep";
+
+const api = vi.hoisted(() => ({ getProduct: vi.fn(), getPublicPickupPoints: vi.fn(), getPickupHours: vi.fn(), getTransferAccounts: vi.fn(), createStoreOrder: vi.fn() }));
+vi.mock("@/lib/api/client", async (original) => ({ ...(await original<typeof import("@/lib/api/client")>()), ...api }));
+const push = vi.hoisted(() => vi.fn());
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push, back: vi.fn() }) }));
+
+const laptop = (id: string, change: Partial<ProductDetailDto> = {}): ProductDetailDto => ({
+  id, name: `Laptop ${id}`, model: null, category: "Laptop", categoryName: "Laptops", brandId: null, brandName: null, price: 32000,
+  installationIncluded: false, installMinutes: 0, available: true, propertyTypes: [], description: null, includes: null, warranty: null, images: [],
+  usage: "Used", condition: "Batería al 80 %", ...change,
+});
+
+const hours = (pointId: string): PickupHoursDto => ({
+  pointId,
+  days: [
+    { date: "2026-12-24", slots: [{ start: "10:00", end: "11:00" }, { start: "15:00", end: "16:00" }] },
+    { date: "2026-12-25", slots: [] },
+    { date: "2026-12-26", slots: [{ start: "09:00", end: "10:00" }] },
+  ],
+});
+
+const created = (change: Partial<StoreOrderCreatedDto> = {}): StoreOrderCreatedDto => ({
+  id: "o1", number: "0007", status: "Pending", trackingCode: "code-1", total: 64000, paymentMethod: "Cash",
+  pickup: { pointId: "p1", pointName: "Punto Centro", pointAddress: "Calle 1", date: "2026-12-24", start: "10:00", end: "11:00" },
+  lines: [{ name: "Laptop t1", quantity: 2, unitPrice: 32000, subtotal: 64000 }], transferAccounts: null, releaseAt: "2026-12-26T14:00:00Z", ...change,
+});
+
+const wrap = () => (
+  <RepairDraftProvider storageKey={STORE_STORAGE_KEY}>
+    <StorePickupStep />
+  </RepairDraftProvider>
+);
+
+async function fillContact(terms = true) {
+  await userEvent.type(await screen.findByTestId("recogida-nombre"), "Ana Pérez");
+  await userEvent.type(screen.getByTestId("recogida-celular"), "8095550100");
+  await userEvent.type(screen.getByTestId("recogida-correo"), "ana@correo.com");
+  if (terms) await userEvent.click(screen.getByTestId("recogida-terminos"));
+}
+
+async function chooseHour() {
+  await userEvent.click(await screen.findByTestId("recogida-dia-2026-12-24"));
+  await userEvent.click(screen.getByTestId("recogida-hora-10:00"));
+}
+
+beforeEach(() => {
+  window.localStorage.clear();
+  window.sessionStorage.clear();
+  for (const fn of Object.values(api)) fn.mockReset();
+  push.mockReset();
+  addToCart("t1", 2, "electronics");
+  api.getProduct.mockImplementation(async (id: string) => laptop(id));
+  api.getPublicPickupPoints.mockResolvedValue([{ id: "p1", name: "Punto Centro", address: "Calle 1" }, { id: "p2", name: "Punto Norte", address: "Calle 2" }]);
+  api.getPickupHours.mockImplementation(async (id: string) => hours(id));
+  api.getTransferAccounts.mockResolvedValue({ accounts: [{ bank: "Banco Uno", holder: "FLT", number: "000-1" }] });
+});
+
+describe("StorePickupStep — Recoge tu orden (025)", () => {
+  it("shows the points (the first one chosen), only the days with hours, the hours of the day and the total", async () => {
+    render(wrap());
+
+    expect(await screen.findByRole("heading", { name: "Recoge tu orden" })).toBeInTheDocument();
+    expect(await screen.findByTestId("recogida-punto-p1")).toHaveTextContent("Punto Centro");
+    await waitFor(() => expect(screen.getByTestId("recogida-punto-p1").querySelector("input")).toBeChecked());
+    expect(screen.getByTestId("recogida-punto-p2")).toHaveTextContent("Calle 2");
+    expect(await screen.findByTestId("recogida-dia-2026-12-24")).toHaveTextContent("Jue 24");
+    expect(screen.queryByTestId("recogida-dia-2026-12-25")).not.toBeInTheDocument();
+    expect(screen.getByTestId("recogida-hora-10:00")).toHaveTextContent("10:00 a. m.");
+    expect(screen.getByTestId("recogida-hora-15:00")).toHaveTextContent("3:00 p. m.");
+    expect(await screen.findByTestId("recogida-linea-t1")).toHaveTextContent("Laptop t1");
+    expect(screen.getByTestId("recogida-total")).toHaveTextContent("RD$64,000");
+    expect(screen.getByTestId("recogida-plazo")).toHaveTextContent("48 horas después de la hora elegida");
+  });
+
+  it("changing the point asks for its hours and clears the chosen hour", async () => {
+    render(wrap());
+    await chooseHour();
+
+    await userEvent.click(screen.getByTestId("recogida-punto-p2").querySelector("input")!);
+
+    await waitFor(() => expect(api.getPickupHours).toHaveBeenCalledWith("p2"));
+    expect(screen.getByTestId("recogida-hora-10:00")).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("TIE-02: offers cash and transfer only when there are bank accounts", async () => {
+    const { unmount } = render(wrap());
+    expect(await screen.findByTestId("recogida-pago-Transfer")).toBeInTheDocument();
+    expect(screen.getByTestId("recogida-pago-Cash")).toBeChecked();
+    unmount();
+
+    api.getTransferAccounts.mockResolvedValue({ accounts: [] });
+    render(wrap());
+    await screen.findByTestId("recogida-punto-p1");
+    expect(screen.getByTestId("recogida-pago-Cash")).toBeInTheDocument();
+    expect(screen.queryByTestId("recogida-pago-Transfer")).not.toBeInTheDocument();
+  });
+
+  it("asks for the pickup, the contact data and the terms before sending", async () => {
+    render(wrap());
+    await userEvent.click(await screen.findByTestId("recogida-enviar"));
+
+    expect(await screen.findByTestId("recogida-error-recogida")).toHaveTextContent("Elige el punto, el día y la hora");
+    expect(screen.getByTestId("recogida-nombre")).toBeInvalid();
+    expect(screen.getByTestId("recogida-terminos-error")).toBeInTheDocument();
+    expect(api.createStoreOrder).not.toHaveBeenCalled();
+  });
+
+  it("sends the order with ids and quantities only, empties the electronics cart (not the equipment) and opens the confirmation", async () => {
+    addToCart("e1", 1);
+    api.createStoreOrder.mockResolvedValue(created());
+    render(wrap());
+    await chooseHour();
+    await fillContact();
+
+    await userEvent.click(screen.getByTestId("recogida-enviar"));
+
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/comprar-electronicos/confirmar"));
+    expect(api.createStoreOrder).toHaveBeenCalledWith({
+      pickupPointId: "p1", date: "2026-12-24", start: "10:00", name: "Ana Pérez", phone: "8095550100", email: "ana@correo.com", paymentMethod: "Cash",
+      acceptedTerms: true, items: [{ productId: "t1", quantity: 2 }],
+    });
+    expect(readCart()).toEqual([{ id: "e1", quantity: 1 }]);
+    expect(readStoreResult()?.number).toBe("0007");
+    expect(window.sessionStorage.getItem(STORE_STORAGE_KEY)).toBeNull();
+  });
+
+  it("sends the transfer method when chosen", async () => {
+    api.createStoreOrder.mockResolvedValue(created({ paymentMethod: "Transfer" }));
+    render(wrap());
+    await chooseHour();
+    await fillContact();
+    await userEvent.click(await screen.findByTestId("recogida-pago-Transfer"));
+
+    await userEvent.click(screen.getByTestId("recogida-enviar"));
+
+    await waitFor(() => expect(api.createStoreOrder).toHaveBeenCalledWith(expect.objectContaining({ paymentMethod: "Transfer" })));
+  });
+
+  it("TIE-05: a sold out product says «agotado» and one with fewer units says «quedan N»; the cart and the data are kept", async () => {
+    addToCart("t2", 3, "electronics");
+    api.createStoreOrder.mockRejectedValue(
+      new ApiError("EXISTENCIA_INSUFICIENTE", "No hay existencia.", undefined, { lines: [{ productId: "t1", name: "Laptop t1", available: 0 }, { productId: "t2", name: "Laptop t2", available: 2 }] }),
+    );
+    render(wrap());
+    await chooseHour();
+    await fillContact();
+
+    await userEvent.click(screen.getByTestId("recogida-enviar"));
+
+    expect(await screen.findByTestId("recogida-existencia-t1")).toHaveTextContent("Laptop t1: agotado");
+    expect(screen.getByTestId("recogida-existencia-t2")).toHaveTextContent("Laptop t2: quedan 2");
+    expect(screen.getByTestId("recogida-corregir")).toHaveAttribute("href", "/carrito?pestana=electronicos");
+    expect(readCart()).toHaveLength(2);
+    expect(screen.getByTestId("recogida-nombre")).toHaveValue("Ana Pérez");
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("when the hour is taken, it says so, asks for the hours again and keeps the rest", async () => {
+    api.createStoreOrder.mockRejectedValue(new ApiError("HORA_NO_DISPONIBLE", "Esa hora ya no está disponible."));
+    render(wrap());
+    await chooseHour();
+    await fillContact();
+    const before = api.getPickupHours.mock.calls.length;
+
+    await userEvent.click(screen.getByTestId("recogida-enviar"));
+
+    expect(await screen.findByTestId("recogida-error")).toHaveTextContent("Esa hora ya no está disponible");
+    await waitFor(() => expect(api.getPickupHours.mock.calls.length).toBeGreaterThan(before));
+    await waitFor(() => expect(screen.getByTestId("recogida-hora-10:00")).toHaveAttribute("aria-pressed", "false"));
+    expect(screen.getByTestId("recogida-correo")).toHaveValue("ana@correo.com");
+  });
+
+  it("an empty electronics cart sends back to the shop", async () => {
+    window.localStorage.clear();
+    render(wrap());
+
+    expect(await screen.findByTestId("recogida-carrito-vacio")).toBeInTheDocument();
+    expect(screen.getByTestId("recogida-catalogo")).toHaveAttribute("href", "/electronicos");
+  });
+
+  it("blocks sending a sold out product and offers to change the cart", async () => {
+    api.getProduct.mockResolvedValue(laptop("t1", { available: false }));
+    render(wrap());
+
+    expect(await screen.findByTestId("recogida-linea-aviso-t1")).toHaveTextContent("Agotado");
+    expect(screen.getByTestId("recogida-enviar")).toBeDisabled();
+    expect(screen.getByTestId("recogida-corregir-carrito")).toBeInTheDocument();
+  });
+
+  it("without pickup points with hours it says so, and a failure to load them can be retried", async () => {
+    api.getPublicPickupPoints.mockRejectedValueOnce(new ApiError("ERROR", "Falló.")).mockResolvedValueOnce([]);
+    render(wrap());
+
+    expect(await screen.findByTestId("recogida-puntos-error")).toHaveTextContent("Falló.");
+    await userEvent.click(screen.getByTestId("recogida-puntos-reintentar"));
+    expect(await screen.findByTestId("recogida-sin-puntos")).toBeInTheDocument();
+  });
+});

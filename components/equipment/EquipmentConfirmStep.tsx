@@ -37,7 +37,7 @@ const shortageText = (s: StockShortageDto) => (s.available === 0 ? `${s.name}: y
  */
 export function EquipmentConfirmStep() {
   const { draft, update, clear, ready } = useRepairDraft();
-  const lines = useCart();
+  const lines = useCart("equipment");
   const { entries, reload } = useCartProducts(lines);
   const [errors, setErrors] = useState<ContactErrors>({});
   const [failure, setFailure] = useState<Failure | null>(null);

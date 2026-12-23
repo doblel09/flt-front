@@ -1,14 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { ErrorMessage } from "@/components/ui/ErrorMessage";
 import { ApiError, getOrders } from "@/lib/api/client";
 import type { OrderListItemDto } from "@/lib/api/types";
+import { SessionContext } from "@/lib/auth/SessionProvider";
 import { momentText } from "@/lib/tracking/moment";
 import { pesos } from "@/lib/visits/money";
 import { STATUS_LABEL, STATUS_STYLE } from "./labels";
+
+/** El vendedor solo ve compras de electrónicos (025): sin confirmadas, en camino, instaladas ni evaluadas. */
+const STORE_FILTERS = ["all", "pending", "closed", "cancelled"];
+
+const TYPE_LABEL: Record<string, string> = { Repair: "Reparación", Equipment: "Compra de equipos", Store: "Compra de electrónicos" };
 
 const GENERIC = "Ocurrió un error inesperado. Intenta de nuevo.";
 
@@ -27,6 +33,9 @@ type Load = { kind: "loading" } | { kind: "error"; message: string } | { kind: "
 
 /** Órdenes (014, diseño panel-ordenes): la lista con filtro por estado. */
 export function OrdersView() {
+  const role = useContext(SessionContext)?.user?.role;
+  const storeOnly = role === "Salesperson";
+  const filters = storeOnly ? FILTERS.filter((f) => STORE_FILTERS.includes(f.key)) : FILTERS;
   const [filter, setFilter] = useState<(typeof FILTERS)[number]["key"]>("all");
   const [state, setState] = useState<Load>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -51,11 +60,13 @@ export function OrdersView() {
     <div className="flex flex-col gap-5">
       <div>
         <h1 className="font-titulo text-3xl font-bold text-azul-oscuro">Órdenes</h1>
-        <p className="mt-1 text-gris">Reparaciones de intercomunicación, de la más nueva a la más antigua.</p>
+        <p data-testid="ordenes-subtitulo" className="mt-1 text-gris">
+          {storeOnly ? "Compras de electrónicos para recoger" : role === "Administrator" ? "Reparaciones, compras de equipos y de electrónicos" : "Reparaciones de intercomunicación"}, de la más nueva a la más antigua.
+        </p>
       </div>
 
       <div role="group" aria-label="Filtrar por estado" className="flex gap-2 overflow-x-auto">
-        {FILTERS.map((f) => (
+        {filters.map((f) => (
           <button
             key={f.key}
             type="button"
@@ -105,8 +116,10 @@ export function OrdersView() {
                   </span>
                 </div>
                 <p className="mt-1 text-gris">
-                  <span data-testid={`ordenes-tipo-${o.id}`}>{o.type === "Equipment" ? "Compra de equipos" : "Reparación"}</span>
-                  {o.appointmentStart ? ` · ${momentText(o.appointmentStart)}` : " · Sin cita"}
+                  <span data-testid={`ordenes-tipo-${o.id}`}>{TYPE_LABEL[o.type] ?? "Reparación"}</span>
+                  {o.type === "Store" ? (
+                    <span data-testid={`ordenes-recogida-${o.id}`}>{o.pickupStart ? ` · Recoge ${momentText(o.pickupStart)}${o.pickupPoint ? `, ${o.pickupPoint}` : ""}` : ""}</span>
+                  ) : o.appointmentStart ? ` · ${momentText(o.appointmentStart)}` : " · Sin cita"}
                   {o.total !== null ? ` · ${pesos(o.total)}` : ""}
                 </p>
               </Link>

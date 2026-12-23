@@ -30,6 +30,8 @@ import { RecoverPage } from "../pages/RecoverPage";
 import { SecondStepPage } from "../pages/SecondStepPage";
 import { SetPasswordPage } from "../pages/SetPasswordPage";
 import { SettingsPage } from "../pages/SettingsPage";
+import { StoreCheckoutPage } from "../pages/StoreCheckoutPage";
+import { StoreSetupApiPage } from "../pages/StoreSetupApiPage";
 import { StatusPage } from "../pages/StatusPage";
 import { TotpCodes, credentialsOf } from "../support/users";
 import type { Credentials, RoleKey } from "../support/users";
@@ -66,6 +68,8 @@ type Fixtures = {
   repairConfirmPage: RepairConfirmPage;
   equipmentCartPage: EquipmentCartPage;
   equipmentConfirmPage: EquipmentConfirmPage;
+  storeCheckout: StoreCheckoutPage;
+  storeSetup: StoreSetupApiPage;
   /** El buzón de pruebas, ya vacío. */
   mailbox: MailboxPage;
   codes: TotpCodes;
@@ -110,6 +114,8 @@ export const test = base.extend<Fixtures>({
   repairConfirmPage: async ({ page }, use) => use(new RepairConfirmPage(page)),
   equipmentCartPage: async ({ page }, use) => use(new EquipmentCartPage(page)),
   equipmentConfirmPage: async ({ page }, use) => use(new EquipmentConfirmPage(page)),
+  storeCheckout: async ({ page }, use) => use(new StoreCheckoutPage(page)),
+  storeSetup: async ({ page }, use) => use(new StoreSetupApiPage(page)),
   mailbox: async ({}, use) => {
     const mailbox = await MailboxPage.open();
     await mailbox.clear();

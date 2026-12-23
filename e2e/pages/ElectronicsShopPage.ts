@@ -19,6 +19,11 @@ export class ElectronicsShopPage {
   readonly mainImage: Locator;
   readonly notFound: Locator;
   readonly backLink: Locator;
+  /** Cantidad, carrito y agotado del detalle (025). */
+  readonly quantity: Locator;
+  readonly moreUnits: Locator;
+  readonly added: Locator;
+  readonly soldOut: Locator;
 
   /** Solo lo que se ve: Next deja ocultas las pantallas anteriores en el documento, con los mismos identificadores. */
   private byId(id: string): Locator {
@@ -42,6 +47,10 @@ export class ElectronicsShopPage {
     this.mainImage = this.byId("electronico-imagen-principal");
     this.notFound = this.byId("electronico-no-encontrado");
     this.backLink = this.byId("electronico-volver");
+    this.quantity = this.byId("electronico-cantidad");
+    this.moreUnits = this.byId("electronico-cantidad-mas");
+    this.added = this.byId("electronico-agregado");
+    this.soldOut = this.byId("electronico-agotado");
   }
 
   async open() {

@@ -53,6 +53,25 @@ export class OrdersPanelPage {
   readonly summaryBalance: Locator;
   readonly invoiceLink: Locator;
   readonly invoiceStatus: Locator;
+  /** Orden de tienda (025). */
+  readonly pickupPoint: Locator;
+  readonly pickupAddress: Locator;
+  readonly pickupHour: Locator;
+  readonly pickupRelease: Locator;
+  readonly changePickup: Locator;
+  readonly savePickup: Locator;
+  readonly pickupError: Locator;
+  readonly cancelOrder: Locator;
+  readonly cancelReason: Locator;
+  readonly confirmCancelOrder: Locator;
+  readonly keepOrder: Locator;
+  readonly paymentMethod: Locator;
+  readonly subtitle: Locator;
+
+  /** Solo lo que se ve: Next deja ocultas las pantallas anteriores en el documento, con los mismos identificadores. */
+  private visible(id: string): Locator {
+    return this.page.getByTestId(id).filter({ visible: true });
+  }
 
   constructor(private readonly page: Page) {
     this.menuEntry = page.getByTestId("panel-menu-ordenes");
@@ -102,6 +121,19 @@ export class OrdersPanelPage {
     this.summaryBalance = page.getByTestId("detalle-resumen-saldo");
     this.invoiceLink = page.getByTestId("detalle-factura-enlace");
     this.invoiceStatus = page.getByTestId("detalle-factura-estado");
+    this.pickupPoint = this.visible("detalle-recogida-punto");
+    this.pickupAddress = this.visible("detalle-recogida-direccion");
+    this.pickupHour = this.visible("detalle-recogida-hora");
+    this.pickupRelease = this.visible("detalle-recogida-liberacion");
+    this.changePickup = this.visible("detalle-recogida-cambiar");
+    this.savePickup = this.visible("detalle-recogida-guardar");
+    this.pickupError = this.visible("detalle-recogida-error");
+    this.cancelOrder = this.visible("detalle-cancelar");
+    this.cancelReason = this.visible("detalle-cancelar-motivo");
+    this.confirmCancelOrder = this.visible("detalle-cancelar-confirmar");
+    this.keepOrder = this.visible("detalle-cancelar-volver");
+    this.paymentMethod = this.visible("detalle-pago-metodo");
+    this.subtitle = this.visible("ordenes-subtitulo");
   }
 
   filter(key: "all" | "pending" | "confirmed" | "enroute" | "installed" | "evaluated" | "closed" | "cancelled"): Locator {
@@ -121,9 +153,38 @@ export class OrdersPanelPage {
     return this.page.getByTestId(`ordenes-tipo-${id}`);
   }
 
+  /** La recogida (hora y punto) que muestra la fila de una orden de tienda. */
+  rowPickup(id: string): Locator {
+    return this.page.getByTestId(`ordenes-recogida-${id}`);
+  }
+
+  /** Las filas de la lista cuyo tipo no es una compra de electrónicos (el vendedor no debe ver ninguna). */
+  get nonStoreRows(): Locator {
+    return this.page.locator("[data-testid^='ordenes-tipo-']").filter({ hasNotText: "Compra de electrónicos" });
+  }
+
+  /** Los días y las horas del cambio de hora de recogida. */
+  pickupDay(date: string): Locator {
+    return this.visible(`detalle-recogida-dia-${date}`);
+  }
+
+  pickupHourOption(start: string): Locator {
+    return this.visible(`detalle-recogida-hora-${start}`);
+  }
+
+  get pickupDays(): Locator {
+    return this.page.locator("[data-testid^='detalle-recogida-dia-']").filter({ visible: true });
+  }
+
   /** La fila de la lista con ese número de orden. */
   rowByNumber(number: string): Locator {
     return this.page.locator("[data-testid^='ordenes-fila-']").filter({ hasText: number });
+  }
+
+  /** El identificador de la orden con ese número, tomado de su fila en la lista. */
+  async idOfRow(number: string): Promise<string> {
+    const testId = await this.rowByNumber(number).getAttribute("data-testid");
+    return testId!.replace("ordenes-fila-", "");
   }
 
   proposalHour(start: string): Locator {

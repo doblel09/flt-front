@@ -26,16 +26,20 @@ export type RepairDraft = {
   acceptedTerms: boolean;
   /** Compra de equipos (021): el carrito con el que se apartó la hora. Si el carrito cambia, la hora ya no sirve. */
   cartSignature: string;
+  /** Orden de tienda (025): el punto, el día y la hora de recogida que se eligieron. */
+  pickup: { pointId: string; date: string; start: string } | null;
 };
 
 export const EMPTY_DRAFT: RepairDraft = {
   brand: "", brandName: "", otherBrand: "", model: "", symptoms: [], description: "", propertyType: "", photos: [], location: null, appointment: null,
-  name: "", phone: "", email: "", paymentMethod: "Cash", acceptedTerms: false, cartSignature: "",
+  name: "", phone: "", email: "", paymentMethod: "Cash", acceptedTerms: false, cartSignature: "", pickup: null,
 };
 
 const STORAGE_KEY = "flt-repair-draft";
 /** La compra de equipos (021) tiene su propio borrador: nunca se mezcla con el de una reparación. */
 export const EQUIPMENT_STORAGE_KEY = "flt-equipment-draft";
+/** Y la orden de electrónicos (025) también: su borrador no se mezcla con el de equipos. */
+export const STORE_STORAGE_KEY = "flt-store-draft";
 
 type Value = { draft: RepairDraft; update: (change: Partial<RepairDraft>) => void; clear: () => void; ready: boolean };
 

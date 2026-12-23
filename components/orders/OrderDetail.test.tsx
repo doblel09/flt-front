@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api/client";
@@ -8,6 +8,7 @@ import { OrderDetail } from "./OrderDetail";
 const api = vi.hoisted(() => ({
   getOrder: vi.fn(), approveAppointment: vi.fn(), rejectAppointment: vi.fn(), proposeAppointment: vi.fn(), addOrderNote: vi.fn(),
   evaluateOrder: vi.fn(), registerPayment: vi.fn(), closeOrder: vi.fn(), findSlots: vi.fn(), registerInitialPayment: vi.fn(), changeOrderStatus: vi.fn(),
+  getPickupPoints: vi.fn(), getPickupHours: vi.fn(), changeStorePickup: vi.fn(), cancelStoreOrder: vi.fn(),
 }));
 vi.mock("@/lib/api/client", async (original) => ({ ...(await original<typeof import("@/lib/api/client")>()), ...api }));
 
@@ -472,5 +473,125 @@ describe("OrderDetail", () => {
         expect(screen.queryByTestId("detalle-aprobar")).not.toBeInTheDocument();
       });
     });
+  });
+});
+
+// 025: detalle de una orden de tienda para el vendedor.
+describe("OrderDetail — electronics order (025)", () => {
+  const store = (change: Partial<OrderDetailDto> = {}): OrderDetailDto => ({
+    ...detail({
+      service: "Compra de electrónicos", brand: "", model: null, symptoms: [], propertyType: "House", address: "", city: "", reference: null, latitude: 0, longitude: 0,
+      distanceKm: null, baseFee: null, distanceFee: null, total: 64000, appointment: null, customer: { name: "Luis Gómez", phone: "8095550111", email: "luis@correo.com" },
+    }),
+    id: "s1", number: "0007", type: "Store", status: "Pending",
+    lines: [{ name: "Laptop Lenovo", quantity: 2, unitPrice: 32000, subtotal: 64000 }],
+    pickup: { pointId: "p1", pointName: "Punto Centro", pointAddress: "Calle 1", date: "2026-12-24", start: "10:00", end: "11:00", releaseAt: "2026-12-26T14:00:00Z" },
+    ...change,
+  });
+  const hoursOf = (pointId: string) => ({ pointId, days: [{ date: "2026-12-26", slots: [{ start: "09:00", end: "10:00" }, { start: "11:00", end: "12:00" }] }] });
+
+  it("shows the pickup, the lines, the payment and the customer, and nothing about appointment, address, distance or initial payment", async () => {
+    api.getOrder.mockResolvedValue(store());
+    render(<OrderDetail id="s1" />);
+
+    expect(await screen.findByTestId("detalle-titulo")).toHaveTextContent("Compra de electrónicos para Luis Gómez");
+    expect(screen.getByTestId("detalle-estado")).toHaveTextContent("Pendiente");
+    expect(screen.getByTestId("detalle-recogida-punto")).toHaveTextContent("Punto Centro");
+    expect(screen.getByTestId("detalle-recogida-direccion")).toHaveTextContent("Calle 1");
+    expect(screen.getByTestId("detalle-recogida-hora")).toHaveTextContent("Jueves 24, 10:00 a. m. a 11:00 a. m.");
+    expect(screen.getByTestId("detalle-recogida-liberacion")).toHaveTextContent("Sábado 26, 10:00 a. m.");
+    expect(screen.getByTestId("detalle-linea-0")).toHaveTextContent("Laptop Lenovo 2 × RD$32,000");
+    expect(screen.getByTestId("detalle-cobro-total")).toHaveTextContent("RD$64,000");
+    expect(screen.getByTestId("detalle-pago-metodo")).toHaveTextContent("Efectivo, al recoger");
+    expect(screen.getByTestId("detalle-cliente-celular")).toHaveTextContent("8095550111");
+    for (const gone of ["detalle-cita", "detalle-sin-cita", "detalle-cliente-direccion", "detalle-mapa", "detalle-cobro-distancia", "detalle-pago-inicial", "detalle-evaluar", "detalle-pago-registrar"])
+      expect(screen.queryByTestId(gone)).not.toBeInTheDocument();
+  });
+
+  it("TIE-07: the salesperson changes the pickup hour with the hours of the point", async () => {
+    api.getOrder.mockResolvedValue(store());
+    api.getPickupPoints.mockResolvedValue([{ id: "p1", name: "Punto Centro", address: "Calle 1", hourlyCapacity: 2, isActive: true }]);
+    api.getPickupHours.mockImplementation(async (id: string) => hoursOf(id));
+    api.changeStorePickup.mockResolvedValue(
+      store({ pickup: { pointId: "p1", pointName: "Punto Centro", pointAddress: "Calle 1", date: "2026-12-26", start: "11:00", end: "12:00", releaseAt: "2026-12-28T15:00:00Z" } }),
+    );
+    render(<OrderDetail id="s1" />);
+
+    await userEvent.click(await screen.findByTestId("detalle-recogida-cambiar"));
+    await userEvent.click(await screen.findByTestId("detalle-recogida-dia-2026-12-26"));
+    expect(screen.getByTestId("detalle-recogida-guardar")).toBeDisabled();
+    await userEvent.click(screen.getByTestId("detalle-recogida-hora-11:00"));
+    await userEvent.click(screen.getByTestId("detalle-recogida-guardar"));
+
+    expect(api.changeStorePickup).toHaveBeenCalledWith("s1", "p1", "2026-12-26", "11:00");
+    expect(await screen.findByTestId("detalle-recogida-hora")).toHaveTextContent("Sábado 26, 11:00 a. m. a 12:00 p. m.");
+    expect(screen.getByTestId("detalle-recogida-liberacion")).toHaveTextContent("Lunes 28, 11:00 a. m.");
+    expect(screen.queryByTestId("detalle-recogida-guardar")).not.toBeInTheDocument();
+  });
+
+  it("when the new hour was just taken it shows the message and asks for the hours again", async () => {
+    api.getOrder.mockResolvedValue(store());
+    api.getPickupPoints.mockResolvedValue([{ id: "p1", name: "Punto Centro", address: "Calle 1", hourlyCapacity: 1, isActive: true }]);
+    api.getPickupHours.mockImplementation(async (id: string) => hoursOf(id));
+    api.changeStorePickup.mockRejectedValue(new ApiError("HORA_NO_DISPONIBLE", "Esa hora ya no está disponible."));
+    render(<OrderDetail id="s1" />);
+
+    await userEvent.click(await screen.findByTestId("detalle-recogida-cambiar"));
+    await userEvent.click(await screen.findByTestId("detalle-recogida-hora-09:00"));
+    const before = api.getPickupHours.mock.calls.length;
+    await userEvent.click(screen.getByTestId("detalle-recogida-guardar"));
+
+    expect(await screen.findByTestId("detalle-recogida-error")).toHaveTextContent("Esa hora ya no está disponible.");
+    await waitFor(() => expect(api.getPickupHours.mock.calls.length).toBeGreaterThan(before));
+  });
+
+  it("TIE-07: cancelling asks for confirmation, sends the optional reason and shows the order as cancelled without more actions", async () => {
+    api.getOrder.mockResolvedValue(store());
+    api.cancelStoreOrder.mockResolvedValue(store({ status: "Cancelled" }));
+    render(<OrderDetail id="s1" />);
+
+    await userEvent.click(await screen.findByTestId("detalle-cancelar"));
+    await userEvent.type(screen.getByTestId("detalle-cancelar-motivo"), "No contesta");
+    await userEvent.click(screen.getByTestId("detalle-cancelar-confirmar"));
+
+    expect(api.cancelStoreOrder).toHaveBeenCalledWith("s1", "No contesta");
+    expect(await screen.findByTestId("detalle-estado")).toHaveTextContent("Cancelada");
+    expect(screen.queryByTestId("detalle-cancelar")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("detalle-recogida-cambiar")).not.toBeInTheDocument();
+  });
+
+  it("cancelling without a reason sends none, and keeping the order does not call the API", async () => {
+    api.getOrder.mockResolvedValue(store());
+    api.cancelStoreOrder.mockResolvedValue(store({ status: "Cancelled" }));
+    render(<OrderDetail id="s1" />);
+
+    await userEvent.click(await screen.findByTestId("detalle-cancelar"));
+    await userEvent.click(screen.getByTestId("detalle-cancelar-volver"));
+    expect(api.cancelStoreOrder).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByTestId("detalle-cancelar"));
+    await userEvent.click(screen.getByTestId("detalle-cancelar-confirmar"));
+    expect(api.cancelStoreOrder).toHaveBeenCalledWith("s1", undefined);
+  });
+
+  it("a cancelled order offers neither cancel nor change of hour, nor the release deadline", async () => {
+    api.getOrder.mockResolvedValue(store({ status: "Cancelled" }));
+    render(<OrderDetail id="s1" />);
+
+    await screen.findByTestId("detalle-recogida-punto");
+    expect(screen.queryByTestId("detalle-cancelar")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("detalle-recogida-cambiar")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("detalle-recogida-liberacion")).not.toBeInTheDocument();
+  });
+
+  it("shows the error of the server when the cancellation fails", async () => {
+    api.getOrder.mockResolvedValue(store());
+    api.cancelStoreOrder.mockRejectedValue(new ApiError("ESTADO_INVALIDO", "La orden ya no se puede cancelar."));
+    render(<OrderDetail id="s1" />);
+
+    await userEvent.click(await screen.findByTestId("detalle-cancelar"));
+    await userEvent.click(screen.getByTestId("detalle-cancelar-confirmar"));
+
+    expect(await screen.findByTestId("detalle-cancelar-error")).toHaveTextContent("La orden ya no se puede cancelar.");
   });
 });

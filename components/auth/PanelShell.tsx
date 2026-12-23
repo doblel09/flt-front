@@ -69,7 +69,7 @@ export function PanelShell({ children }: { children: ReactNode }) {
             {MENU[area].label}
           </Link>
         ))}
-        {canAccess(user.role, "intercom") ? (
+        {areasFor(user.role).length > 0 ? (
           <Link
             href="/panel/ordenes"
             data-testid="panel-menu-ordenes"

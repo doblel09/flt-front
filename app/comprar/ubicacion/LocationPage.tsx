@@ -14,7 +14,7 @@ import { useRepairDraft } from "@/lib/repair/draft";
  */
 export function EquipmentLocationPage() {
   const router = useRouter();
-  const lines = useCart();
+  const lines = useCart("equipment");
   const { draft, update, ready } = useRepairDraft();
   return (
     <main className="mx-auto flex w-full max-w-xl flex-col gap-6 px-5 pb-10">

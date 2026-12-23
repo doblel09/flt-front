@@ -308,3 +308,86 @@ describe("OrderTracking", () => {
     });
   });
 });
+
+// 025: Mi orden de una compra de electrónicos.
+describe("OrderTracking — electronics order (025)", () => {
+  const store = (change: Partial<TrackingDto> = {}): TrackingDto => ({
+    number: "0007", status: "Pending", service: "Compra de electrónicos", brand: "", address: "", city: "", total: 64000, paymentMethod: "Cash",
+    createdAt: "2026-12-22T20:10:00Z", appointment: null, canCancel: true, whatsApp: "18095550100", type: "Store",
+    lines: [{ name: "Laptop Lenovo", quantity: 2, unitPrice: 32000, subtotal: 64000 }],
+    pickup: { pointName: "Punto Centro", pointAddress: "Calle 1", date: "2026-12-24", start: "10:00", end: "11:00" }, transferAccounts: null, ...change,
+  });
+
+  it("shows the service, the pickup point and hour, the lines and the total, with no appointment or address", async () => {
+    api.getTracking.mockResolvedValue(store());
+    render(<OrderTracking code="abc" />);
+
+    expect(await screen.findByTestId("orden-numero")).toHaveTextContent("Orden 0007");
+    expect(screen.getByTestId("orden-titulo")).toHaveTextContent("Tu orden espera que la recojas");
+    expect(screen.getByTestId("orden-mensaje")).toHaveTextContent("jueves 24, 10:00 a. m.");
+    expect(screen.getByTestId("orden-servicio")).toHaveTextContent("Compra de electrónicos");
+    expect(screen.getByTestId("orden-punto")).toHaveTextContent("Punto Centro");
+    expect(screen.getByTestId("orden-punto-direccion")).toHaveTextContent("Calle 1");
+    expect(screen.getByTestId("orden-hora-recogida")).toHaveTextContent("Jueves 24, 10:00 a. m. a 11:00 a. m.");
+    expect(screen.getByTestId("orden-linea-0")).toHaveTextContent("Laptop Lenovo 2 × RD$32,000");
+    expect(screen.getByTestId("orden-total")).toHaveTextContent("RD$64,000");
+    expect(screen.getByTestId("orden-pago")).toHaveTextContent("Efectivo, al recoger");
+    expect(screen.queryByTestId("orden-direccion")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("orden-paso-cita")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("orden-cuentas")).not.toBeInTheDocument();
+  });
+
+  it("TIE-02: with a pending transfer it shows the bank accounts", async () => {
+    api.getTracking.mockResolvedValue(store({ paymentMethod: "Transfer", transferAccounts: { accounts: [{ bank: "Banco Uno", holder: "FLT", number: "000-1" }] } }));
+    render(<OrderTracking code="abc" />);
+
+    expect(await screen.findByTestId("orden-cuenta-0")).toHaveTextContent("Banco Uno");
+    expect(screen.getByTestId("orden-pago")).toHaveTextContent("Transferencia");
+  });
+
+  it("cancels with a confirmation (the stock returns on the server) and shows the order as cancelled", async () => {
+    api.getTracking.mockResolvedValue(store());
+    api.cancelAppointment.mockResolvedValue(store({ status: "Cancelled", canCancel: false }));
+    render(<OrderTracking code="abc" />);
+
+    await userEvent.click(await screen.findByTestId("orden-cancelar"));
+    expect(screen.getByTestId("orden-cancelar-ayuda")).toHaveTextContent("hasta 6 horas antes de la hora de recogida");
+    await userEvent.click(screen.getByTestId("orden-cancelar-confirmar"));
+
+    expect(await screen.findByTestId("orden-titulo")).toHaveTextContent("Tu orden se canceló");
+    expect(api.cancelAppointment).toHaveBeenCalledWith("abc");
+    expect(screen.queryByTestId("orden-cancelar")).not.toBeInTheDocument();
+  });
+
+  it("keeping the order closes the confirmation without calling the API", async () => {
+    api.getTracking.mockResolvedValue(store());
+    render(<OrderTracking code="abc" />);
+
+    await userEvent.click(await screen.findByTestId("orden-cancelar"));
+    await userEvent.click(screen.getByTestId("orden-cancelar-volver"));
+
+    expect(api.cancelAppointment).not.toHaveBeenCalled();
+    expect(screen.getByTestId("orden-cancelar")).toBeInTheDocument();
+  });
+
+  it("less than 6 hours before the pickup it cannot be cancelled here and offers WhatsApp", async () => {
+    api.getTracking.mockResolvedValue(store({ canCancel: false }));
+    render(<OrderTracking code="abc" />);
+
+    expect(await screen.findByTestId("orden-cancelar-ayuda")).toHaveTextContent("menos de 6 horas");
+    expect(screen.queryByTestId("orden-cancelar")).not.toBeInTheDocument();
+    expect(screen.getByTestId("orden-whatsapp")).toHaveAttribute("href", "https://wa.me/18095550100");
+  });
+
+  it("shows the message of the server when the cancellation is late and reads the order again", async () => {
+    api.getTracking.mockResolvedValueOnce(store()).mockResolvedValueOnce(store({ canCancel: false }));
+    api.cancelAppointment.mockRejectedValue(new ApiError("CANCELACION_FUERA_DE_PLAZO", "Ya no puedes cancelar."));
+    render(<OrderTracking code="abc" />);
+
+    await userEvent.click(await screen.findByTestId("orden-cancelar"));
+    await userEvent.click(screen.getByTestId("orden-cancelar-confirmar"));
+
+    expect(await screen.findByTestId("orden-accion-error")).toHaveTextContent("Ya no puedes cancelar.");
+    expect(api.getTracking).toHaveBeenCalledTimes(2);
+  });
+});

@@ -76,7 +76,7 @@ test.describe("Catálogo de electrónicos (TIE-06)", () => {
     await shop.toggleState("New");
     await expect(shop.card(USED_NAME)).toBeVisible();
 
-    // El detalle del usado muestra su condición, el pago al recoger y que ordenar llega después.
+    // El detalle del usado muestra su condición, el pago al recoger y que se puede ordenar (025).
     await shop.openDetail(USED_NAME);
     await expect(shop.name).toHaveText(USED_NAME);
     await expect(shop.price).toHaveText("RD$9,000");
@@ -84,9 +84,10 @@ test.describe("Catálogo de electrónicos (TIE-06)", () => {
     await expect(shop.state).toContainText(CONDITION);
     await expect(shop.payment).toContainText("Efectivo o transferencia");
     expect(await shop.mainImageLoaded()).toBe(true);
-    await expect(shop.order).toBeDisabled();
-    await expect(shop.order).toContainText("Disponible pronto");
-    await expect(shop.addToCart).toHaveCount(0);
+    // 025: ya se puede ordenar y agregar al carrito.
+    await expect(shop.order).toBeEnabled();
+    await expect(shop.order).toContainText("Ordenar");
+    await expect(shop.addToCart).toBeVisible();
     expect(await shop.overflowsHorizontally()).toBe(false);
   });
 

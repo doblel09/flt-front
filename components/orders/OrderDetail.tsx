@@ -17,6 +17,8 @@ import { appointmentText } from "@/lib/repair/appointmentText";
 import { momentText } from "@/lib/tracking/moment";
 import { pesos } from "@/lib/visits/money";
 import { STATUS_LABEL as INVOICE_STATUS_LABEL } from "@/components/invoices/labels";
+import { StoreCancelCard, StorePickupCard } from "./StoreOrderParts";
+import { Card, Row } from "./parts";
 import { PROPERTY_LABEL, STATUS_LABEL, STATUS_STYLE, SYMPTOM_LABEL } from "./labels";
 
 const GENERIC = "Ocurrió un error inesperado. Intenta de nuevo.";
@@ -100,6 +102,8 @@ export function OrderDetail({ id }: { id: string }) {
   const pendingAppointment = appt?.status === "Pending";
   // 021: una compra de equipos no se evalúa ni se cierra aquí, y su pago inicial y saldo son de otro requerimiento (022).
   const isEquipment = order.type === "Equipment";
+  // 025: una compra de electrónicos no lleva cita, dirección, distancia ni pago inicial: se recoge en un punto y se paga al recoger.
+  const isStore = order.type === "Store";
   const lines = order.lines ?? [];
   // 022: el pago inicial, el avance y el saldo de una compra de equipos.
   const summary = isEquipment ? (order.paymentSummary ?? null) : null;
@@ -108,7 +112,7 @@ export function OrderDetail({ id }: { id: string }) {
   const advancing = summary !== null && (order.status === "Confirmed" || order.status === "EnRoute" || order.status === "Installed");
   const canPayRest = summary !== null && hasInitialPayment && advancing && summary.balance > 0;
   const closeReason = summary === null ? null : order.status !== "Installed" ? "Primero márcala como instalada." : summary.balance > 0 ? `Cobra el saldo de ${pesos(summary.balance)} antes de cerrar la orden.` : null;
-  const canPay = !isEquipment && (order.status === "Confirmed" || order.status === "Evaluated") && order.payments.length === 0;
+  const canPay = !isEquipment && !isStore && (order.status === "Confirmed" || order.status === "Evaluated") && order.payments.length === 0;
 
   const openPropose = async () => {
     setPanel("propose");
@@ -229,7 +233,9 @@ export function OrderDetail({ id }: { id: string }) {
         </section>
       ) : null}
 
-      {appt ? (
+      {isStore ? (
+        <StorePickupCard order={order} onUpdated={(updated) => setState({ kind: "ready", order: updated })} />
+      ) : appt ? (
         <Card title="Cita solicitada">
           <p data-testid="detalle-cita" className="text-lg">
             {appointmentText(appt.date, appt.start)} a {timeLabel(appt.end)}
@@ -334,8 +340,8 @@ export function OrderDetail({ id }: { id: string }) {
         </Card>
       )}
 
-      {isEquipment ? (
-        <Card title="Equipos">
+      {isEquipment || isStore ? (
+        <Card title={isStore ? "Productos" : "Equipos"}>
           <ul className="flex flex-col">
             {lines.map((l, i) => (
               <li key={`${l.name}-${i}`} data-testid={`detalle-linea-${i}`} className="flex flex-wrap items-baseline justify-between gap-x-4 border-b border-borde py-2 last:border-b-0">
@@ -392,9 +398,9 @@ export function OrderDetail({ id }: { id: string }) {
         <Row testId="detalle-cliente-nombre" label="Nombre" value={order.customer.name} />
         <Row testId="detalle-cliente-celular" label="Celular" value={order.customer.phone} />
         <Row testId="detalle-cliente-correo" label="Correo" value={order.customer.email} />
-        <Row testId="detalle-cliente-direccion" label="Dirección" value={`${order.address}, ${order.city}`} />
-        {order.reference ? <Row testId="detalle-cliente-referencias" label="Referencias" value={order.reference} /> : null}
-        <a
+        {isStore ? null : <Row testId="detalle-cliente-direccion" label="Dirección" value={`${order.address}, ${order.city}`} />}
+        {order.reference && !isStore ? <Row testId="detalle-cliente-referencias" label="Referencias" value={order.reference} /> : null}
+        {isStore ? null : <a
           data-testid="detalle-mapa"
           href={`https://www.openstreetmap.org/?mlat=${order.latitude}&mlon=${order.longitude}#map=17/${order.latitude}/${order.longitude}`}
           target="_blank"
@@ -402,18 +408,18 @@ export function OrderDetail({ id }: { id: string }) {
           className="mt-2 inline-block py-1 font-medium text-azul underline"
         >
           Abrir en el mapa
-        </a>
+        </a>}
       </Card>
 
-      <Card title={isEquipment ? "Cobro" : "Cobro de la visita"}>
+      <Card title={isEquipment || isStore ? "Cobro" : "Cobro de la visita"}>
         {order.total !== null ? (
           <>
-            {isEquipment ? (
-              <Row testId="detalle-cobro-equipos" label="Equipos" value={pesos(lines.reduce((sum, l) => sum + l.subtotal, 0))} />
+            {isEquipment || isStore ? (
+              <Row testId="detalle-cobro-equipos" label={isStore ? "Productos" : "Equipos"} value={pesos(lines.reduce((sum, l) => sum + l.subtotal, 0))} />
             ) : (
               <Row testId="detalle-cobro-evaluacion" label="Evaluación" value={pesos(order.baseFee ?? 0)} />
             )}
-            <Row testId="detalle-cobro-distancia" label={`Distancia, ${order.distanceKm ?? 0} km`} value={pesos(order.distanceFee ?? 0)} />
+            {isStore ? null : <Row testId="detalle-cobro-distancia" label={`Distancia, ${order.distanceKm ?? 0} km`} value={pesos(order.distanceFee ?? 0)} />}
             <Row testId="detalle-cobro-total" label="Total" value={pesos(order.total)} />
           </>
         ) : (
@@ -421,7 +427,7 @@ export function OrderDetail({ id }: { id: string }) {
             Sin cobro: la distancia no se pudo medir.
           </p>
         )}
-        <Row testId="detalle-pago-metodo" label="Pago" value={order.paymentMethod === "Cash" ? (isEquipment ? "Efectivo" : "Efectivo, al recibir la visita") : "Transferencia"} />
+        <Row testId="detalle-pago-metodo" label="Pago" value={order.paymentMethod === "Cash" ? (isStore ? "Efectivo, al recoger" : isEquipment ? "Efectivo" : "Efectivo, al recibir la visita") : "Transferencia"} />
         {order.payments.map((p) => (
           <Row key={p.id} testId={`detalle-pago-${p.id}`} label={`Pago registrado, ${momentText(p.createdAt)}`} value={pesos(p.amount)} />
         ))}
@@ -531,6 +537,8 @@ export function OrderDetail({ id }: { id: string }) {
         </Card>
       ) : null}
 
+      {isStore ? <StoreCancelCard order={order} onUpdated={(updated) => setState({ kind: "ready", order: updated })} /> : null}
+
       <EraseCustomerData
         orderId={order.id}
         canErase={isAdministrator}
@@ -550,23 +558,5 @@ function MethodSelect({ testId, value, onChange }: { testId: string; value: Paym
         <option value="Transfer">Transferencia</option>
       </select>
     </label>
-  );
-}
-
-function Card({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="flex flex-col rounded-xl border border-borde bg-white p-5">
-      <h2 className="mb-2 font-titulo text-lg font-semibold text-azul-oscuro">{title}</h2>
-      {children}
-    </section>
-  );
-}
-
-function Row({ testId, label, value }: { testId: string; label: string; value: string }) {
-  return (
-    <div data-testid={testId} className="flex flex-wrap items-baseline justify-between gap-x-4 border-b border-borde py-2 last:border-b-0">
-      <span className="text-gris">{label}</span>
-      <span className="min-w-0 font-semibold text-azul-oscuro [overflow-wrap:anywhere]">{value}</span>
-    </div>
   );
 }

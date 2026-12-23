@@ -34,7 +34,7 @@ const BackLink = ({ p, electronics }: { p: string; electronics: boolean }) => (
 
 /**
  * Página de un equipo (EQU-08): imágenes, precio, instalación, garantía solo si existe, cantidad y carrito.
- * Con `kind="electronics"` (023) es la de un electrónico: estado Nuevo o Usado con su condición, pago al recoger y sin carrito todavía.
+ * Con `kind="electronics"` (023 y 025) es la de un electrónico: estado Nuevo o Usado con su condición, pago al recoger, cantidad, carrito y «Ordenar».
  */
 export function ProductDetailView({ id, kind = "equipment" }: { id: string; kind?: "equipment" | "electronics" }) {
   const electronics = kind === "electronics";
@@ -168,15 +168,7 @@ export function ProductDetailView({ id, kind = "equipment" }: { id: string; kind
             </p>
           ) : null}
 
-          {electronics ? (
-            <div className="mt-6">
-              {/* La orden de tienda con recogida llega con el 025: hasta entonces no hay carrito de electrónicos. */}
-              <Button testId={`${p}-ordenar`} disabled className="w-full">
-                Disponible pronto
-              </Button>
-            </div>
-          ) : (
-            <>
+          <>
               <p className="mt-6 font-semibold text-azul-oscuro" id="cantidad-etiqueta">
                 Cantidad
               </p>
@@ -212,8 +204,8 @@ export function ProductDetailView({ id, kind = "equipment" }: { id: string; kind
                   disabled={!product.available}
                   className="w-full"
                   onClick={() => {
-                    addToCart(product.id, quantity);
-                    router.push("/carrito");
+                    addToCart(product.id, quantity, electronics ? "electronics" : "equipment");
+                    router.push(electronics ? "/carrito?pestana=electronicos" : "/carrito");
                   }}
                 >
                   Ordenar
@@ -224,7 +216,7 @@ export function ProductDetailView({ id, kind = "equipment" }: { id: string; kind
                   disabled={!product.available}
                   className="w-full"
                   onClick={() => {
-                    addToCart(product.id, quantity);
+                    addToCart(product.id, quantity, electronics ? "electronics" : "equipment");
                     setAdded(true);
                   }}
                 >
@@ -236,8 +228,7 @@ export function ProductDetailView({ id, kind = "equipment" }: { id: string; kind
                   </p>
                 ) : null}
               </div>
-            </>
-          )}
+          </>
 
           <dl className="mt-8 border-b border-borde">
             {electronics && product.usage ? (
