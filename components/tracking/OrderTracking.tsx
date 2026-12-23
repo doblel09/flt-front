@@ -92,11 +92,19 @@ export function OrderTracking({ code }: { code: string }) {
   const expired = appt?.status === "Expired";
   const cancelled = appt?.status === "Cancelled";
   const rejected = appt?.status === "Rejected";
-  const finished = order.status === "Evaluated" || order.status === "Closed";
+  const onTheWay = order.status === "EnRoute";
+  const installed = order.status === "Installed";
+  const closed = order.status === "Closed";
+  // 022: En camino e Instalada ya pasaron por la cita aprobada; no se cancela desde aquí.
+  const finished = order.status === "Evaluated" || closed || onTheWay || installed;
   const isEquipment = order.type === "Equipment";
 
   const headline = order.status === "Closed"
     ? { title: "Tu orden está cerrada", message: "Gracias por confiar en FLT Technologies." }
+    : onTheWay
+      ? { title: "Vamos en camino", message: "El técnico va hacia tu dirección para instalar tus equipos." }
+      : installed
+        ? { title: "Tus equipos están instalados", message: "Gracias por tu compra. Cerramos tu orden cuando todo quede listo." }
     : order.status === "Evaluated"
       ? { title: "Ya revisamos tu equipo", message: "Te contactaremos con los detalles." }
       : !appt
@@ -166,8 +174,14 @@ export function OrderTracking({ code }: { code: string }) {
         <ol className="mt-4 flex flex-col">
           <Step id="recibida" done title="Solicitud recibida" note={momentText(order.createdAt)} />
           <Step id="cita" done={appointmentStep.done} title="Cita aprobada" note={appointmentStep.note} />
-          <Step id="visita" done={finished} title={isEquipment ? "Instalación" : "Visita de evaluación"} note={isEquipment ? "El técnico instala tus equipos" : "El técnico revisa tu equipo"} />
-          <Step id="cerrada" done={order.status === "Closed"} title="Orden cerrada" note="Pago registrado" last />
+          {isEquipment ? <Step id="camino" done={onTheWay || installed || closed} title="En camino" note="El técnico sale hacia tu dirección" /> : null}
+          <Step
+            id="visita"
+            done={isEquipment ? installed || closed : finished}
+            title={isEquipment ? "Instalación" : "Visita de evaluación"}
+            note={isEquipment ? (installed || closed ? "Instalada" : "El técnico instala tus equipos") : "El técnico revisa tu equipo"}
+          />
+          <Step id="cerrada" done={closed} title="Orden cerrada" note="Pago registrado" last />
         </ol>
       </section>
 

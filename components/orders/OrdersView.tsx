@@ -16,6 +16,8 @@ const FILTERS = [
   { key: "all", label: "Todas", status: undefined },
   { key: "pending", label: "Pendientes", status: "Pending" },
   { key: "confirmed", label: "Confirmadas", status: "Confirmed" },
+  { key: "enroute", label: "En camino", status: "EnRoute" },
+  { key: "installed", label: "Instaladas", status: "Installed" },
   { key: "evaluated", label: "Evaluadas", status: "Evaluated" },
   { key: "closed", label: "Cerradas", status: "Closed" },
   { key: "cancelled", label: "Canceladas", status: "Cancelled" },

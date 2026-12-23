@@ -34,6 +34,25 @@ export class OrdersPanelPage {
   readonly equipmentSubtotal: Locator;
   readonly distanceFee: Locator;
   readonly repairEquipment: Locator;
+  /** Pago inicial y saldo (022). */
+  readonly initialAmount: Locator;
+  readonly initialMethod: Locator;
+  readonly initialAmountError: Locator;
+  readonly registerInitial: Locator;
+  readonly onTheWay: Locator;
+  readonly onTheWayReason: Locator;
+  readonly installed: Locator;
+  readonly restAmount: Locator;
+  readonly restMethod: Locator;
+  readonly restAmountError: Locator;
+  readonly registerRest: Locator;
+  readonly closeOrder: Locator;
+  readonly closeReason: Locator;
+  readonly summaryTotal: Locator;
+  readonly summaryPaid: Locator;
+  readonly summaryBalance: Locator;
+  readonly invoiceLink: Locator;
+  readonly invoiceStatus: Locator;
 
   constructor(private readonly page: Page) {
     this.menuEntry = page.getByTestId("panel-menu-ordenes");
@@ -65,9 +84,27 @@ export class OrdersPanelPage {
     this.equipmentSubtotal = page.getByTestId("detalle-cobro-equipos");
     this.distanceFee = page.getByTestId("detalle-cobro-distancia");
     this.repairEquipment = page.getByTestId("detalle-equipo");
+    this.initialAmount = page.getByTestId("detalle-pago-inicial-monto");
+    this.initialMethod = page.getByTestId("detalle-pago-inicial-metodo");
+    this.initialAmountError = page.getByTestId("detalle-pago-inicial-monto-error");
+    this.registerInitial = page.getByTestId("detalle-pago-inicial-registrar");
+    this.onTheWay = page.getByTestId("detalle-en-camino");
+    this.onTheWayReason = page.getByTestId("detalle-en-camino-motivo");
+    this.installed = page.getByTestId("detalle-instalada");
+    this.restAmount = page.getByTestId("detalle-resto-monto");
+    this.restMethod = page.getByTestId("detalle-resto-metodo");
+    this.restAmountError = page.getByTestId("detalle-resto-monto-error");
+    this.registerRest = page.getByTestId("detalle-resto-registrar");
+    this.closeOrder = page.getByTestId("detalle-cerrar-orden");
+    this.closeReason = page.getByTestId("detalle-cerrar-motivo");
+    this.summaryTotal = page.getByTestId("detalle-resumen-total");
+    this.summaryPaid = page.getByTestId("detalle-resumen-pagado");
+    this.summaryBalance = page.getByTestId("detalle-resumen-saldo");
+    this.invoiceLink = page.getByTestId("detalle-factura-enlace");
+    this.invoiceStatus = page.getByTestId("detalle-factura-estado");
   }
 
-  filter(key: "all" | "pending" | "confirmed" | "evaluated" | "closed" | "cancelled"): Locator {
+  filter(key: "all" | "pending" | "confirmed" | "enroute" | "installed" | "evaluated" | "closed" | "cancelled"): Locator {
     return this.page.getByTestId(`ordenes-filtro-${key}`);
   }
 

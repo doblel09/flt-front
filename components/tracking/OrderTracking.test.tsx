@@ -264,6 +264,39 @@ describe("OrderTracking", () => {
       expect(screen.getByTestId("orden-paso-visita")).not.toHaveTextContent("evaluación");
     });
 
+    it("022: on the way shows «En camino» done and the installation still to come, with no amounts about payments", async () => {
+      api.getTracking.mockResolvedValue(equipment({ status: "EnRoute" }));
+      render(<OrderTracking code="abc" />);
+
+      expect(await screen.findByTestId("orden-titulo")).toHaveTextContent("Vamos en camino");
+      expect(screen.getByTestId("orden-paso-cita")).toHaveAttribute("data-done", "true");
+      expect(screen.getByTestId("orden-paso-camino")).toHaveTextContent("En camino");
+      expect(screen.getByTestId("orden-paso-camino")).toHaveAttribute("data-done", "true");
+      expect(screen.getByTestId("orden-paso-visita")).toHaveAttribute("data-done", "false");
+      expect(screen.getByTestId("orden-paso-cerrada")).toHaveAttribute("data-done", "false");
+      expect(screen.queryByTestId("orden-cancelar")).not.toBeInTheDocument();
+      expect(screen.queryByText(/saldo|pago inicial/i)).not.toBeInTheDocument();
+    });
+
+    it("022: installed shows «Instalada» done and the order still open", async () => {
+      api.getTracking.mockResolvedValue(equipment({ status: "Installed" }));
+      render(<OrderTracking code="abc" />);
+
+      expect(await screen.findByTestId("orden-titulo")).toHaveTextContent("Tus equipos están instalados");
+      expect(screen.getByTestId("orden-paso-camino")).toHaveAttribute("data-done", "true");
+      expect(screen.getByTestId("orden-paso-visita")).toHaveAttribute("data-done", "true");
+      expect(screen.getByTestId("orden-paso-visita")).toHaveTextContent("Instalada");
+      expect(screen.getByTestId("orden-paso-cerrada")).toHaveAttribute("data-done", "false");
+    });
+
+    it("022: a repair has no «En camino» step", async () => {
+      api.getTracking.mockResolvedValue(order());
+      render(<OrderTracking code="abc" />);
+
+      await screen.findByTestId("orden-numero");
+      expect(screen.queryByTestId("orden-paso-camino")).not.toBeInTheDocument();
+    });
+
     it("keeps the repair view free of equipment lines", async () => {
       api.getTracking.mockResolvedValue(order());
       render(<OrderTracking code="abc" />);

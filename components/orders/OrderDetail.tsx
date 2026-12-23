@@ -7,14 +7,16 @@ import { ErrorMessage } from "@/components/ui/ErrorMessage";
 import { EraseCustomerData } from "@/components/privacy/EraseCustomerData";
 import { Field } from "@/components/ui/Field";
 import {
-  addOrderNote, approveAppointment, ApiError, closeOrder, evaluateOrder, findSlots, getOrder, proposeAppointment, registerPayment, rejectAppointment,
+  addOrderNote, approveAppointment, ApiError, changeOrderStatus, closeOrder, evaluateOrder, findSlots, getOrder, proposeAppointment, registerInitialPayment, registerPayment,
+  rejectAppointment,
 } from "@/lib/api/client";
-import type { OrderDetailDto, SlotDayDto } from "@/lib/api/types";
+import type { OrderDetailDto, PaymentMethod, SlotDayDto } from "@/lib/api/types";
 import { optionLabel, timeLabel } from "@/lib/availability/blocks";
 import { SessionContext } from "@/lib/auth/SessionProvider";
 import { appointmentText } from "@/lib/repair/appointmentText";
 import { momentText } from "@/lib/tracking/moment";
 import { pesos } from "@/lib/visits/money";
+import { STATUS_LABEL as INVOICE_STATUS_LABEL } from "@/components/invoices/labels";
 import { PROPERTY_LABEL, STATUS_LABEL, STATUS_STYLE, SYMPTOM_LABEL } from "./labels";
 
 const GENERIC = "Ocurrió un error inesperado. Intenta de nuevo.";
@@ -39,6 +41,12 @@ export function OrderDetail({ id }: { id: string }) {
   const [note, setNote] = useState("");
   const [visitNote, setVisitNote] = useState("");
   const [amount, setAmount] = useState("");
+  const [initialAmount, setInitialAmount] = useState("");
+  const [initialMethod, setInitialMethod] = useState<PaymentMethod>("Cash");
+  const [initialError, setInitialError] = useState<string | undefined>();
+  const [restAmount, setRestAmount] = useState("");
+  const [restMethod, setRestMethod] = useState<PaymentMethod>("Cash");
+  const [restError, setRestError] = useState<string | undefined>();
 
   useEffect(() => {
     let cancelled = false;
@@ -55,7 +63,8 @@ export function OrderDetail({ id }: { id: string }) {
     };
   }, [id, attempt]);
 
-  const run = async (action: () => Promise<OrderDetailDto>, after?: () => void) => {
+  /** Si <c>handled</c> devuelve true, el error ya se mostró en su campo y no se repite arriba. */
+  const run = async (action: () => Promise<OrderDetailDto>, after?: () => void, handled?: (e: unknown) => boolean) => {
     setBusy(true);
     setError(null);
     try {
@@ -63,7 +72,7 @@ export function OrderDetail({ id }: { id: string }) {
       setState({ kind: "ready", order });
       after?.();
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : GENERIC);
+      if (!handled?.(e)) setError(e instanceof ApiError ? e.message : GENERIC);
     } finally {
       setBusy(false);
     }
@@ -92,6 +101,13 @@ export function OrderDetail({ id }: { id: string }) {
   // 021: una compra de equipos no se evalúa ni se cierra aquí, y su pago inicial y saldo son de otro requerimiento (022).
   const isEquipment = order.type === "Equipment";
   const lines = order.lines ?? [];
+  // 022: el pago inicial, el avance y el saldo de una compra de equipos.
+  const summary = isEquipment ? (order.paymentSummary ?? null) : null;
+  const hasInitialPayment = summary !== null && summary.initialAmount !== null;
+  const canRegisterInitial = summary !== null && !hasInitialPayment && order.status === "Confirmed";
+  const advancing = summary !== null && (order.status === "Confirmed" || order.status === "EnRoute" || order.status === "Installed");
+  const canPayRest = summary !== null && hasInitialPayment && advancing && summary.balance > 0;
+  const closeReason = summary === null ? null : order.status !== "Installed" ? "Primero márcala como instalada." : summary.balance > 0 ? `Cobra el saldo de ${pesos(summary.balance)} antes de cerrar la orden.` : null;
   const canPay = !isEquipment && (order.status === "Confirmed" || order.status === "Evaluated") && order.payments.length === 0;
 
   const openPropose = async () => {
@@ -125,6 +141,56 @@ export function OrderDetail({ id }: { id: string }) {
     void run(() => registerPayment(order.id, value), () => setAmount(""));
   };
 
+  const sendInitialPayment = () => {
+    if (!summary) return;
+    const value = Number(initialAmount);
+    if (initialAmount.trim() === "" || !Number.isFinite(value) || value <= 0) {
+      setInitialError("Escribe el monto acordado, mayor que cero.");
+      return;
+    }
+    if (value > summary.total) {
+      setInitialError(`El pago inicial no puede pasar del total (${pesos(summary.total)}).`);
+      return;
+    }
+    setInitialError(undefined);
+    void run(
+      () => registerInitialPayment(order.id, value, initialMethod),
+      () => setInitialAmount(""),
+      (e) => {
+        if (e instanceof ApiError && e.code === "PAGO_INVALIDO" && (e.data as { fields?: string[] } | undefined)?.fields?.includes("amount")) {
+          setInitialError(e.message);
+          return true;
+        }
+        return false;
+      },
+    );
+  };
+
+  const sendRest = () => {
+    if (!summary) return;
+    const value = Number(restAmount.trim() === "" ? summary.balance : restAmount);
+    if (!Number.isFinite(value) || value <= 0) {
+      setRestError("Escribe el monto recibido, mayor que cero.");
+      return;
+    }
+    if (value > summary.balance) {
+      setRestError(`El pago no puede pasar del saldo (${pesos(summary.balance)}).`);
+      return;
+    }
+    setRestError(undefined);
+    void run(
+      () => registerPayment(order.id, value, restMethod),
+      () => setRestAmount(""),
+      (e) => {
+        if (e instanceof ApiError && e.code === "PAGO_INVALIDO") {
+          setRestError(e.message);
+          return true;
+        }
+        return false;
+      },
+    );
+  };
+
   const hours = days?.find((d) => d.date === day)?.slots ?? [];
 
   return (
@@ -148,6 +214,20 @@ export function OrderDetail({ id }: { id: string }) {
       </div>
 
       {error ? <ErrorMessage testId="detalle-error">{error}</ErrorMessage> : null}
+
+      {canRegisterInitial && summary ? (
+        <section data-testid="detalle-pago-inicial" className="flex flex-col rounded-xl border-2 border-azul bg-white p-5">
+          <h2 className="font-titulo text-lg font-semibold text-azul-oscuro">Registrar el pago inicial</h2>
+          <p className="mb-4 text-gris">Escribe el monto que acordaste con el cliente. El total es {pesos(summary.total)}.</p>
+          <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2">
+            <Field testId="detalle-pago-inicial-monto" label="Monto acordado, RD$" inputMode="decimal" value={initialAmount} error={initialError} onChange={(e) => setInitialAmount(e.target.value)} />
+            <MethodSelect testId="detalle-pago-inicial-metodo" value={initialMethod} onChange={setInitialMethod} />
+          </div>
+          <Button testId="detalle-pago-inicial-registrar" loading={busy} className="mt-4 self-start" onClick={sendInitialPayment}>
+            Registrar pago inicial
+          </Button>
+        </section>
+      ) : null}
 
       {appt ? (
         <Card title="Cita solicitada">
@@ -345,6 +425,30 @@ export function OrderDetail({ id }: { id: string }) {
         {order.payments.map((p) => (
           <Row key={p.id} testId={`detalle-pago-${p.id}`} label={`Pago registrado, ${momentText(p.createdAt)}`} value={pesos(p.amount)} />
         ))}
+        {summary ? (
+          <div className="mt-3">
+            <Row testId="detalle-resumen-total" label="Total de la compra" value={pesos(summary.total)} />
+            <Row testId="detalle-resumen-pagado" label="Pagado" value={pesos(summary.paid)} />
+            <Row testId="detalle-resumen-saldo" label="Saldo contra entrega" value={pesos(summary.balance)} />
+            {summary.invoiceId ? (
+              <div className="flex flex-wrap items-baseline justify-between gap-x-4 py-2">
+                <Link data-testid="detalle-factura-enlace" href={`/panel/facturas/${summary.invoiceId}`} className="py-1 font-medium text-azul underline">
+                  Ver la factura {summary.invoiceNumber ?? ""}
+                </Link>
+                {summary.invoiceStatus ? <span data-testid="detalle-factura-estado" className="font-semibold text-azul-oscuro">{INVOICE_STATUS_LABEL[summary.invoiceStatus]}</span> : null}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+        {canPayRest && summary ? (
+          <div className="mt-3 flex flex-col gap-3">
+            <Field testId="detalle-resto-monto" label="Resto recibido (RD$)" inputMode="decimal" value={restAmount} placeholder={String(summary.balance)} error={restError} onChange={(e) => setRestAmount(e.target.value)} />
+            <MethodSelect testId="detalle-resto-metodo" value={restMethod} onChange={setRestMethod} />
+            <Button testId="detalle-resto-registrar" variant="outline" loading={busy} className="self-start" onClick={sendRest}>
+              Registrar el resto
+            </Button>
+          </div>
+        ) : null}
         {canPay ? (
           <div className="mt-3 flex flex-col gap-3">
             <Field testId="detalle-pago-monto" label="Monto recibido (RD$)" inputMode="decimal" value={amount} placeholder={order.total !== null ? String(order.total) : ""} onChange={(e) => setAmount(e.target.value)} />
@@ -354,6 +458,44 @@ export function OrderDetail({ id }: { id: string }) {
           </div>
         ) : null}
       </Card>
+
+      {advancing && summary ? (
+        <Card title="Instalación">
+          {order.status === "Confirmed" ? (
+            <>
+              <Button testId="detalle-en-camino" loading={busy} disabled={!hasInitialPayment} className="self-start" onClick={() => void run(() => changeOrderStatus(order.id, "EnRoute"))}>
+                Marcar en camino
+              </Button>
+              {!hasInitialPayment ? (
+                <p data-testid="detalle-en-camino-motivo" className="mt-2 text-gris">
+                  Podrás marcarla en camino cuando registres el pago inicial.
+                </p>
+              ) : null}
+            </>
+          ) : order.status === "EnRoute" ? (
+            <Button testId="detalle-instalada" loading={busy} className="self-start" onClick={() => void run(() => changeOrderStatus(order.id, "Installed"))}>
+              Marcar instalada
+            </Button>
+          ) : (
+            <p data-testid="detalle-instalada-aviso" className="text-gris">
+              Los equipos ya están instalados.
+            </p>
+          )}
+        </Card>
+      ) : null}
+
+      {advancing && hasInitialPayment ? (
+        <Card title="Cerrar la orden">
+          <Button testId="detalle-cerrar-orden" loading={busy} disabled={closeReason !== null} className="self-start" onClick={() => void run(() => closeOrder(order.id))}>
+            Cerrar orden
+          </Button>
+          {closeReason ? (
+            <p data-testid="detalle-cerrar-motivo" className="mt-2 text-gris">
+              {closeReason}
+            </p>
+          ) : null}
+        </Card>
+      ) : null}
 
       {order.status === "Confirmed" && !isEquipment ? (
         <Card title="Visita">
@@ -396,6 +538,18 @@ export function OrderDetail({ id }: { id: string }) {
         onErased={() => void getOrder(order.id).then((fresh) => setState({ kind: "ready", order: fresh }), () => {})}
       />
     </div>
+  );
+}
+
+function MethodSelect({ testId, value, onChange }: { testId: string; value: PaymentMethod; onChange: (value: PaymentMethod) => void }) {
+  return (
+    <label className="flex flex-col gap-1.5 font-semibold text-azul-oscuro">
+      Forma de pago
+      <select data-testid={testId} value={value} onChange={(e) => onChange(e.target.value as PaymentMethod)} className="h-12 rounded-md border border-borde-campo bg-white px-3 font-normal">
+        <option value="Cash">Efectivo</option>
+        <option value="Transfer">Transferencia</option>
+      </select>
+    </label>
   );
 }
 

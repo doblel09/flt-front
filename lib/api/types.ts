@@ -249,7 +249,7 @@ export type TrackingDto = {
 
 export type OrderType = "Repair" | "Equipment";
 
-export type OrderStatus = "Pending" | "Confirmed" | "Evaluated" | "Closed" | "Cancelled";
+export type OrderStatus = "Pending" | "Confirmed" | "EnRoute" | "Installed" | "Evaluated" | "Closed" | "Cancelled";
 
 export type OrderListItemDto = {
   id: string;
@@ -309,6 +309,19 @@ export type OrderDetailDto = {
   /** 021: en una orden de equipos `lines` trae los equipos y `baseFee` es 0. */
   type?: OrderType;
   lines?: OrderLineDto[] | null;
+  /** 022: las cuentas de una compra de equipos; null en una reparación. */
+  paymentSummary?: EquipmentPaymentDto | null;
+};
+
+/** 022: total, pagado y saldo de una compra de equipos; el pago inicial y la factura están vacíos hasta recibir el pago inicial. */
+export type EquipmentPaymentDto = {
+  total: number;
+  paid: number;
+  balance: number;
+  initialAmount: number | null;
+  invoiceId: string | null;
+  invoiceNumber: string | null;
+  invoiceStatus: InvoiceStatus | null;
 };
 
 /** 016: resultado de borrar los datos del cliente. */

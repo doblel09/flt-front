@@ -44,6 +44,22 @@ describe("OrdersView", () => {
     expect(screen.getByTestId("ordenes-filtro-closed")).toHaveAttribute("aria-pressed", "true");
   });
 
+  it("022: shows the new statuses and filters by them asking the server", async () => {
+    api.getOrders.mockResolvedValue([row({ type: "Equipment", status: "EnRoute" }), row({ id: "o2", number: "0002", type: "Equipment", status: "Installed" })]);
+    render(<OrdersView />);
+
+    expect(await screen.findByTestId("ordenes-estado-o1")).toHaveTextContent("En camino");
+    expect(screen.getByTestId("ordenes-estado-o2")).toHaveTextContent("Instalada");
+
+    api.getOrders.mockResolvedValue([]);
+    await userEvent.click(screen.getByTestId("ordenes-filtro-enroute"));
+    expect(api.getOrders).toHaveBeenLastCalledWith("EnRoute");
+    await screen.findByTestId("ordenes-vacio");
+    await userEvent.click(screen.getByTestId("ordenes-filtro-installed"));
+    expect(api.getOrders).toHaveBeenLastCalledWith("Installed");
+    expect(screen.getByTestId("ordenes-filtro-installed")).toHaveTextContent("Instaladas");
+  });
+
   it("says when there are no orders at all", async () => {
     api.getOrders.mockResolvedValue([]);
     render(<OrdersView />);

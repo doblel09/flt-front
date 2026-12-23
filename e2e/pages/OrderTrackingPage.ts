@@ -42,7 +42,7 @@ export class OrderTrackingPage {
     this.distance = page.getByTestId("orden-distancia");
   }
 
-  step(id: "recibida" | "cita" | "visita" | "cerrada"): Locator {
+  step(id: "recibida" | "cita" | "camino" | "visita" | "cerrada"): Locator {
     return this.page.getByTestId(`orden-paso-${id}`);
   }
 

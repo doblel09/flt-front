@@ -3,6 +3,8 @@ import type { OrderStatus, PropertyType, RepairSymptom } from "@/lib/api/types";
 export const STATUS_LABEL: Record<OrderStatus, string> = {
   Pending: "Pendiente",
   Confirmed: "Confirmada",
+  EnRoute: "En camino",
+  Installed: "Instalada",
   Evaluated: "Evaluada",
   Closed: "Cerrada",
   Cancelled: "Cancelada",
@@ -21,6 +23,8 @@ export const PROPERTY_LABEL: Record<PropertyType, string> = { House: "Casa", Apa
 export const STATUS_STYLE: Record<OrderStatus, string> = {
   Pending: "bg-[#FFF4DE] text-ocre",
   Confirmed: "bg-[#E3F4EB] text-verde",
+  EnRoute: "bg-azul-claro text-azul",
+  Installed: "bg-[#E3F4EB] text-verde",
   Evaluated: "bg-azul-claro text-azul",
   Closed: "bg-[#E3F4EB] text-verde",
   Cancelled: "bg-[#FBE9E7] text-rojo",

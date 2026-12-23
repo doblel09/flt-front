@@ -7,7 +7,7 @@ import { OrderDetail } from "./OrderDetail";
 
 const api = vi.hoisted(() => ({
   getOrder: vi.fn(), approveAppointment: vi.fn(), rejectAppointment: vi.fn(), proposeAppointment: vi.fn(), addOrderNote: vi.fn(),
-  evaluateOrder: vi.fn(), registerPayment: vi.fn(), closeOrder: vi.fn(), findSlots: vi.fn(),
+  evaluateOrder: vi.fn(), registerPayment: vi.fn(), closeOrder: vi.fn(), findSlots: vi.fn(), registerInitialPayment: vi.fn(), changeOrderStatus: vi.fn(),
 }));
 vi.mock("@/lib/api/client", async (original) => ({ ...(await original<typeof import("@/lib/api/client")>()), ...api }));
 
@@ -258,6 +258,219 @@ describe("OrderDetail", () => {
       await screen.findByTestId("detalle-titulo");
       expect(screen.queryByTestId("detalle-cerrar")).not.toBeInTheDocument();
       expect(screen.queryByTestId("detalle-crear-factura")).not.toBeInTheDocument();
+    });
+
+    describe("pago inicial y saldo (022)", () => {
+      const summary = (change: Partial<NonNullable<OrderDetailDto["paymentSummary"]>> = {}) => ({
+        total: 13420, paid: 0, balance: 13420, initialAmount: null, invoiceId: null, invoiceNumber: null, invoiceStatus: null, ...change,
+      });
+      const approvedPurchase = (change: Partial<OrderDetailDto> = {}) =>
+        equipment({ status: "Confirmed", appointment: { ...detail().appointment!, status: "Approved" }, paymentSummary: summary(), ...change });
+      const paidInitial = (change: Partial<OrderDetailDto> = {}) =>
+        approvedPurchase({
+          paymentSummary: summary({ paid: 5000, balance: 8420, initialAmount: 5000, invoiceId: "f1", invoiceNumber: "0007", invoiceStatus: "PartiallyPaid" }),
+          payments: [{ id: "p1", amount: 5000, method: "Transfer", createdAt: "2026-12-23T15:00:00Z" }], ...change,
+        });
+      const settled = (change: Partial<OrderDetailDto> = {}) =>
+        paidInitial({ status: "Installed", paymentSummary: summary({ paid: 13420, balance: 0, initialAmount: 5000, invoiceId: "f1", invoiceNumber: "0007", invoiceStatus: "Paid" }), ...change });
+
+      it("EQU-06: shows the payment summary with total, paid and balance", async () => {
+        api.getOrder.mockResolvedValue(paidInitial());
+        render(<OrderDetail id="o1" />);
+
+        expect(await screen.findByTestId("detalle-resumen-total")).toHaveTextContent("RD$13,420");
+        expect(screen.getByTestId("detalle-resumen-pagado")).toHaveTextContent("RD$5,000");
+        expect(screen.getByTestId("detalle-resumen-saldo")).toHaveTextContent("RD$8,420");
+      });
+
+      it("EQU-06: the initial payment form shows only on an approved order without initial payment", async () => {
+        api.getOrder.mockResolvedValue(approvedPurchase());
+        const { unmount } = render(<OrderDetail id="o1" />);
+        expect(await screen.findByTestId("detalle-pago-inicial-monto")).toBeInTheDocument();
+        expect(screen.getByTestId("detalle-pago-inicial-metodo")).toBeInTheDocument();
+        unmount();
+
+        for (const order of [equipment(), paidInitial(), settled()]) {
+          api.getOrder.mockResolvedValue(order);
+          const view = render(<OrderDetail id="o1" />);
+          await screen.findByTestId("detalle-numero");
+          expect(screen.queryByTestId("detalle-pago-inicial-monto")).not.toBeInTheDocument();
+          view.unmount();
+        }
+      });
+
+      it("EQU-06: the initial amount must be above zero and not above the total, and nothing is sent otherwise", async () => {
+        api.getOrder.mockResolvedValue(approvedPurchase());
+        render(<OrderDetail id="o1" />);
+        const amount = await screen.findByTestId("detalle-pago-inicial-monto");
+
+        await userEvent.click(screen.getByTestId("detalle-pago-inicial-registrar"));
+        expect(await screen.findByTestId("detalle-pago-inicial-monto-error")).toHaveTextContent("mayor que cero");
+
+        await userEvent.type(amount, "0");
+        await userEvent.click(screen.getByTestId("detalle-pago-inicial-registrar"));
+        expect(screen.getByTestId("detalle-pago-inicial-monto-error")).toHaveTextContent("mayor que cero");
+
+        await userEvent.clear(amount);
+        await userEvent.type(amount, "13421");
+        await userEvent.click(screen.getByTestId("detalle-pago-inicial-registrar"));
+        expect(screen.getByTestId("detalle-pago-inicial-monto-error")).toHaveTextContent("no puede pasar del total (RD$13,420)");
+        expect(api.registerInitialPayment).not.toHaveBeenCalled();
+      });
+
+      it("EQU-07: registers RD$5,000 by transfer and then shows the balance, the invoice and the next steps", async () => {
+        api.getOrder.mockResolvedValue(approvedPurchase());
+        api.registerInitialPayment.mockResolvedValue(paidInitial());
+        render(<OrderDetail id="o1" />);
+
+        await userEvent.type(await screen.findByTestId("detalle-pago-inicial-monto"), "5000");
+        await userEvent.selectOptions(screen.getByTestId("detalle-pago-inicial-metodo"), "Transfer");
+        await userEvent.click(screen.getByTestId("detalle-pago-inicial-registrar"));
+
+        expect(api.registerInitialPayment).toHaveBeenCalledWith("o1", 5000, "Transfer");
+        expect(await screen.findByTestId("detalle-resumen-saldo")).toHaveTextContent("RD$8,420");
+        expect(screen.queryByTestId("detalle-pago-inicial-monto")).not.toBeInTheDocument();
+        expect(screen.getByTestId("detalle-factura-enlace")).toHaveAttribute("href", "/panel/facturas/f1");
+        expect(screen.getByTestId("detalle-factura-enlace")).toHaveTextContent("0007");
+        expect(screen.getByTestId("detalle-en-camino")).toBeEnabled();
+      });
+
+      it("EQU-06: cash is the default method", async () => {
+        api.getOrder.mockResolvedValue(approvedPurchase());
+        api.registerInitialPayment.mockResolvedValue(paidInitial());
+        render(<OrderDetail id="o1" />);
+
+        await userEvent.type(await screen.findByTestId("detalle-pago-inicial-monto"), "5000");
+        await userEvent.click(screen.getByTestId("detalle-pago-inicial-registrar"));
+
+        expect(api.registerInitialPayment).toHaveBeenCalledWith("o1", 5000, "Cash");
+      });
+
+      it("shows the server error of the initial payment, on the amount when it is the amount", async () => {
+        api.getOrder.mockResolvedValue(approvedPurchase());
+        api.registerInitialPayment.mockRejectedValueOnce(new ApiError("PAGO_INVALIDO", "Revisa el pago inicial.", undefined, { fields: ["amount"] }));
+        render(<OrderDetail id="o1" />);
+
+        await userEvent.type(await screen.findByTestId("detalle-pago-inicial-monto"), "5000");
+        await userEvent.click(screen.getByTestId("detalle-pago-inicial-registrar"));
+        expect(await screen.findByTestId("detalle-pago-inicial-monto-error")).toHaveTextContent("Revisa el pago inicial.");
+
+        api.registerInitialPayment.mockRejectedValueOnce(new ApiError("ESTADO_INVALIDO", "Esta orden ya tiene su pago inicial."));
+        await userEvent.click(screen.getByTestId("detalle-pago-inicial-registrar"));
+        expect(await screen.findByTestId("detalle-error")).toHaveTextContent("ya tiene su pago inicial");
+      });
+
+      it("EQU-06: «Marcar en camino» is disabled with its reason until the initial payment exists", async () => {
+        api.getOrder.mockResolvedValue(approvedPurchase());
+        render(<OrderDetail id="o1" />);
+
+        expect(await screen.findByTestId("detalle-en-camino")).toBeDisabled();
+        expect(screen.getByTestId("detalle-en-camino-motivo")).toHaveTextContent("Podrás marcarla en camino cuando registres el pago inicial.");
+        expect(screen.queryByTestId("detalle-instalada")).not.toBeInTheDocument();
+      });
+
+      it("marks the order on the way, then installed, with the server answer", async () => {
+        api.getOrder.mockResolvedValue(paidInitial());
+        api.changeOrderStatus.mockResolvedValueOnce(paidInitial({ status: "EnRoute" })).mockResolvedValueOnce(paidInitial({ status: "Installed" }));
+        render(<OrderDetail id="o1" />);
+
+        await userEvent.click(await screen.findByTestId("detalle-en-camino"));
+        expect(api.changeOrderStatus).toHaveBeenLastCalledWith("o1", "EnRoute");
+        expect(await screen.findByTestId("detalle-estado")).toHaveTextContent("En camino");
+        expect(screen.queryByTestId("detalle-en-camino")).not.toBeInTheDocument();
+
+        await userEvent.click(screen.getByTestId("detalle-instalada"));
+        expect(api.changeOrderStatus).toHaveBeenLastCalledWith("o1", "Installed");
+        expect(await screen.findByTestId("detalle-estado")).toHaveTextContent("Instalada");
+        expect(screen.queryByTestId("detalle-instalada")).not.toBeInTheDocument();
+      });
+
+      it("shows the server rejection of «en camino»", async () => {
+        api.getOrder.mockResolvedValue(paidInitial());
+        api.changeOrderStatus.mockRejectedValue(new ApiError("PAGO_INICIAL_REQUERIDO", "Registra el pago inicial antes de marcarla en camino."));
+        render(<OrderDetail id="o1" />);
+
+        await userEvent.click(await screen.findByTestId("detalle-en-camino"));
+        expect(await screen.findByTestId("detalle-error")).toHaveTextContent("Registra el pago inicial");
+      });
+
+      it("EQU-07: registers the rest up to the balance and nothing above it", async () => {
+        api.getOrder.mockResolvedValue(paidInitial({ status: "Installed" }));
+        api.registerPayment.mockResolvedValue(settled());
+        render(<OrderDetail id="o1" />);
+
+        const amount = await screen.findByTestId("detalle-resto-monto");
+        expect(amount).toHaveAttribute("placeholder", "8420");
+        await userEvent.type(amount, "8421");
+        await userEvent.click(screen.getByTestId("detalle-resto-registrar"));
+        expect(screen.getByTestId("detalle-resto-monto-error")).toHaveTextContent("no puede pasar del saldo (RD$8,420)");
+        expect(api.registerPayment).not.toHaveBeenCalled();
+
+        await userEvent.clear(amount);
+        await userEvent.click(screen.getByTestId("detalle-resto-registrar"));
+        expect(api.registerPayment).toHaveBeenCalledWith("o1", 8420, "Cash");
+        expect(await screen.findByTestId("detalle-resumen-saldo")).toHaveTextContent("RD$0");
+        expect(screen.queryByTestId("detalle-resto-monto")).not.toBeInTheDocument();
+        expect(screen.getByTestId("detalle-factura-estado")).toHaveTextContent("Pagada");
+      });
+
+      it("EQU-07: «Cerrar orden» is disabled with the balance as the reason while money is owed", async () => {
+        api.getOrder.mockResolvedValue(paidInitial({ status: "Installed" }));
+        render(<OrderDetail id="o1" />);
+
+        expect(await screen.findByTestId("detalle-cerrar-orden")).toBeDisabled();
+        expect(screen.getByTestId("detalle-cerrar-motivo")).toHaveTextContent("Cobra el saldo de RD$8,420 antes de cerrar la orden.");
+      });
+
+      it("«Cerrar orden» is disabled until it is installed, even with no balance", async () => {
+        api.getOrder.mockResolvedValue(paidInitial({ status: "EnRoute", paymentSummary: summary({ paid: 13420, balance: 0, initialAmount: 13420, invoiceId: "f1", invoiceNumber: "0007", invoiceStatus: "Paid" }) }));
+        render(<OrderDetail id="o1" />);
+
+        expect(await screen.findByTestId("detalle-cerrar-orden")).toBeDisabled();
+        expect(screen.getByTestId("detalle-cerrar-motivo")).toHaveTextContent("Primero márcala como instalada.");
+      });
+
+      it("EQU-07: installed with no balance closes the order", async () => {
+        api.getOrder.mockResolvedValue(settled());
+        api.closeOrder.mockResolvedValue(settled({ status: "Closed" }));
+        render(<OrderDetail id="o1" />);
+
+        const close = await screen.findByTestId("detalle-cerrar-orden");
+        expect(close).toBeEnabled();
+        expect(screen.queryByTestId("detalle-cerrar-motivo")).not.toBeInTheDocument();
+        await userEvent.click(close);
+
+        expect(api.closeOrder).toHaveBeenCalledWith("o1");
+        expect(await screen.findByTestId("detalle-estado")).toHaveTextContent("Cerrada");
+        expect(screen.queryByTestId("detalle-cerrar-orden")).not.toBeInTheDocument();
+      });
+
+      it("shows the pending balance error when the server refuses to close", async () => {
+        api.getOrder.mockResolvedValue(settled());
+        api.closeOrder.mockRejectedValue(new ApiError("SALDO_PENDIENTE", "Todavía hay un saldo de RD$1.00: cóbralo antes de cerrar la orden.", undefined, { balance: 1 }));
+        render(<OrderDetail id="o1" />);
+
+        await userEvent.click(await screen.findByTestId("detalle-cerrar-orden"));
+        expect(await screen.findByTestId("detalle-error")).toHaveTextContent("Todavía hay un saldo");
+      });
+
+      it("keeps the old rules out of a repair: no summary, no initial payment, no new buttons", async () => {
+        api.getOrder.mockResolvedValue(approved());
+        render(<OrderDetail id="o1" />);
+
+        await screen.findByTestId("detalle-numero");
+        for (const id of ["detalle-resumen-saldo", "detalle-pago-inicial-monto", "detalle-en-camino", "detalle-instalada", "detalle-resto-monto", "detalle-cerrar-orden", "detalle-factura-enlace"])
+          expect(screen.queryByTestId(id)).not.toBeInTheDocument();
+        expect(screen.getByTestId("detalle-pago-monto")).toBeInTheDocument();
+      });
+
+      it("shows the new statuses in the badge", async () => {
+        api.getOrder.mockResolvedValue(paidInitial({ status: "EnRoute" }));
+        render(<OrderDetail id="o1" />);
+        expect(await screen.findByTestId("detalle-estado")).toHaveTextContent("En camino");
+        expect(screen.getByTestId("detalle-instalada")).toBeEnabled();
+        expect(screen.queryByTestId("detalle-aprobar")).not.toBeInTheDocument();
+      });
     });
   });
 });

@@ -8,6 +8,7 @@ import type {
   TrackingDto,
   OrderDetailDto,
   OrderListItemDto,
+  PaymentMethod,
   PublicBrandDto,
   PublicBusinessDto,
   CartItemDto,
@@ -281,7 +282,13 @@ export const addOrderNote = (id: string, text: string) => orderAction(id, "notes
 
 export const evaluateOrder = (id: string, note: string) => orderAction(id, "evaluate", { note });
 
-export const registerPayment = (id: string, amount: number) => orderAction(id, "payments", { amount, method: "Cash" });
+export const registerPayment = (id: string, amount: number, method: PaymentMethod = "Cash") => orderAction(id, "payments", { amount, method });
+
+// --- pago inicial y saldo de una compra de equipos (022) ---
+
+export const registerInitialPayment = (id: string, amount: number, method: PaymentMethod) => orderAction(id, "initial-payment", { amount, method });
+
+export const changeOrderStatus = (id: string, status: "EnRoute" | "Installed") => orderAction(id, "status", { status });
 
 export const closeOrder = (id: string) => orderAction(id, "close");
 

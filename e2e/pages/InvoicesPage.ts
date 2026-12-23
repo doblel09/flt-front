@@ -118,6 +118,11 @@ export class InvoicesPage {
     return this.page.getByTestId(`facturas-fila-${id}`);
   }
 
+  /** El estado de la factura en el listado («Pagada», «Pago parcial»…). */
+  rowStatus(id: string): Locator {
+    return this.page.getByTestId(`facturas-estado-${id}`);
+  }
+
   /** Cada tipo de factura que ofrece Crear factura. */
   typeButtons(): Locator {
     return this.page.locator("[data-testid^='crear-tipo-']");
