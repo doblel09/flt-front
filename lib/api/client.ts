@@ -1,5 +1,6 @@
 import type {
   UploadedFileDto,
+  TrackingDto,
   PublicBrandDto,
   CreateRepairRequest,
   OrderCreatedDto,
@@ -228,3 +229,7 @@ export const fileUrl = (id: string) => `${BASE_URL}/v1/files/${id}`;
 export const getPublicBrands = () => request<PublicBrandDto[]>("/v1/brands", { refreshOn401: false });
 
 export const createRepair = (body: CreateRepairRequest) => request<OrderCreatedDto>("/v1/repairs", { method: "POST", body, refreshOn401: false });
+
+// --- seguimiento de la orden (013, enlace privado: sin sesión que renovar) ---
+
+export const getTracking = (code: string) => request<TrackingDto>(`/v1/tracking/${encodeURIComponent(code)}`, { refreshOn401: false });

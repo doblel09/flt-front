@@ -61,6 +61,7 @@ test.describe("Solicitud de reparación (E2E-01, E2E-02, E2E-04, E2E-20)", () =>
     visitLocationPage: location,
     appointmentPage: appointment,
     repairConfirmPage: confirm,
+    orderTrackingPage: tracking,
     mailbox,
   }) => {
     // Paso 1
@@ -114,5 +115,23 @@ test.describe("Solicitud de reparación (E2E-01, E2E-02, E2E-04, E2E-20)", () =>
     expect(text).toContain("Evaluación de intercomunicador");
     expect(text).toContain("Calle de Prueba 1, Los Mameyes, Santo Domingo Este");
     expect(text).toContain(quoted.replace("Total", "").trim().replace("RD$", "RD$"));
+
+    // E2E de seguimiento (013): el enlace del correo abre la orden, sin notas internas ni datos privados; uno inventado no.
+    const link = text.match(/https?:\/\/\S+\/mi-orden\/[A-Za-z0-9_-]+/)?.[0];
+    expect(link).toBeDefined();
+    await tracking.open(link!);
+    await tracking.expectLoaded();
+    await expect(tracking.number).toHaveText(/^Orden \d{4}$/);
+    await expect(tracking.title).toHaveText("Tu cita está pendiente");
+    await expect(tracking.step("recibida")).toHaveAttribute("data-done", "true");
+    await expect(tracking.step("cita")).toContainText("La estamos revisando");
+    await expect(tracking.service).toContainText("Evaluación de intercomunicador Kocom");
+    await expect(tracking.address).toContainText("Calle de Prueba 1, Los Mameyes, Santo Domingo Este");
+    await expect(tracking.total).toContainText(quoted.replace("Total", "").trim());
+    expect(await tracking.overflowsHorizontally()).toBe(false);
+    await expect(tracking.text("809 555 0100")).toHaveCount(0);
+
+    await tracking.open("/mi-orden/enlace-que-no-existe");
+    await expect(tracking.notFound).toContainText("No encontramos esa orden");
   });
 });

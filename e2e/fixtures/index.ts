@@ -9,6 +9,7 @@ import { EnrollmentPage } from "../pages/EnrollmentPage";
 import { FailedEmailsPage } from "../pages/FailedEmailsPage";
 import { LoginPage } from "../pages/LoginPage";
 import { MailboxPage } from "../pages/MailboxPage";
+import { OrderTrackingPage } from "../pages/OrderTrackingPage";
 import { PanelPage } from "../pages/PanelPage";
 import { RecoverPage } from "../pages/RecoverPage";
 import { SecondStepPage } from "../pages/SecondStepPage";
@@ -32,6 +33,7 @@ type Fixtures = {
   agendaPage: AgendaPage;
   visitLocationPage: VisitLocationPage;
   appointmentPage: AppointmentPage;
+  orderTrackingPage: OrderTrackingPage;
   repairEquipmentPage: RepairEquipmentPage;
   repairConfirmPage: RepairConfirmPage;
   /** El buzón de pruebas, ya vacío. */
@@ -56,6 +58,7 @@ export const test = base.extend<Fixtures>({
   agendaPage: async ({ page }, use) => use(new AgendaPage(page)),
   visitLocationPage: async ({ page }, use) => use(new VisitLocationPage(page)),
   appointmentPage: async ({ page }, use) => use(new AppointmentPage(page)),
+  orderTrackingPage: async ({ page }, use) => use(new OrderTrackingPage(page)),
   repairEquipmentPage: async ({ page }, use) => use(new RepairEquipmentPage(page)),
   repairConfirmPage: async ({ page }, use) => use(new RepairConfirmPage(page)),
   mailbox: async ({}, use) => {

@@ -187,3 +187,20 @@ export type OrderCreatedDto = {
   total: number | null;
   appointment: { id: string; date: string; start: string; end: string; status: string } | null;
 };
+
+// --- seguimiento de la orden (013) ---
+
+export type TrackingAppointmentDto = { date: string; start: string; end: string; status: AppointmentStatus };
+
+export type TrackingDto = {
+  number: string;
+  status: string;
+  service: string;
+  brand: string;
+  address: string;
+  city: string;
+  total: number | null;
+  paymentMethod: PaymentMethod;
+  createdAt: string;
+  appointment: TrackingAppointmentDto | null;
+};
