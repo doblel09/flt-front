@@ -6,7 +6,7 @@ import { useEffect } from "react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
 import { ErrorMessage } from "@/components/ui/ErrorMessage";
-import { areasFor, roleLabel } from "@/lib/auth/areas";
+import { areasFor, canAccess, roleLabel } from "@/lib/auth/areas";
 import type { Area } from "@/lib/auth/areas";
 import { useSession } from "@/lib/auth/SessionProvider";
 
@@ -69,7 +69,7 @@ export function PanelShell({ children }: { children: ReactNode }) {
             {MENU[area].label}
           </Link>
         ))}
-        {user.role === "Administrator" ? (
+        {canAccess(user.role, "intercom") ? (
           <Link
             href="/panel/ajustes"
             data-testid="panel-menu-ajustes"

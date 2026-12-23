@@ -68,3 +68,31 @@ export type UserListItemDto = {
   /** Es la persona que tiene la sesión abierta. */
   isCurrent: boolean;
 };
+
+/** Tarifas y punto de partida (GET /v1/panel/rates). Solo el panel lo ve: el cliente nunca recibe el punto de partida. */
+export type RatesDto = {
+  baseFee: number;
+  perKmFee: number;
+  coverageKm: number;
+  bufferMinutes: number;
+  startLatitude: number | null;
+  startLongitude: number | null;
+  hasStartPoint: boolean;
+};
+
+export type UpdateRatesRequest = Omit<RatesDto, "hasStartPoint">;
+
+/** Una marca de reparación en el panel; las quitadas quedan inactivas. */
+export type BrandDto = { id: string; name: string; isActive: boolean };
+
+export type BusinessProfileDto = {
+  name: string;
+  email: string | null;
+  phone: string | null;
+  whatsApp: string | null;
+  invoiceAddress: string | null;
+};
+
+export type BankAccountDto = { id: string; bank: string; number: string; holder: string; isActive: boolean };
+
+export type BankAccountRequest = { bank: string; number: string; holder: string };

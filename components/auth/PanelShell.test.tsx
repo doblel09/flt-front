@@ -39,15 +39,16 @@ function renderShell() {
 }
 
 describe("PanelShell menu", () => {
-  it("gives only the administrator a «Ajustes» entry", async () => {
-    getSession.mockResolvedValue(sessionOf("Administrator"));
+  // 007: el técnico entra a sus tarifas y marcas; el vendedor no tiene nada en Ajustes.
+  it.each(["Administrator", "Technician"])("gives %s a «Ajustes» entry", async (role) => {
+    getSession.mockResolvedValue(sessionOf(role));
     renderShell();
 
     expect(await screen.findByTestId("panel-menu-ajustes")).toHaveAttribute("href", "/panel/ajustes");
   });
 
-  it.each(["Technician", "Salesperson"])("does not show «Ajustes» to %s", async (role) => {
-    getSession.mockResolvedValue(sessionOf(role));
+  it("does not show «Ajustes» to the salesperson", async () => {
+    getSession.mockResolvedValue(sessionOf("Salesperson"));
     renderShell();
 
     await screen.findByTestId("contenido");

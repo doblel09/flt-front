@@ -83,15 +83,16 @@ test.describe("Usuarios en Ajustes (E2E-23)", () => {
     }
   });
 
-  // Solo el técnico: el vendedor cambia su contraseña en cierre-contrasena (que corre antes en esta misma corrida),
-  // y que no tiene permiso ya lo prueban las pruebas de componentes (RoleGate) y la API.
-  test("el técnico no ve Ajustes ni entra por su dirección", async ({ signInAs, settingsPage }) => {
+  // El técnico entra a Ajustes (007: sus tarifas y marcas), pero no a Usuarios. El vendedor cambia su contraseña en
+  // cierre-contrasena (que corre antes en esta misma corrida); que no tiene permiso lo prueban las pruebas de componentes y la API.
+  test("el técnico no ve Usuarios en Ajustes", async ({ signInAs, settingsPage }) => {
     await signInAs("technician");
-    await expect(settingsPage.menuEntry).toHaveCount(0);
+    await expect(settingsPage.menuEntry).toBeVisible();
 
     await settingsPage.open();
+    await settingsPage.expectLoaded();
 
-    await expect(settingsPage.noPermission).toContainText("No tienes permiso");
     await expect(settingsPage.usersTitle).toHaveCount(0);
+    await expect(settingsPage.businessSection).toHaveCount(0);
   });
 });

@@ -1,16 +1,12 @@
-import { RoleGate } from "@/components/auth/RoleGate";
-import { UsersView } from "@/components/users/UsersView";
+import { AreaGate } from "@/components/auth/AreaGate";
+import { SettingsPageContent } from "@/components/settings/SettingsPageContent";
 
-// Ajustes empieza solo con Usuarios (005); el requerimiento 007 agrega las demás secciones. Solo el administrador.
+// Ajustes (007): técnico y administrador entran; Usuarios y los datos del negocio son solo del administrador.
+// El servidor exige cada permiso en cada petición.
 export default function SettingsPage() {
   return (
-    <RoleGate role="Administrator">
-      <div className="flex flex-col gap-6">
-        <h1 data-testid="ajustes-titulo" className="font-titulo text-3xl font-bold text-azul-oscuro">
-          Ajustes
-        </h1>
-        <UsersView />
-      </div>
-    </RoleGate>
+    <AreaGate area="intercom">
+      <SettingsPageContent />
+    </AreaGate>
   );
 }

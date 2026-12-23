@@ -1,4 +1,18 @@
-import type { EnrollmentDto, ErrorDto, FailedEmailDto, HealthDto, LoginResultDto, SessionDto, UserListItemDto } from "./types";
+import type {
+  BankAccountDto,
+  BankAccountRequest,
+  BrandDto,
+  BusinessProfileDto,
+  EnrollmentDto,
+  ErrorDto,
+  FailedEmailDto,
+  HealthDto,
+  LoginResultDto,
+  RatesDto,
+  SessionDto,
+  UpdateRatesRequest,
+  UserListItemDto,
+} from "./types";
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5080";
 
@@ -124,3 +138,27 @@ export const getUsers = () => request<UserListItemDto[]>("/v1/panel/users");
 
 export const setUserStatus = (id: string, isActive: boolean) =>
   request<UserListItemDto>(`/v1/panel/users/${id}/status`, { method: "PUT", body: { isActive } });
+
+// --- ajustes del negocio (007) ---
+
+export const getRates = () => request<RatesDto>("/v1/panel/rates");
+
+export const updateRates = (body: UpdateRatesRequest) => request<RatesDto>("/v1/panel/rates", { method: "PUT", body });
+
+export const getBrands = () => request<BrandDto[]>("/v1/panel/brands");
+
+export const createBrand = (name: string) => request<BrandDto>("/v1/panel/brands", { method: "POST", body: { name } });
+
+export const updateBrand = (id: string, name: string, isActive: boolean) =>
+  request<BrandDto>(`/v1/panel/brands/${id}`, { method: "PUT", body: { name, isActive } });
+
+export const getBusinessProfile = () => request<BusinessProfileDto>("/v1/panel/business");
+
+export const updateBusinessProfile = (body: BusinessProfileDto) => request<BusinessProfileDto>("/v1/panel/business", { method: "PUT", body });
+
+export const getBankAccounts = () => request<BankAccountDto[]>("/v1/panel/bank-accounts");
+
+export const createBankAccount = (body: BankAccountRequest) => request<BankAccountDto>("/v1/panel/bank-accounts", { method: "POST", body });
+
+export const updateBankAccount = (id: string, body: BankAccountRequest & { isActive: boolean }) =>
+  request<BankAccountDto>(`/v1/panel/bank-accounts/${id}`, { method: "PUT", body });
