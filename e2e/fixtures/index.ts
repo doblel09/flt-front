@@ -22,6 +22,8 @@ import { OrdersPanelPage } from "../pages/OrdersPanelPage";
 import { OrderTrackingPage } from "../pages/OrderTrackingPage";
 import { BusinessApiPage } from "../pages/BusinessApiPage";
 import { ProductsApiPage } from "../pages/ProductsApiPage";
+import { PickupApiPage } from "../pages/PickupApiPage";
+import { PickupPointsPage } from "../pages/PickupPointsPage";
 import { PanelPage } from "../pages/PanelPage";
 import { PublicSitePage } from "../pages/PublicSitePage";
 import { RecoverPage } from "../pages/RecoverPage";
@@ -58,6 +60,8 @@ type Fixtures = {
   customerDataErasurePage: CustomerDataErasurePage;
   ordersApi: OrdersApiPage;
   productsApi: ProductsApiPage;
+  pickupPoints: PickupPointsPage;
+  pickupApi: PickupApiPage;
   repairEquipmentPage: RepairEquipmentPage;
   repairConfirmPage: RepairConfirmPage;
   equipmentCartPage: EquipmentCartPage;
@@ -95,6 +99,8 @@ export const test = base.extend<Fixtures>({
   invoicesPage: async ({ page }, use) => use(new InvoicesPage(page)),
   customerDataErasurePage: async ({ page }, use) => use(new CustomerDataErasurePage(page)),
   productsApi: async ({ page }, use) => use(new ProductsApiPage(page)),
+  pickupPoints: async ({ page }, use) => use(new PickupPointsPage(page)),
+  pickupApi: async ({ page }, use) => use(new PickupApiPage(page)),
   ordersApi: async ({ playwright }, use) => {
     const request = await playwright.request.newContext();
     await use(new OrdersApiPage(request));

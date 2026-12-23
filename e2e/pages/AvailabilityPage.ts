@@ -41,6 +41,32 @@ export class AvailabilityPage {
     this.loading = page.getByTestId("disponibilidad-cargando");
   }
 
+  /** Elige el área (solo la ve quien tiene las dos). */
+  areaButton(area: "intercom" | "electronics"): Locator {
+    return this.page.getByTestId(`disponibilidad-area-${area}`);
+  }
+
+  /** Electrónicos: el botón del punto de recogida con ese nombre. */
+  pointButton(name: string): Locator {
+    return this.page.locator('[data-testid^="disponibilidad-punto-"]', { hasText: name });
+  }
+
+  get noPoints(): Locator {
+    return this.page.getByTestId("disponibilidad-sin-puntos");
+  }
+
+  async choosePoint(name: string) {
+    await this.pointButton(name).click();
+    await expect(this.pointButton(name)).toHaveAttribute("aria-pressed", "true");
+    await this.expectLoaded();
+  }
+
+  /** La fecha («2026-12-23») del día número `index` del calendario. */
+  async dateOfDay(index: number): Promise<string> {
+    const id = await this.day(index).getAttribute("data-testid");
+    return id!.replace("disponibilidad-dia-", "");
+  }
+
   async open() {
     await this.page.goto("/panel/disponibilidad");
     await this.expectLoaded();

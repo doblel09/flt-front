@@ -6,7 +6,15 @@ import type { AvailabilityDto, Role } from "@/lib/api/types";
 import { SessionContext } from "@/lib/auth/SessionProvider";
 import { AvailabilityView } from "./AvailabilityView";
 
-const api = vi.hoisted(() => ({ getAvailability: vi.fn(), setAvailabilityDay: vi.fn(), applyAvailabilityRange: vi.fn() }));
+const api = vi.hoisted(() => ({
+  getAvailability: vi.fn(),
+  setAvailabilityDay: vi.fn(),
+  applyAvailabilityRange: vi.fn(),
+  getPickupPoints: vi.fn(),
+  getPickupAvailability: vi.fn(),
+  setPickupAvailabilityDay: vi.fn(),
+  applyPickupAvailabilityRange: vi.fn(),
+}));
 vi.mock("@/lib/api/client", async (original) => ({ ...(await original<typeof import("@/lib/api/client")>()), ...api }));
 
 // 14 días: martes 22 de diciembre de 2026 a lunes 4 de enero de 2027.
@@ -22,11 +30,14 @@ function calendar(overrides: Record<string, { start: string; end: string }[]> = 
   };
 }
 
-function renderAs(role: Role) {
+const POINT_A = { id: "p1", name: "Punto A", address: "Calle 1", hourlyCapacity: 2, isActive: true };
+const POINT_B = { id: "p2", name: "Punto B", address: "Calle 2", hourlyCapacity: 1, isActive: false };
+
+function renderAs(role: Role, initialPointId: string | null = null) {
   const user = { id: "1", name: "Ana", email: "a@flt.example", role, isActive: true };
   return render(
     <SessionContext.Provider value={{ status: "authenticated", user, signOut: async () => {}, retry: () => {} }}>
-      <AvailabilityView />
+      <AvailabilityView initialPointId={initialPointId} />
     </SessionContext.Provider>,
   );
 }
@@ -59,8 +70,9 @@ describe("AvailabilityView — the calendar", () => {
     expect(screen.queryByTestId("disponibilidad-area-electronics")).not.toBeInTheDocument();
   });
 
-  it("the administrator switches area and the other calendar is loaded", async () => {
-    api.getAvailability.mockImplementation(async (area: string) => (area === "intercom" ? calendar() : calendar({ "2026-12-22": [{ start: "10:00", end: "14:00" }] })));
+  it("the administrator switches to Electrónicos and sees the calendar of the first point (DIS-03)", async () => {
+    api.getPickupPoints.mockResolvedValue([POINT_A, POINT_B]);
+    api.getPickupAvailability.mockResolvedValue(calendar({ "2026-12-22": [{ start: "10:00", end: "14:00" }] }));
     renderAs("Administrator");
     await ready();
     expect(screen.getByTestId("disponibilidad-area-intercom")).toHaveAttribute("aria-pressed", "true");
@@ -68,16 +80,89 @@ describe("AvailabilityView — the calendar", () => {
     await userEvent.click(screen.getByTestId("disponibilidad-area-electronics"));
 
     expect(await screen.findByText("10:00 a 2:00")).toBeInTheDocument();
-    expect(api.getAvailability).toHaveBeenLastCalledWith("electronics");
-    expect(screen.getByTestId("disponibilidad-area-electronics")).toHaveAttribute("aria-pressed", "true");
+    expect(api.getPickupAvailability).toHaveBeenLastCalledWith("p1");
+    expect(screen.getByTestId("disponibilidad-punto-p1")).toHaveAttribute("aria-pressed", "true");
+    expect(api.getAvailability).not.toHaveBeenCalledWith("electronics");
   });
 
-  it("the salesperson only sees Electrónicos", async () => {
+  it("the salesperson only sees Electrónicos, by point, and switching point loads that point", async () => {
+    api.getPickupPoints.mockResolvedValue([POINT_A, POINT_B]);
+    api.getPickupAvailability.mockImplementation(async (id: string) => (id === "p1" ? calendar() : calendar({ "2026-12-22": [{ start: "15:00", end: "17:00" }] })));
+    renderAs("Salesperson");
+    await ready();
+    expect(screen.queryByTestId("disponibilidad-area-intercom")).not.toBeInTheDocument();
+    expect(api.getAvailability).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByTestId("disponibilidad-punto-p2"));
+
+    expect(await screen.findByText("3:00 a 5:00")).toBeInTheDocument();
+    expect(api.getPickupAvailability).toHaveBeenLastCalledWith("p2");
+  });
+
+  it("the administrator who comes from «Publicar horas» lands on Electrónicos with that point chosen", async () => {
+    api.getPickupPoints.mockResolvedValue([POINT_A, POINT_B]);
+    api.getPickupAvailability.mockResolvedValue(calendar());
+    renderAs("Administrator", "p2");
+    await ready();
+
+    expect(api.getAvailability).not.toHaveBeenCalled();
+    expect(screen.getByTestId("disponibilidad-area-electronics")).toHaveAttribute("aria-pressed", "true");
+    expect(api.getPickupAvailability).toHaveBeenCalledWith("p2");
+  });
+
+  it("pressing the point that is already chosen keeps the calendar instead of loading forever", async () => {
+    api.getPickupPoints.mockResolvedValue([POINT_A, POINT_B]);
+    api.getPickupAvailability.mockResolvedValue(calendar());
     renderAs("Salesperson");
     await ready();
 
-    expect(api.getAvailability).toHaveBeenCalledWith("electronics");
-    expect(screen.queryByTestId("disponibilidad-area-intercom")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByTestId("disponibilidad-punto-p1"));
+
+    expect(screen.getByTestId("disponibilidad-calendario")).toBeInTheDocument();
+    expect(api.getPickupAvailability).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens the point asked for in the address", async () => {
+    api.getPickupPoints.mockResolvedValue([POINT_A, POINT_B]);
+    api.getPickupAvailability.mockResolvedValue(calendar());
+    renderAs("Salesperson", "p2");
+    await ready();
+
+    expect(api.getPickupAvailability).toHaveBeenCalledWith("p2");
+    expect(screen.getByTestId("disponibilidad-punto-p2")).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("saving a day of a point goes to that point, not to the area", async () => {
+    api.getPickupPoints.mockResolvedValue([POINT_A]);
+    api.getPickupAvailability.mockResolvedValue(calendar());
+    api.setPickupAvailabilityDay.mockResolvedValue(calendar());
+    renderAs("Salesperson");
+    await ready();
+
+    await userEvent.click(screen.getByTestId("disponibilidad-aplicar"));
+
+    expect(api.setPickupAvailabilityDay).toHaveBeenCalledWith("p1", "2026-12-22", FULL);
+    expect(api.setAvailabilityDay).not.toHaveBeenCalled();
+  });
+
+  it("without points it says so instead of showing a calendar", async () => {
+    api.getPickupPoints.mockResolvedValue([]);
+    renderAs("Salesperson");
+
+    expect(await screen.findByTestId("disponibilidad-sin-puntos")).toHaveTextContent("Aún no hay puntos de recogida");
+    expect(screen.queryByTestId("disponibilidad-calendario")).not.toBeInTheDocument();
+  });
+
+  it("shows an error with «Reintentar» when the points cannot be loaded", async () => {
+    api.getPickupPoints.mockRejectedValueOnce(new ApiError("SIN_CONEXION", "No hay conexión con el servicio."));
+    api.getPickupPoints.mockResolvedValueOnce([POINT_A]);
+    api.getPickupAvailability.mockResolvedValue(calendar());
+    renderAs("Salesperson");
+
+    expect(await screen.findByTestId("disponibilidad-puntos-error")).toHaveTextContent("No hay conexión");
+    await userEvent.click(screen.getByTestId("disponibilidad-puntos-reintentar"));
+
+    expect(await ready()).toBeInTheDocument();
   });
 
   it("shows «cargando», then an error with «Reintentar» when the API fails", async () => {

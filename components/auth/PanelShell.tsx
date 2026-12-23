@@ -114,6 +114,15 @@ export function PanelShell({ children }: { children: ReactNode }) {
             Disponibilidad
           </Link>
         ) : null}
+        {user.role === "Administrator" ? (
+          <Link
+            href="/panel/puntos-recogida"
+            data-testid="panel-menu-puntos-recogida"
+            className="inline-flex min-h-11 items-center rounded-lg px-4 font-semibold text-azul-oscuro hover:bg-fondo focus-visible:outline-2 focus-visible:outline-azul"
+          >
+            Puntos de recogida
+          </Link>
+        ) : null}
         {canAccess(user.role, "intercom") ? (
           <Link
             href="/panel/ajustes"

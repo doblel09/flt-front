@@ -18,6 +18,10 @@ import type {
   ApplyRangeRequest,
   AgendaDto,
   AvailabilityDto,
+  PickupHoursDto,
+  PickupPointDto,
+  PublicPickupPointDto,
+  SavePickupPointRequest,
   BankAccountDto,
   HoldDto,
   BankAccountRequest,
@@ -205,6 +209,28 @@ export const setAvailabilityDay = (area: AvailabilityArea, date: string, blocks:
 
 export const applyAvailabilityRange = (area: AvailabilityArea, body: ApplyRangeRequest) =>
   request<RangeResultDto>(`/v1/panel/availability/${area}/range`, { method: "PUT", body });
+
+// --- puntos de recogida (024) ---
+
+export const getPickupPoints = () => request<PickupPointDto[]>("/v1/panel/pickup-points");
+
+export const createPickupPoint = (body: SavePickupPointRequest) => request<PickupPointDto>("/v1/panel/pickup-points", { method: "POST", body });
+
+export const updatePickupPoint = (id: string, body: SavePickupPointRequest) => request<PickupPointDto>(`/v1/panel/pickup-points/${id}`, { method: "PUT", body });
+
+// Las horas de electrónicos son de cada punto: el mismo contrato que la disponibilidad de un área.
+export const getPickupAvailability = (id: string) => request<AvailabilityDto>(`/v1/panel/pickup-points/${id}/availability`);
+
+export const setPickupAvailabilityDay = (id: string, date: string, blocks: TimeBlockDto[]) =>
+  request<AvailabilityDto>(`/v1/panel/pickup-points/${id}/availability`, { method: "PUT", body: { date, blocks } });
+
+export const applyPickupAvailabilityRange = (id: string, body: ApplyRangeRequest) =>
+  request<RangeResultDto>(`/v1/panel/pickup-points/${id}/availability/range`, { method: "PUT", body });
+
+// Públicas: las usará la orden de tienda (025).
+export const getPublicPickupPoints = () => request<PublicPickupPointDto[]>("/v1/pickup-points", { refreshOn401: false });
+
+export const getPickupHours = (id: string) => request<PickupHoursDto>(`/v1/pickup-points/${id}/hours`, { refreshOn401: false });
 
 // --- cobro de la visita (009) ---
 

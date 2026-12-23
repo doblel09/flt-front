@@ -4,9 +4,18 @@ import { useEffect, useId, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { ErrorMessage } from "@/components/ui/ErrorMessage";
 import { Field } from "@/components/ui/Field";
-import { ApiError, applyAvailabilityRange, getAvailability, setAvailabilityDay } from "@/lib/api/client";
+import {
+  ApiError,
+  applyAvailabilityRange,
+  applyPickupAvailabilityRange,
+  getAvailability,
+  getPickupAvailability,
+  getPickupPoints,
+  setAvailabilityDay,
+  setPickupAvailabilityDay,
+} from "@/lib/api/client";
 import type { AvailabilityArea } from "@/lib/api/client";
-import type { AppointmentStatus, AvailabilityDto, KeptAppointmentDto, TimeBlockDto } from "@/lib/api/types";
+import type { AppointmentStatus, ApplyRangeRequest, AvailabilityDto, KeptAppointmentDto, PickupPointDto, RangeResultDto, TimeBlockDto } from "@/lib/api/types";
 import { areasFor } from "@/lib/auth/areas";
 import { useSession } from "@/lib/auth/SessionProvider";
 import { checkBlocks, dayLabel, daysInRange, describeBlocks, longDate, optionLabel, timeLabel, weekdayShort } from "@/lib/availability/blocks";
@@ -23,37 +32,89 @@ type Pending = { from: string; to: string; weekdays: number[]; blocks: TimeBlock
 
 const copy = (blocks: TimeBlockDto[]) => blocks.map((b) => ({ ...b }));
 
-async function load(area: AvailabilityArea): Promise<Load> {
+/** Qué se publica: las horas de un área o, en electrónicos, las de un punto de recogida (DIS-03). */
+type Scope = { area: AvailabilityArea; pointId: string | null };
+
+type Ops = {
+  setDay: (date: string, blocks: TimeBlockDto[]) => Promise<AvailabilityDto>;
+  applyRange: (body: ApplyRangeRequest) => Promise<RangeResultDto>;
+};
+
+const opsFor = ({ area, pointId }: Scope): Ops =>
+  pointId
+    ? { setDay: (date, blocks) => setPickupAvailabilityDay(pointId, date, blocks), applyRange: (body) => applyPickupAvailabilityRange(pointId, body) }
+    : { setDay: (date, blocks) => setAvailabilityDay(area, date, blocks), applyRange: (body) => applyAvailabilityRange(area, body) };
+
+async function load({ area, pointId }: Scope): Promise<Load> {
   try {
-    return { kind: "ready", calendar: await getAvailability(area) };
+    return { kind: "ready", calendar: await (pointId ? getPickupAvailability(pointId) : getAvailability(area)) };
   } catch (e) {
     return { kind: "error", message: e instanceof ApiError ? e.message : GENERIC };
   }
 }
 
-/** Disponibilidad (008, diseño panel-disponibilidad): las horas de los próximos 14 días, por día o por rango. */
-export function AvailabilityView() {
+type Points = { kind: "loading" } | { kind: "error"; message: string } | { kind: "ready"; list: PickupPointDto[] };
+
+/** Disponibilidad (008, diseño panel-disponibilidad): las horas de los próximos 14 días, por día o por rango. En electrónicos, de cada punto de recogida (024). */
+export function AvailabilityView({ initialPointId = null }: { initialPointId?: string | null }) {
   const { user } = useSession();
   const areas = (user ? areasFor(user.role) : []) as AvailabilityArea[];
-  const [area, setArea] = useState<AvailabilityArea | null>(areas[0] ?? null);
+  const [area, setArea] = useState<AvailabilityArea | null>(initialPointId && areas.includes("electronics") ? "electronics" : (areas[0] ?? null));
+  const [chosenPoint, setChosenPoint] = useState<string | null>(initialPointId);
+  const [points, setPoints] = useState<Points>({ kind: "loading" });
   const [state, setState] = useState<Load>({ kind: "loading" });
 
+  const fetchPoints = () =>
+    getPickupPoints().then(
+      (list): Points => ({ kind: "ready", list }),
+      (e): Points => ({ kind: "error", message: e instanceof ApiError ? e.message : GENERIC }),
+    );
+
+  const loadPoints = () => {
+    setPoints({ kind: "loading" });
+    void fetchPoints().then(setPoints);
+  };
+
+  // Los puntos solo hacen falta si quien mira tiene electrónicos; se cargan una vez al abrir.
+  const hasElectronics = areas.includes("electronics");
   useEffect(() => {
-    if (!area) return;
+    if (!hasElectronics) return;
     let cancelled = false;
-    void load(area).then((next) => {
+    void fetchPoints().then((next) => {
+      if (!cancelled) setPoints(next);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [hasElectronics]);
+
+  const pointId =
+    area !== "electronics" || points.kind !== "ready" ? null : (points.list.find((p) => p.id === chosenPoint) ?? points.list[0])?.id ?? null;
+  const needsPoint = area === "electronics";
+
+  useEffect(() => {
+    if (!area || (needsPoint && !pointId)) return;
+    let cancelled = false;
+    void load({ area, pointId }).then((next) => {
       if (!cancelled) setState(next);
     });
     return () => {
       cancelled = true;
     };
-  }, [area]);
+  }, [area, pointId, needsPoint]);
 
   if (!area) return null;
 
   const changeArea = (next: AvailabilityArea) => {
+    if (next === area) return;
     setState({ kind: "loading" });
     setArea(next);
+  };
+
+  const changePoint = (id: string) => {
+    if (id === pointId) return; // el mismo punto: no hay nada que volver a cargar
+    setState({ kind: "loading" });
+    setChosenPoint(id);
   };
 
   return (
@@ -86,7 +147,46 @@ export function AvailabilityView() {
         </div>
       ) : null}
 
-      {state.kind === "loading" ? (
+      {needsPoint && points.kind === "loading" ? (
+        <p data-testid="disponibilidad-puntos-cargando" role="status" className="text-gris">
+          Cargando puntos de recogida…
+        </p>
+      ) : null}
+
+      {needsPoint && points.kind === "error" ? (
+        <div className="flex flex-col items-start gap-4">
+          <ErrorMessage testId="disponibilidad-puntos-error">{points.message}</ErrorMessage>
+          <Button testId="disponibilidad-puntos-reintentar" onClick={loadPoints}>
+            Reintentar
+          </Button>
+        </div>
+      ) : null}
+
+      {needsPoint && points.kind === "ready" && points.list.length === 0 ? (
+        <p data-testid="disponibilidad-sin-puntos" className="rounded-lg border border-borde bg-white p-4 text-gris">
+          Aún no hay puntos de recogida. El administrador los crea en «Puntos de recogida».
+        </p>
+      ) : null}
+
+      {needsPoint && points.kind === "ready" && points.list.length > 0 ? (
+        <div role="group" aria-label="Punto de recogida" className="flex flex-wrap gap-2">
+          {points.list.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              data-testid={`disponibilidad-punto-${p.id}`}
+              aria-pressed={p.id === pointId}
+              onClick={() => changePoint(p.id)}
+              className="min-h-11 rounded-md border border-azul px-4 font-semibold text-azul aria-pressed:bg-azul aria-pressed:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-azul"
+            >
+              {p.name}
+              {p.isActive ? "" : " (inactivo)"}
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      {state.kind === "loading" && !(needsPoint && (points.kind !== "ready" || !pointId)) ? (
         <p data-testid="disponibilidad-cargando" role="status" className="text-gris">
           Cargando disponibilidad…
         </p>
@@ -99,7 +199,7 @@ export function AvailabilityView() {
             testId="disponibilidad-reintentar"
             onClick={() => {
               setState({ kind: "loading" });
-              void load(area).then(setState);
+              void load({ area, pointId }).then(setState);
             }}
           >
             Reintentar
@@ -107,12 +207,14 @@ export function AvailabilityView() {
         </div>
       ) : null}
 
-      {state.kind === "ready" ? <Editor key={area} area={area} calendar={state.calendar} onCalendar={(calendar) => setState({ kind: "ready", calendar })} /> : null}
+      {state.kind === "ready" && (!needsPoint || pointId) ? (
+        <Editor key={`${area}-${pointId}`} ops={opsFor({ area, pointId })} calendar={state.calendar} onCalendar={(calendar) => setState({ kind: "ready", calendar })} />
+      ) : null}
     </div>
   );
 }
 
-function Editor({ area, calendar, onCalendar }: { area: AvailabilityArea; calendar: AvailabilityDto; onCalendar: (calendar: AvailabilityDto) => void }) {
+function Editor({ ops, calendar, onCalendar }: { ops: Ops; calendar: AvailabilityDto; onCalendar: (calendar: AvailabilityDto) => void }) {
   const [mode, setMode] = useState<Mode>("day");
   const [selected, setSelected] = useState(calendar.days[0].date);
   const [from, setFrom] = useState(calendar.from);
@@ -178,7 +280,7 @@ function Editor({ area, calendar, onCalendar }: { area: AvailabilityArea; calend
 
   async function sendRange(request: Pending, confirmReplace: boolean) {
     try {
-      const result = await applyAvailabilityRange(area, { ...request, ...(confirmReplace ? { confirmReplace: true } : {}) });
+      const result = await ops.applyRange({ ...request, ...(confirmReplace ? { confirmReplace: true } : {}) });
       onCalendar(result.availability);
       setKept(result.availability.keptAppointments);
       setPending(null);
@@ -200,7 +302,7 @@ function Editor({ area, calendar, onCalendar }: { area: AvailabilityArea; calend
     if (mode === "day") {
       if (problem) return setError(problem);
       await run(async () => {
-        const saved = await setAvailabilityDay(area, selected, blocks);
+        const saved = await ops.setDay(selected, blocks);
         onCalendar(saved);
         setKept(saved.keptAppointments);
         setNotice("Horas guardadas.");

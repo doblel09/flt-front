@@ -112,6 +112,24 @@ export type ApplyRangeRequest = { from: string; to: string; weekdays: number[]; 
 
 export type RangeResultDto = { daysChanged: number; availability: AvailabilityDto };
 
+// --- puntos de recogida (024) ---
+
+/** Un punto de recogida en el panel (GET /v1/panel/pickup-points). */
+export type PickupPointDto = { id: string; name: string; address: string; hourlyCapacity: number; isActive: boolean };
+
+/** Crea (POST) o cambia (PUT) un punto. `isActive` vacío: al crear queda activo; al cambiar no se toca. */
+export type SavePickupPointRequest = { name: string; address: string; hourlyCapacity: number | null; isActive?: boolean };
+
+/** Lo que ve el cliente (GET /v1/pickup-points): sin cupo ni estado. */
+export type PublicPickupPointDto = { id: string; name: string; address: string };
+
+export type PickupSlotDto = { start: string; end: string };
+
+export type PickupDayDto = { date: string; slots: PickupSlotDto[] };
+
+/** Las horas con cupo de un punto (GET /v1/pickup-points/{id}/hours). */
+export type PickupHoursDto = { pointId: string; days: PickupDayDto[] };
+
 /** El cobro de la visita (POST /v1/visits/quote). Fuera de la cobertura o sin medir, los montos son 0. */
 export type VisitQuoteStatus = "Covered" | "OutOfZone" | "Unavailable";
 
