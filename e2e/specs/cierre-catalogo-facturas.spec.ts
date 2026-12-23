@@ -22,7 +22,7 @@ test.describe("Productos en facturas e inventario (E2E-14, FAC-02, FAC-08)", () 
   }) => {
     await signInAs("administrator");
 
-    // Productos ficticios: un repuesto con foto generada y un equipo nuevo desde el panel; un electrónico por la API (su pestaña llega en 023).
+    // Productos ficticios: un repuesto con foto generada, un equipo nuevo y un electrónico, los tres desde el panel.
     await catalogPanel.open();
     await catalogPanel.create({
       name: SPARE, model: `FP-${suffix}`, category: "SparePart", price: "2000", stock: String(SPARE_STOCK), minutes: "0",
@@ -37,7 +37,13 @@ test.describe("Productos en facturas e inventario (E2E-14, FAC-02, FAC-08)", () 
       description: "Equipo ficticio para la prueba.", propertyTypes: ["House"], active: true,
     });
     await expect(catalogPanel.row(EQUIPMENT)).toBeVisible();
-    electronicId = await productsApi.createElectronics(ELECTRONIC, 1800, ELECTRONIC_STOCK);
+    await catalogPanel.openElectronics();
+    await catalogPanel.createElectronic({
+      name: ELECTRONIC, model: `FB-${suffix}`, category: "Accessory", price: "1800", stock: String(ELECTRONIC_STOCK), usage: "New",
+      description: "Electrónico ficticio para la prueba.", active: true,
+    });
+    await expect(catalogPanel.row(ELECTRONIC)).toContainText("RD$1,800");
+    electronicId = await productsApi.idOf("Electronics", ELECTRONIC);
 
     // Factura de reparación en blanco: el selector ofrece solo repuestos, con su precio.
     await invoices.openList();

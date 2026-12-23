@@ -37,9 +37,9 @@ describe("SiteHeader", () => {
     expect(screen.getByTestId("sitio-carrito-contador")).toHaveTextContent("0");
   });
 
-  it("does not link to pages that do not exist yet", () => {
+  it("023: links the electronics shop, which now exists", () => {
     renderWithBusiness(<SiteHeader />);
-    expect(screen.queryByText("Electrónicos")).not.toBeInTheDocument();
+    expect(screen.getByTestId("sitio-nav-electronicos")).toHaveAttribute("href", "/electronicos");
   });
 
   it("opens the menu with the hamburger button, and closes it when a link is chosen", async () => {

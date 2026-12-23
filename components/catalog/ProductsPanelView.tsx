@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, getPanelProducts, updateProduct } from "@/lib/api/client";
 import type { ProductAdminDto, SaveProductRequest } from "@/lib/api/types";
-import { installText, money } from "@/lib/catalog/format";
+import { installText, money, usageLabel } from "@/lib/catalog/format";
 import { Button } from "@/components/ui/Button";
 import { ErrorMessage } from "@/components/ui/ErrorMessage";
 
@@ -21,8 +21,9 @@ export function toRequest(p: ProductAdminDto, change: Partial<SaveProductRequest
 
 const stateOf = (p: ProductAdminDto) => (!p.isActive ? { label: "Inactivo", color: "text-gris" } : p.stock <= 0 ? { label: "Agotado", color: "text-rojo" } : { label: "Activo", color: "text-verde" });
 
-/** Catálogo del panel (intercomunicación): todos los productos, también los inactivos. */
-export function ProductsPanelView() {
+/** Catálogo del panel: todos los productos del área, también los inactivos. De intercomunicación por omisión; con `area="Electronics"` (023), electrónicos. */
+export function ProductsPanelView({ area = "Intercom" }: { area?: "Intercom" | "Electronics" }) {
+  const electronics = area === "Electronics";
   const [state, setState] = useState<State>({ kind: "loading" });
   const [search, setSearch] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
@@ -31,11 +32,11 @@ export function ProductsPanelView() {
   const load = useCallback(async () => {
     setState({ kind: "loading" });
     try {
-      setState({ kind: "ok", products: await getPanelProducts("Intercom") });
+      setState({ kind: "ok", products: await getPanelProducts(area) });
     } catch (e) {
       setState({ kind: "error", message: e instanceof ApiError ? e.message : "No pudimos cargar el catálogo. Intenta de nuevo." });
     }
-  }, []);
+  }, [area]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- carga inicial desde la API
@@ -65,9 +66,9 @@ export function ProductsPanelView() {
           <h1 data-testid="catalogo-titulo" className="font-titulo text-2xl font-bold text-azul-oscuro">
             Catálogo
           </h1>
-          <p className="text-gris">Intercomunicación. Los productos inactivos no aparecen en la web.</p>
+          <p className="text-gris">{electronics ? "Electrónicos" : "Intercomunicación"}. Los productos inactivos no aparecen en la web.</p>
         </div>
-        <Link data-testid="catalogo-agregar" href="/panel/catalogo/nuevo" className="inline-flex min-h-11 items-center rounded-md bg-azul px-5 font-semibold text-white hover:bg-azul-oscuro">
+        <Link data-testid="catalogo-agregar" href={electronics ? "/panel/catalogo/nuevo?area=electronicos" : "/panel/catalogo/nuevo"} className="inline-flex min-h-11 items-center rounded-md bg-azul px-5 font-semibold text-white hover:bg-azul-oscuro">
           Agregar producto
         </Link>
       </div>
@@ -111,7 +112,7 @@ export function ProductsPanelView() {
                 <th className="p-3 font-semibold">Marca</th>
                 <th className="p-3 text-right font-semibold">Precio</th>
                 <th className="p-3 text-right font-semibold">Existencia</th>
-                <th className="p-3 font-semibold">Instalación</th>
+                <th className="p-3 font-semibold">{electronics ? "Condición" : "Instalación"}</th>
                 <th className="p-3 font-semibold">Estado</th>
                 <th className="p-3 font-semibold">
                   <span className="sr-only">Acción</span>
@@ -131,7 +132,13 @@ export function ProductsPanelView() {
                     <td className="p-3">{p.brandName ?? "—"}</td>
                     <td className="p-3 text-right">{money(p.price)}</td>
                     <td data-testid={`catalogo-existencia-${p.id}`} className="p-3 text-right">{p.stock}</td>
-                    <td className="p-3">{installText(p.installMinutes) ?? "—"}</td>
+                    {electronics ? (
+                      <td data-testid={`catalogo-condicion-${p.id}`} className="p-3">
+                        {p.usage ? usageLabel(p.usage) : "—"}
+                      </td>
+                    ) : (
+                      <td className="p-3">{installText(p.installMinutes) ?? "—"}</td>
+                    )}
                     <td data-testid={`catalogo-estado-${p.id}`} className={`p-3 font-semibold ${st.color}`}>
                       {st.label}
                     </td>

@@ -19,6 +19,9 @@ export function SiteFooter() {
           <Link data-testid="sitio-pie-equipos" href="/equipos" className="underline">
             Equipos
           </Link>
+          <Link data-testid="sitio-pie-electronicos" href="/electronicos" className="underline">
+            Electrónicos
+          </Link>
           <Link data-testid="sitio-pie-terminos" href="/terminos" className="underline">
             Términos y privacidad
           </Link>

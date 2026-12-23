@@ -414,7 +414,14 @@ export type PublicBusinessDto = { name: string; phone: string; whatsApp: string;
 // --- catálogo de equipos (019) ---
 
 /** `SparePart` (020) solo se ve en el panel: el catálogo público nunca la muestra. */
-export type ProductCategory = "VideoIntercom" | "AudioIntercom" | "AccessControl" | "SparePart";
+export type ProductCategory = "VideoIntercom" | "AudioIntercom" | "AccessControl" | "SparePart" | ElectronicsCategory;
+
+// --- catálogo de electrónicos (023) ---
+
+export type ElectronicsCategory = "Mobile" | "Laptop" | "Console" | "Accessory";
+
+/** Nuevo o Usado: solo en electrónicos. La condición solo sale en usados. */
+export type ProductUsage = "New" | "Used";
 
 export type ProductSummaryDto = {
   id: string;
@@ -429,6 +436,10 @@ export type ProductSummaryDto = {
   available: boolean;
   propertyTypes: PropertyType[];
   imageUrl: string | null;
+  /** Solo electrónicos; en equipos viene null. */
+  usage?: ProductUsage | null;
+  /** Descripción corta, solo en electrónicos. */
+  description?: string | null;
 };
 
 export type ProductImageDto = { id: string; url: string };
@@ -451,6 +462,9 @@ export type ProductDetailDto = {
   includes: string | null;
   warranty: string | null;
   images: ProductImageDto[];
+  usage?: ProductUsage | null;
+  /** Solo en electrónicos usados. */
+  condition?: string | null;
 };
 
 export type ProductAdminDto = {
@@ -469,7 +483,7 @@ export type ProductAdminDto = {
   description: string | null;
   includes: string | null;
   propertyTypes: PropertyType[];
-  usage: string | null;
+  usage: ProductUsage | null;
   condition: string | null;
   photos: ProductImageDto[];
 };
@@ -487,13 +501,17 @@ export type SaveProductRequest = {
   description: string | null;
   includes: string | null;
   propertyTypes: PropertyType[];
-  usage: string | null;
+  usage: ProductUsage | null;
   condition: string | null;
   photoIds: string[];
 };
 
 export type ProductFilters = {
-  category?: ProductCategory;
+  /** Por omisión, Intercom. */
+  area?: "Intercom" | "Electronics";
+  /** Una o varias separadas por coma (electrónicos). */
+  usage?: string;
+  category?: string;
   brandId?: string;
   minPrice?: number;
   maxPrice?: number;

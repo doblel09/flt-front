@@ -1,11 +1,14 @@
 import Link from "next/link";
 import type { ProductSummaryDto } from "@/lib/api/types";
-import { money } from "@/lib/catalog/format";
+import { money, usageLabel } from "@/lib/catalog/format";
 
-/** Tarjeta de un equipo (catálogo e Inicio). `prefix` da los `data-testid`: «equipos» o «inicio-destacado». */
-export function ProductCard({ product, prefix }: { product: ProductSummaryDto; prefix: string }) {
-  const href = `/equipos/${product.id}`;
-  const subtitle = [product.brandName, product.model].filter(Boolean).join(" ") || product.categoryName;
+/**
+ * Tarjeta de un equipo (catálogo e Inicio) o de un electrónico (023, con `basePath="/electronicos"`).
+ * `prefix` da los `data-testid`: «equipos», «inicio-destacado» o «electronicos».
+ */
+export function ProductCard({ product, prefix, basePath = "/equipos", linkLabel = "Ver equipo" }: { product: ProductSummaryDto; prefix: string; basePath?: string; linkLabel?: string }) {
+  const href = `${basePath}/${product.id}`;
+  const subtitle = product.description || [product.brandName, product.model].filter(Boolean).join(" ") || product.categoryName;
   return (
     <li data-testid={`${prefix}-tarjeta-${product.id}`} className="flex flex-col overflow-hidden rounded-xl border border-borde bg-white">
       <div className="flex aspect-[4/3] items-center justify-center bg-azul-claro text-gris">
@@ -22,6 +25,11 @@ export function ProductCard({ product, prefix }: { product: ProductSummaryDto; p
             {product.name}
           </Link>
         </h3>
+        {product.usage ? (
+          <p data-testid={`${prefix}-estado-${product.id}`} className={`text-sm font-semibold ${product.usage === "Used" ? "text-ocre" : "text-verde"}`}>
+            {usageLabel(product.usage)}
+          </p>
+        ) : null}
         {subtitle ? <p className="text-gris">{subtitle}</p> : null}
         {product.installationIncluded ? (
           <p data-testid={`${prefix}-instalacion-${product.id}`} className="text-sm font-semibold text-verde">
@@ -38,7 +46,7 @@ export function ProductCard({ product, prefix }: { product: ProductSummaryDto; p
             {money(product.price)}
           </p>
           <Link data-testid={`${prefix}-enlace-${product.id}`} href={href} className="inline-flex min-h-11 items-center font-semibold text-azul hover:text-azul-oscuro">
-            Ver equipo
+            {linkLabel}
           </Link>
         </div>
       </div>

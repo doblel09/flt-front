@@ -87,7 +87,7 @@ export function PanelShell({ children }: { children: ReactNode }) {
             Facturas
           </Link>
         ) : null}
-        {canAccess(user.role, "intercom") ? (
+        {areasFor(user.role).length > 0 ? (
           <Link
             href="/panel/catalogo"
             data-testid="panel-menu-catalogo"

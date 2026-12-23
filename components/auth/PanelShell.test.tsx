@@ -74,8 +74,8 @@ describe("PanelShell menu", () => {
     else expect(screen.queryByTestId("panel-menu-facturas")).not.toBeInTheDocument();
   });
 
-  // 019: el catálogo de intercomunicación lo administran el técnico y el administrador.
-  it.each([["Administrator", true], ["Technician", true], ["Salesperson", false]])("gives %s the «Catálogo» entry: %s", async (role, expected) => {
+  // 019 y 023: el catálogo lo ven el técnico (intercomunicación), el vendedor (electrónicos) y el administrador (ambos).
+  it.each([["Administrator", true], ["Technician", true], ["Salesperson", true]])("gives %s the «Catálogo» entry: %s", async (role, expected) => {
     getSession.mockResolvedValue(sessionOf(role as string));
     renderShell();
 

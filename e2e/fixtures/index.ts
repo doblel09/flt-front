@@ -9,6 +9,7 @@ import { AvailabilityPage } from "../pages/AvailabilityPage";
 import { VisitLocationPage } from "../pages/VisitLocationPage";
 import { CatalogPage } from "../pages/CatalogPage";
 import { CatalogPanelPage } from "../pages/CatalogPanelPage";
+import { ElectronicsShopPage } from "../pages/ElectronicsShopPage";
 import { CustomerDataErasurePage } from "../pages/CustomerDataErasurePage";
 import { EnrollmentPage } from "../pages/EnrollmentPage";
 import { FailedEmailsPage } from "../pages/FailedEmailsPage";
@@ -35,6 +36,7 @@ type Fixtures = {
   statusPage: StatusPage;
   catalog: CatalogPage;
   catalogPanel: CatalogPanelPage;
+  electronicsShop: ElectronicsShopPage;
   site: PublicSitePage;
   mobileReview: MobileReviewPage;
   businessApi: BusinessApiPage;
@@ -72,6 +74,7 @@ export const test = base.extend<Fixtures>({
   statusPage: async ({ page }, use) => use(new StatusPage(page)),
   catalog: async ({ page }, use) => use(new CatalogPage(page)),
   catalogPanel: async ({ page }, use) => use(new CatalogPanelPage(page)),
+  electronicsShop: async ({ page }, use) => use(new ElectronicsShopPage(page)),
   site: async ({ page }, use) => use(new PublicSitePage(page)),
   mobileReview: async ({ page }, use) => use(new MobileReviewPage(page)),
   businessApi: async ({ page }, use) => use(new BusinessApiPage(page)),

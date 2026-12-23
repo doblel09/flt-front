@@ -102,11 +102,15 @@ test.describe("Catálogo de equipos (EQU-01, EQU-08)", () => {
     await expect(catalogPanel.toggle(NAME)).toHaveText("Activar");
   });
 
-  test("el vendedor no ve «Catálogo» ni puede abrirlo", async ({ signInAs, panelPage, catalogPanel }) => {
+  // 023: el vendedor ya ve «Catálogo», pero solo su pestaña de electrónicos; lo de intercomunicación sigue cerrado para él.
+  test("el vendedor no ve la pestaña de intercomunicación ni puede crear un equipo", async ({ signInAs, panelPage, catalogPanel }) => {
     await signInAs("salesperson");
     await panelPage.expectOpen();
-    await expect(catalogPanel.menuEntry).toHaveCount(0);
+    await expect(catalogPanel.menuEntry).toBeVisible();
     await catalogPanel.open();
+    await expect(catalogPanel.electronicsTab).toBeVisible();
+    await expect(catalogPanel.intercomTab).toHaveCount(0);
+    await catalogPanel.openNewIntercomByAddress();
     await expect(catalogPanel.forbidden).toBeVisible();
   });
 });

@@ -16,7 +16,23 @@ export type NewProduct = {
   photo?: { name: string; mimeType: string; buffer: Buffer };
 };
 
-/** Catálogo del panel (019): la lista, Agregar producto y Editar producto. */
+type ElectronicsCategory = "Mobile" | "Laptop" | "Console" | "Accessory";
+
+export type NewElectronic = {
+  name: string;
+  model: string;
+  category: ElectronicsCategory;
+  price: string;
+  stock: string;
+  usage: "New" | "Used";
+  /** Solo se escribe en usados; vacío a propósito para probar que se exige. */
+  condition?: string;
+  description: string;
+  active: boolean;
+  photo?: { name: string; mimeType: string; buffer: Buffer };
+};
+
+/** Catálogo del panel (019 intercomunicación, 023 electrónicos): las pestañas, la lista, Agregar producto y Editar producto. */
 export class CatalogPanelPage {
   readonly menuEntry: Locator;
   readonly title: Locator;
@@ -28,6 +44,10 @@ export class CatalogPanelPage {
   readonly formError: Locator;
   readonly photoInput: Locator;
   readonly forbidden: Locator;
+  readonly intercomTab: Locator;
+  readonly electronicsTab: Locator;
+  readonly conditionError: Locator;
+  readonly usageError: Locator;
 
   /** Solo lo que se ve: Next deja ocultas las pantallas anteriores en el documento, con los mismos identificadores. */
   private byId(id: string): Locator {
@@ -45,10 +65,29 @@ export class CatalogPanelPage {
     this.formError = this.byId("producto-error");
     this.photoInput = this.byId("fotos-input");
     this.forbidden = this.byId("panel-sin-permiso");
+    this.intercomTab = this.byId("catalogo-pestana-intercomunicacion");
+    this.electronicsTab = this.byId("catalogo-pestana-electronicos");
+    this.conditionError = this.byId("producto-condicion-error");
+    this.usageError = this.byId("producto-estado-error");
   }
 
   async open() {
     await this.page.goto("/panel/catalogo");
+  }
+
+  /** El catálogo ya en la pestaña de electrónicos (la dirección es la misma que usa «Volver al catálogo»). */
+  async openElectronics() {
+    await this.page.goto("/panel/catalogo?area=electronicos");
+  }
+
+  /** La pantalla de crear un electrónico, escribiendo su dirección (no por la pestaña). */
+  async openNewElectronicByAddress() {
+    await this.page.goto("/panel/catalogo/nuevo?area=electronicos");
+  }
+
+  /** La pantalla de crear un equipo de intercomunicación, escribiendo su dirección. */
+  async openNewIntercomByAddress() {
+    await this.page.goto("/panel/catalogo/nuevo");
   }
 
   row(name: string): Locator {
@@ -89,6 +128,39 @@ export class CatalogPanelPage {
     await this.add.click();
     await this.formTitle.waitFor();
     await this.fill(product);
+    await this.save.click();
+  }
+
+  async fillElectronic(product: NewElectronic) {
+    await this.byId("producto-nombre").fill(product.name);
+    await this.byId("producto-modelo").fill(product.model);
+    await this.byId("producto-categoria").selectOption(product.category);
+    await this.byId("producto-precio").fill(product.price);
+    await this.byId("producto-existencia").fill(product.stock);
+    await this.byId("producto-estado").selectOption(product.usage);
+    if (product.condition !== undefined) await this.byId("producto-condicion").fill(product.condition);
+    await this.byId("producto-descripcion").fill(product.description);
+    if (product.active) await this.byId("producto-activo").check();
+    if (product.photo) {
+      await this.photoInput.setInputFiles(product.photo);
+      await this.page.locator("[data-testid^='fotos-foto-'][data-status='ready']").filter({ visible: true }).first().waitFor();
+    }
+  }
+
+  /** Escribe (o reemplaza) la condición de un usado. */
+  async fillCondition(text: string) {
+    await this.byId("producto-condicion").fill(text);
+  }
+
+  async setUsage(usage: "New" | "Used") {
+    await this.byId("producto-estado").selectOption(usage);
+  }
+
+  /** Desde la pestaña de electrónicos: Agregar producto, llenarlo y guardar. */
+  async createElectronic(product: NewElectronic) {
+    await this.add.click();
+    await this.formTitle.waitFor();
+    await this.fillElectronic(product);
     await this.save.click();
   }
 

@@ -7,42 +7,9 @@ import { CATEGORIES, PROPERTY_TYPES } from "@/lib/catalog/format";
 import { Button } from "@/components/ui/Button";
 import { ErrorMessage } from "@/components/ui/ErrorMessage";
 import { ProductCard } from "./ProductCard";
+import { Group, Radio, toNumber, useDebounced } from "./filters";
 
 type State = { kind: "loading" } | { kind: "ok"; products: ProductSummaryDto[] } | { kind: "error"; message: string };
-
-const DEBOUNCE_MS = 300;
-
-function useDebounced<T>(value: T): T {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => {
-    const t = setTimeout(() => setDebounced(value), DEBOUNCE_MS);
-    return () => clearTimeout(t);
-  }, [value]);
-  return debounced;
-}
-
-const toNumber = (text: string): number | undefined => {
-  const n = Number(text.trim());
-  return text.trim() !== "" && Number.isFinite(n) && n >= 0 ? n : undefined;
-};
-
-function Radio({ testId, name, label, checked, onChange }: { testId: string; name: string; label: string; checked: boolean; onChange: () => void }) {
-  return (
-    <label className="flex min-h-11 items-center gap-3">
-      <input type="radio" name={name} data-testid={testId} checked={checked} onChange={onChange} className="size-5 accent-azul" />
-      <span>{label}</span>
-    </label>
-  );
-}
-
-function Group({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <fieldset className="flex flex-col">
-      <legend className="mb-1 font-semibold text-azul-oscuro">{title}</legend>
-      {children}
-    </fieldset>
-  );
-}
 
 /** Catálogo de intercomunicadores y control de acceso (EQU-01). Los filtros van al servidor; aquí solo se eligen. */
 export function CatalogView() {

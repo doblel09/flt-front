@@ -5,11 +5,11 @@ import { useRef, useState, type KeyboardEvent } from "react";
 import { Logo } from "@/components/ui/Logo";
 import { useCartCount } from "@/lib/cart/cart";
 
-// Electrónicos se agrega cuando exista su página (023).
 const LINKS = [
   { id: "inicio", label: "Inicio", href: "/" },
   { id: "equipos", label: "Equipos", href: "/equipos" },
   { id: "reparar", label: "Reparar", href: "/reparar" },
+  { id: "electronicos", label: "Electrónicos", href: "/electronicos" },
   { id: "nosotros", label: "Nosotros", href: "/nosotros" },
   { id: "contacto", label: "Contacto", href: "/contacto" },
 ];

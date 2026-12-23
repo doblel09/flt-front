@@ -4,8 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
 import { ApiError, createProduct, getBrands, getPanelProduct, updateProduct, uploadProductPhoto } from "@/lib/api/client";
-import type { BrandDto, ProductAdminDto, ProductCategory, PropertyType, SaveProductRequest } from "@/lib/api/types";
-import { PANEL_CATEGORIES, PROPERTY_TYPES } from "@/lib/catalog/format";
+import type { BrandDto, ProductAdminDto, ProductCategory, ProductUsage, PropertyType, SaveProductRequest } from "@/lib/api/types";
+import { ELECTRONICS_CATEGORIES, PANEL_CATEGORIES, PROPERTY_TYPES, USAGES } from "@/lib/catalog/format";
 import { PhotoPicker } from "@/components/photos/PhotoPicker";
 import { ErrorMessage } from "@/components/ui/ErrorMessage";
 import { Field } from "@/components/ui/Field";
@@ -13,7 +13,7 @@ import { Field } from "@/components/ui/Field";
 const MAX_PRODUCT_PHOTOS = 6;
 const control = "w-full rounded-md border bg-white px-3.5 text-azul-oscuro focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-azul";
 
-type Errors = Partial<Record<"name" | "category" | "price" | "stock" | "minutes", string>>;
+type Errors = Partial<Record<"name" | "category" | "price" | "stock" | "minutes" | "usage" | "condition", string>>;
 
 function Labeled({ label, error, testId, children }: { label: string; error?: string; testId: string; children: (id: string, errorId: string | undefined) => React.ReactNode }) {
   const id = useId();
@@ -35,8 +35,11 @@ function Labeled({ label, error, testId, children }: { label: string; error?: st
 
 const whole = (text: string) => /^\d+$/.test(text.trim());
 
-/** Crear o editar un producto de intercomunicación, con hasta 6 fotos. */
-export function ProductForm({ id }: { id?: string }) {
+/**
+ * Crear o editar un producto con hasta 6 fotos. De intercomunicación por omisión; con `area="Electronics"` (023) es un electrónico:
+ * estado Nuevo o Usado, condición solo en usados, sin instalación. Al editar, el área es la del producto.
+ */
+export function ProductForm({ id, area: newArea = "Intercom" }: { id?: string; area?: "Intercom" | "Electronics" }) {
   const router = useRouter();
   const [loaded, setLoaded] = useState(id === undefined);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -55,6 +58,8 @@ export function ProductForm({ id }: { id?: string }) {
   const [types, setTypes] = useState<PropertyType[]>([]);
   const [active, setActive] = useState(false);
   const [photoIds, setPhotoIds] = useState<string[]>([]);
+  const [usage, setUsage] = useState<ProductUsage | "">("");
+  const [condition, setCondition] = useState("");
 
   const [errors, setErrors] = useState<Errors>({});
   const [saving, setSaving] = useState(false);
@@ -83,6 +88,8 @@ export function ProductForm({ id }: { id?: string }) {
           setTypes(p.propertyTypes);
           setActive(p.isActive);
           setPhotoIds(p.photos.map((f) => f.id));
+          setUsage(p.usage ?? "");
+          setCondition(p.condition ?? "");
           setLoaded(true);
         })
         .catch((e) => alive && setLoadError(e instanceof ApiError ? e.message : "No pudimos cargar el producto. Intenta de nuevo."));
@@ -92,15 +99,23 @@ export function ProductForm({ id }: { id?: string }) {
     };
   }, [id]);
 
+  const area = existing?.area ?? newArea;
+  const electronics = area === "Electronics";
+  const listUrl = electronics ? "/panel/catalogo?area=electronicos" : "/panel/catalogo";
+
   const validate = (): Errors => {
     const e: Errors = {};
     if (!name.trim()) e.name = "Escribe el nombre.";
-    if (!category) e.category = "Elige la categoría.";
+    if (!electronics && !category) e.category = "Elige la categoría.";
+    if (electronics) {
+      if (!usage) e.usage = "Elige si es nuevo o usado.";
+      else if (usage === "Used" && !condition.trim()) e.condition = "Describe la condición del producto usado.";
+    }
     const p = Number(price);
     if (price.trim() === "" || !Number.isFinite(p) || p < 0) e.price = "Escribe un precio válido.";
     else if (active && p === 0) e.price = "Para mostrarlo en la web, el precio debe ser mayor que 0.";
     if (!whole(stock)) e.stock = "Escribe la existencia con un número entero.";
-    if (!whole(minutes)) e.minutes = "Escribe los minutos de instalación (0 si no se sabe).";
+    if (!electronics && !whole(minutes)) e.minutes = "Escribe los minutos de instalación (0 si no se sabe).";
     return e;
   };
 
@@ -112,11 +127,17 @@ export function ProductForm({ id }: { id?: string }) {
     setErrors(found);
     if (Object.keys(found).length > 0) return;
 
-    const body: SaveProductRequest = {
-      area: "Intercom", name: name.trim(), model: model.trim() || null, category: category || null, brandId: brandId || null, price: Number(price),
-      stock: Number(stock), installMinutes: Number(minutes), isActive: active, description: description.trim() || null, includes: includes.trim() || null,
-      propertyTypes: types, usage: null, condition: null, photoIds,
-    };
+    const body: SaveProductRequest = electronics
+      ? {
+          area, name: name.trim(), model: model.trim() || null, category: category || null, brandId: brandId || null, price: Number(price),
+          stock: Number(stock), installMinutes: 0, isActive: active, description: description.trim() || null, includes: null,
+          propertyTypes: [], usage: usage || null, condition: usage === "Used" ? condition.trim() : null, photoIds,
+        }
+      : {
+          area, name: name.trim(), model: model.trim() || null, category: category || null, brandId: brandId || null, price: Number(price),
+          stock: Number(stock), installMinutes: Number(minutes), isActive: active, description: description.trim() || null, includes: includes.trim() || null,
+          propertyTypes: types, usage: null, condition: null, photoIds,
+        };
     setSaving(true);
     try {
       if (id) {
@@ -125,7 +146,7 @@ export function ProductForm({ id }: { id?: string }) {
         setSaved(true);
       } else {
         await createProduct(body);
-        router.push("/panel/catalogo");
+        router.push(listUrl);
       }
     } catch (e) {
       setSaveError(e instanceof ApiError ? e.message : "No pudimos guardar el producto. Intenta de nuevo.");
@@ -157,14 +178,14 @@ export function ProductForm({ id }: { id?: string }) {
 
   return (
     <div data-testid="producto" className="flex flex-col gap-4">
-      <Link data-testid="producto-volver" href="/panel/catalogo" className="self-start font-medium text-azul underline">
+      <Link data-testid="producto-volver" href={listUrl} className="self-start font-medium text-azul underline">
         Volver al catálogo
       </Link>
       <div>
         <h1 data-testid="producto-titulo" className="font-titulo text-2xl font-bold text-azul-oscuro">
           {id ? "Editar producto" : "Agregar producto"}
         </h1>
-        <p className="text-gris">Intercomunicación</p>
+        <p className="text-gris">{electronics ? "Electrónicos" : "Intercomunicación"}</p>
       </div>
 
       <form onSubmit={(e) => void submit(e)} noValidate className="flex flex-col gap-5 rounded-xl border border-borde bg-white p-4 md:p-6">
@@ -197,8 +218,8 @@ export function ProductForm({ id }: { id?: string }) {
               onChange={(e) => setCategory(e.target.value as ProductCategory | "")}
               className={`${control} h-12 ${errors.category ? "border-rojo" : "border-borde-campo"}`}
             >
-              <option value="">Elige una categoría</option>
-              {PANEL_CATEGORIES.map((c) => (
+              <option value="">{electronics ? "Sin categoría" : "Elige una categoría"}</option>
+              {(electronics ? ELECTRONICS_CATEGORIES : PANEL_CATEGORIES).map((c) => (
                 <option key={c.value} value={c.value}>
                   {c.label}
                 </option>
@@ -208,31 +229,81 @@ export function ProductForm({ id }: { id?: string }) {
         </Labeled>
 
         <div className="grid gap-5 sm:grid-cols-2">
-          <Field testId="producto-precio" label="Precio con instalación, RD$" type="number" inputMode="decimal" min={0} step="0.01" value={price} error={errors.price} onChange={(e) => setPrice(e.target.value)} />
+          <Field testId="producto-precio" label={electronics ? "Precio, RD$" : "Precio con instalación, RD$"} type="number" inputMode="decimal" min={0} step="0.01" value={price} error={errors.price} onChange={(e) => setPrice(e.target.value)} />
           <Field testId="producto-existencia" label="Existencia" type="number" inputMode="numeric" min={0} step={1} value={stock} error={errors.stock} onChange={(e) => setStock(e.target.value)} />
         </div>
-        <Field testId="producto-minutos" label="Minutos de instalación" type="number" inputMode="numeric" min={0} step={1} value={minutes} error={errors.minutes} onChange={(e) => setMinutes(e.target.value)} />
+        {electronics ? (
+          <>
+            <Labeled label="Estado" testId="producto-estado" error={errors.usage}>
+              {(fieldId, errorId) => (
+                <select
+                  id={fieldId}
+                  data-testid="producto-estado"
+                  value={usage}
+                  aria-invalid={errors.usage ? true : undefined}
+                  aria-describedby={errorId}
+                  onChange={(e) => setUsage(e.target.value as ProductUsage | "")}
+                  className={`${control} h-12 ${errors.usage ? "border-rojo" : "border-borde-campo"}`}
+                >
+                  <option value="">Elige el estado</option>
+                  {USAGES.map((u) => (
+                    <option key={u.value} value={u.value}>
+                      {u.label}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Labeled>
+            {usage === "Used" ? (
+              <div className="flex flex-col gap-1.5">
+                <Labeled label="Condición" testId="producto-condicion" error={errors.condition}>
+                  {(fieldId, errorId) => (
+                    <textarea
+                      id={fieldId}
+                      data-testid="producto-condicion"
+                      rows={3}
+                      maxLength={200}
+                      placeholder="Golpes, batería, piezas cambiadas"
+                      value={condition}
+                      aria-invalid={errors.condition ? true : undefined}
+                      aria-describedby={errorId}
+                      onChange={(e) => setCondition(e.target.value)}
+                      className={`${control} py-3 ${errors.condition ? "border-rojo" : "border-borde-campo"}`}
+                    />
+                  )}
+                </Labeled>
+                <p className="text-sm text-gris">Obligatoria si el producto es usado. El cliente la ve antes de ordenar.</p>
+              </div>
+            ) : null}
+          </>
+        ) : (
+          <Field testId="producto-minutos" label="Minutos de instalación" type="number" inputMode="numeric" min={0} step={1} value={minutes} error={errors.minutes} onChange={(e) => setMinutes(e.target.value)} />
+        )}
 
         <Labeled label="Descripción" testId="producto-descripcion">
           {(fieldId) => (
             <textarea id={fieldId} data-testid="producto-descripcion" rows={4} maxLength={1000} value={description} onChange={(e) => setDescription(e.target.value)} className={`${control} border-borde-campo py-3`} />
           )}
         </Labeled>
-        <Labeled label="Qué incluye" testId="producto-incluye">
-          {(fieldId) => (
-            <textarea id={fieldId} data-testid="producto-incluye" rows={2} maxLength={500} value={includes} onChange={(e) => setIncludes(e.target.value)} className={`${control} border-borde-campo py-3`} />
-          )}
-        </Labeled>
+        {electronics ? null : (
+          <>
+            <Labeled label="Qué incluye" testId="producto-incluye">
+              {(fieldId) => (
+                <textarea id={fieldId} data-testid="producto-incluye" rows={2} maxLength={500} value={includes} onChange={(e) => setIncludes(e.target.value)} className={`${control} border-borde-campo py-3`} />
+              )}
+            </Labeled>
 
-        <fieldset className="flex flex-col">
-          <legend className="mb-1 font-semibold text-azul-oscuro">Sirve para (sin marcar, sirve para cualquiera)</legend>
-          {PROPERTY_TYPES.map((t) => (
-            <label key={t.value} className="flex min-h-11 items-center gap-3">
-              <input type="checkbox" data-testid={`producto-inmueble-${t.value}`} checked={types.includes(t.value)} onChange={() => toggleType(t.value)} className="size-5 accent-azul" />
-              {t.label}
-            </label>
-          ))}
-        </fieldset>
+            <fieldset className="flex flex-col">
+              <legend className="mb-1 font-semibold text-azul-oscuro">Sirve para (sin marcar, sirve para cualquiera)</legend>
+              {PROPERTY_TYPES.map((t) => (
+                <label key={t.value} className="flex min-h-11 items-center gap-3">
+                  <input type="checkbox" data-testid={`producto-inmueble-${t.value}`} checked={types.includes(t.value)} onChange={() => toggleType(t.value)} className="size-5 accent-azul" />
+                  {t.label}
+                </label>
+              ))}
+            </fieldset>
+          </>
+        )}
 
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-1 font-semibold text-azul-oscuro">Fotos (hasta {MAX_PRODUCT_PHOTOS})</legend>
@@ -272,7 +343,7 @@ export function ProductForm({ id }: { id?: string }) {
             Guardar producto
           </button>
           {id ? (
-            <Link data-testid="producto-ver" href={`/equipos/${id}`} className="inline-flex min-h-[52px] items-center justify-center rounded-md border border-azul bg-white px-5 font-semibold text-azul hover:bg-azul-claro">
+            <Link data-testid="producto-ver" href={`${electronics ? "/electronicos" : "/equipos"}/${id}`} className="inline-flex min-h-[52px] items-center justify-center rounded-md border border-azul bg-white px-5 font-semibold text-azul hover:bg-azul-claro">
               Ver en la web
             </Link>
           ) : null}
