@@ -13,6 +13,9 @@ export class AppointmentPage {
   readonly error: Locator;
   readonly continueButton: Locator;
   readonly pending: Locator;
+  /** Compra de equipos (021): cuánto toma la instalación y la tarifa por distancia. */
+  readonly duration: Locator;
+  readonly charge: Locator;
 
   constructor(private readonly page: Page) {
     this.step = page.getByTestId("cita-paso");
@@ -25,6 +28,8 @@ export class AppointmentPage {
     this.error = page.getByTestId("cita-error");
     this.continueButton = page.getByTestId("cita-continuar");
     this.pending = page.getByTestId("cita-pendiente");
+    this.duration = page.getByTestId("cita-duracion");
+    this.charge = page.getByTestId("cita-cobro");
   }
 
   async expectOpen() {

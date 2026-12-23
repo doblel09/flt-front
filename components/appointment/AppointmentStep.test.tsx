@@ -240,3 +240,74 @@ describe("AppointmentStep — when there are no hours to offer", () => {
     expect(await ready()).toBeInTheDocument();
   });
 });
+
+describe("AppointmentStep — compra de equipos (021)", () => {
+  const items = [{ productId: "p1", quantity: 2 }];
+  // La instalación de dos equipos de 60 minutos dura 120: cada hora trae su fin.
+  const twoHours = (): SlotsDto => ({
+    status: "Covered",
+    days: DATES.map((date) => ({ date, slots: date === "2026-12-23" ? [{ start: "08:00", end: "10:00" }, { start: "11:00", end: "13:00" }] : [] })),
+  });
+  const renderEquipment = () =>
+    render(<AppointmentStep latitude={18.4861} longitude={-69.8312} items={items} kind="equipment" locationHref="/comprar/ubicacion" onContinue={onContinue} />);
+
+  it("asks for the hours and holds the hour with the cart, so the server sizes the appointment (EQU-04)", async () => {
+    api.findSlots.mockResolvedValue(twoHours());
+    api.holdSlot.mockResolvedValue({ ...hold("2026-12-23", "11:00"), end: "13:00" });
+    renderEquipment();
+    await ready();
+
+    expect(api.findSlots).toHaveBeenCalledWith(18.4861, -69.8312, items);
+    await userEvent.click(screen.getByTestId("cita-hora-11:00"));
+    expect(api.holdSlot).toHaveBeenCalledWith(18.4861, -69.8312, "2026-12-23", "11:00", undefined, items);
+  });
+
+  it("says how long the installation takes, from the hours the server returned", async () => {
+    api.findSlots.mockResolvedValue(twoHours());
+    renderEquipment();
+    await ready();
+
+    expect(screen.getByTestId("cita-duracion")).toHaveTextContent("2 h");
+  });
+
+  it("charges only the distance: no base fee and no visit total", async () => {
+    api.findSlots.mockResolvedValue(twoHours());
+    renderEquipment();
+    await ready();
+
+    expect(screen.getByTestId("cita-cobro-distancia")).toHaveTextContent("8.4 km");
+    expect(screen.getByTestId("cita-cobro-distancia")).toHaveTextContent("RD$420");
+    expect(screen.queryByTestId("cita-cobro-base")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("cita-cobro-total")).not.toBeInTheDocument();
+    expect(screen.getByTestId("cita-cobro")).toHaveTextContent("instalación está incluida");
+  });
+
+  it("continues with the held hour", async () => {
+    api.findSlots.mockResolvedValue(twoHours());
+    const held = { ...hold("2026-12-23", "08:00"), end: "10:00" };
+    api.holdSlot.mockResolvedValue(held);
+    renderEquipment();
+    await ready();
+    await userEvent.click(screen.getByTestId("cita-hora-08:00"));
+    await userEvent.click(screen.getByTestId("cita-continuar"));
+
+    expect(onContinue).toHaveBeenCalledWith({ hold: held, quote: covered });
+  });
+
+  it("offers to change the location in the purchase flow", async () => {
+    api.findSlots.mockResolvedValue({ status: "OutOfZone", days: [] });
+    api.quoteVisit.mockResolvedValue({ ...covered, status: "OutOfZone" });
+    renderEquipment();
+
+    expect(await screen.findByTestId("cita-cambiar-ubicacion")).toHaveAttribute("href", "/comprar/ubicacion");
+  });
+
+  it("keeps the repair behavior: without a cart it asks for the plain hours and shows the base fee", async () => {
+    renderStep();
+    await ready();
+
+    expect(api.findSlots).toHaveBeenCalledWith(18.4861, -69.8312);
+    expect(screen.getByTestId("cita-cobro-base")).toBeInTheDocument();
+    expect(screen.queryByTestId("cita-duracion")).not.toBeInTheDocument();
+  });
+});

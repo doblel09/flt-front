@@ -60,4 +60,14 @@ describe("OrdersView", () => {
 
     expect(await screen.findByTestId("ordenes-fila-o1")).toBeInTheDocument();
   });
+
+  it("021: shows the type of each order, repair or equipment purchase", async () => {
+    api.getOrders.mockResolvedValue([row(), row({ id: "o3", number: "0003", type: "Equipment", total: 13420 })]);
+    render(<OrdersView />);
+
+    expect(await screen.findByTestId("ordenes-fila-o1")).toHaveTextContent("Reparación");
+    expect(screen.getByTestId("ordenes-fila-o3")).toHaveTextContent("Compra de equipos");
+    expect(screen.getByTestId("ordenes-fila-o3")).not.toHaveTextContent("Reparación");
+    expect(screen.getByTestId("ordenes-tipo-o3")).toHaveTextContent("Compra de equipos");
+  });
 });

@@ -5,8 +5,8 @@ import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { ErrorMessage } from "@/components/ui/ErrorMessage";
 import { ApiError, findSlots, holdSlot, quoteVisit } from "@/lib/api/client";
-import type { HoldDto, SlotDayDto, VisitQuoteDto } from "@/lib/api/types";
-import { addDays, dayName, monthsLabel, parseIsoDate, timeLabel } from "@/lib/availability/blocks";
+import type { CartItemDto, HoldDto, SlotDayDto, VisitQuoteDto } from "@/lib/api/types";
+import { addDays, dayName, monthsLabel, parseIsoDate, timeLabel, toMinutes } from "@/lib/availability/blocks";
 import { pesos } from "@/lib/visits/money";
 
 export type AppointmentChoice = { hold: HoldDto | null; quote: VisitQuoteDto };
@@ -19,6 +19,13 @@ type Load =
   | { kind: "error"; message: string }
   | { kind: "ready"; quote: VisitQuoteDto; days: SlotDayDto[]; status: VisitQuoteDto["status"] };
 
+/** «2 h», «1 h 30 min», «45 min». */
+function durationText(minutes: number): string {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return [h > 0 ? `${h} h` : "", m > 0 ? `${m} min` : ""].filter(Boolean).join(" ");
+}
+
 const firstWithHours = (days: SlotDayDto[]) => days.find((d) => d.slots.length > 0)?.date ?? null;
 const mondayFirst = (weekday: number) => (weekday + 6) % 7;
 
@@ -26,7 +33,18 @@ const mondayFirst = (weekday: number) => (weekday + 6) % 7;
  * Elegir fecha y hora de la visita (010, diseño reparar-3-cita): los próximos 14 días, las horas del día elegido y el cobro.
  * Al elegir una hora se aparta por 10 minutos. Si otro cliente la tomó antes, se muestran las horas que quedan sin salir del paso.
  */
-export function AppointmentStep({ latitude, longitude, onContinue }: { latitude: number; longitude: number; onContinue: (choice: AppointmentChoice) => void }) {
+export function AppointmentStep({
+  latitude, longitude, onContinue, items, kind = "repair", locationHref = "/reparar/ubicacion",
+}: {
+  latitude: number;
+  longitude: number;
+  onContinue: (choice: AppointmentChoice) => void;
+  /** El carrito de una compra (021): las horas duran lo que la instalación necesita y solo se cobra la distancia. */
+  items?: CartItemDto[];
+  kind?: "repair" | "equipment";
+  /** A dónde lleva «Cambiar la ubicación». */
+  locationHref?: string;
+}) {
   const [state, setState] = useState<Load>({ kind: "loading" });
   const [days, setDays] = useState<SlotDayDto[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
@@ -36,13 +54,13 @@ export function AppointmentStep({ latitude, longitude, onContinue }: { latitude:
 
   const fetchAll = useCallback(async (): Promise<{ state: Load; days: SlotDayDto[] }> => {
     try {
-      const [quote, slots] = await Promise.all([quoteVisit(latitude, longitude), findSlots(latitude, longitude)]);
+      const [quote, slots] = await Promise.all([quoteVisit(latitude, longitude), items ? findSlots(latitude, longitude, items) : findSlots(latitude, longitude)]);
       const status = quote.status !== "Covered" ? quote.status : slots.status;
       return { state: { kind: "ready", quote, days: slots.days, status }, days: slots.days };
     } catch (e) {
       return { state: { kind: "error", message: e instanceof ApiError ? e.message : GENERIC }, days: [] };
     }
-  }, [latitude, longitude]);
+  }, [latitude, longitude, items]);
 
   const apply = useCallback((result: { state: Load; days: SlotDayDto[] }) => {
     setDays(result.days);
@@ -69,7 +87,7 @@ export function AppointmentStep({ latitude, longitude, onContinue }: { latitude:
     setBusy(true);
     setError(null);
     try {
-      setHeld(await holdSlot(latitude, longitude, date, start, held?.id));
+      setHeld(await (items ? holdSlot(latitude, longitude, date, start, held?.id, items) : holdSlot(latitude, longitude, date, start, held?.id)));
     } catch (e) {
       setError(e instanceof ApiError ? e.message : GENERIC);
       // Otro cliente se quedó con la hora: se ofrecen las que quedan, sin perder lo demás.
@@ -107,7 +125,7 @@ export function AppointmentStep({ latitude, longitude, onContinue }: { latitude:
       <section data-testid="cita-fuera-de-zona" className="flex flex-col gap-4 rounded-xl border border-borde bg-white p-5">
         <h1 className="font-titulo text-2xl font-bold text-azul-oscuro">Elige fecha y hora</h1>
         <p className="text-gris">Tu ubicación queda fuera de la zona de visitas. Cambia la ubicación para ver las horas, o coordina por WhatsApp.</p>
-        <Link data-testid="cita-cambiar-ubicacion" href="/reparar/ubicacion" className="font-semibold text-azul underline">
+        <Link data-testid="cita-cambiar-ubicacion" href={locationHref} className="font-semibold text-azul underline">
           Cambiar la ubicación
         </Link>
       </section>
@@ -129,12 +147,20 @@ export function AppointmentStep({ latitude, longitude, onContinue }: { latitude:
   const lead = days.length > 0 ? mondayFirst(parseIsoDate(days[0].date).weekday) : 0;
   const trail = days.length > 0 ? (7 - ((lead + days.length) % 7)) % 7 : 0;
   const today = selected ? days.find((d) => d.date === selected) : null;
+  // Cada hora trae su fin: la duración de la instalación es la misma en todas.
+  const firstSlot = days.flatMap((d) => d.slots)[0];
+  const duration = kind === "equipment" && firstSlot ? toMinutes(firstSlot.end) - toMinutes(firstSlot.start) : null;
 
   return (
     <div className="flex flex-col gap-6">
       <div>
         <h1 className="font-titulo text-3xl font-bold text-azul-oscuro">Elige fecha y hora</h1>
         <p className="mt-2 text-gris">Puedes agendar dentro de los próximos 14 días.</p>
+        {duration ? (
+          <p data-testid="cita-duracion" className="mt-2 font-semibold text-azul-oscuro">
+            La instalación toma {durationText(duration)}.
+          </p>
+        ) : null}
       </div>
 
       {!hasHours ? (
@@ -205,22 +231,37 @@ export function AppointmentStep({ latitude, longitude, onContinue }: { latitude:
       )}
 
       <section data-testid="cita-cobro" className="rounded-xl border border-borde bg-white p-5">
-        <h2 className="font-titulo text-lg font-semibold text-azul-oscuro">Cobro de la visita</h2>
-        <dl className="mt-3 flex flex-col gap-2 text-gris">
-          <div data-testid="cita-cobro-base" className="flex justify-between">
-            <dt>Evaluación</dt>
-            <dd>{pesos(quote.baseFee)}</dd>
-          </div>
-          <div data-testid="cita-cobro-distancia" className="flex justify-between">
-            <dt>Distancia, {quote.distanceKm.toFixed(1)} km</dt>
-            <dd>{pesos(quote.distanceFee)}</dd>
-          </div>
-          <div data-testid="cita-cobro-total" className="mt-1 flex justify-between border-t border-borde pt-3 text-xl font-bold text-azul-oscuro">
-            <dt>Total</dt>
-            <dd>{pesos(quote.total)}</dd>
-          </div>
-        </dl>
-        <p className="mt-3 text-gris">Puedes pagar al recibir la visita. Si apruebas la reparación, te descontamos este monto completo.</p>
+        {kind === "equipment" ? (
+          <>
+            <h2 className="font-titulo text-lg font-semibold text-azul-oscuro">Tarifa por distancia</h2>
+            <dl className="mt-3 flex flex-col gap-2 text-gris">
+              <div data-testid="cita-cobro-distancia" className="flex justify-between">
+                <dt>Distancia, {quote.distanceKm.toFixed(1)} km</dt>
+                <dd>{pesos(quote.distanceFee)}</dd>
+              </div>
+            </dl>
+            <p className="mt-3 text-gris">La instalación está incluida: solo se suma la distancia al precio de los equipos. Verás el total en el último paso.</p>
+          </>
+        ) : (
+          <>
+            <h2 className="font-titulo text-lg font-semibold text-azul-oscuro">Cobro de la visita</h2>
+            <dl className="mt-3 flex flex-col gap-2 text-gris">
+              <div data-testid="cita-cobro-base" className="flex justify-between">
+                <dt>Evaluación</dt>
+                <dd>{pesos(quote.baseFee)}</dd>
+              </div>
+              <div data-testid="cita-cobro-distancia" className="flex justify-between">
+                <dt>Distancia, {quote.distanceKm.toFixed(1)} km</dt>
+                <dd>{pesos(quote.distanceFee)}</dd>
+              </div>
+              <div data-testid="cita-cobro-total" className="mt-1 flex justify-between border-t border-borde pt-3 text-xl font-bold text-azul-oscuro">
+                <dt>Total</dt>
+                <dd>{pesos(quote.total)}</dd>
+              </div>
+            </dl>
+            <p className="mt-3 text-gris">Puedes pagar al recibir la visita. Si apruebas la reparación, te descontamos este monto completo.</p>
+          </>
+        )}
       </section>
 
       <p data-testid="cita-pendiente" className="font-semibold text-ocre">

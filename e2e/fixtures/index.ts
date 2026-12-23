@@ -1,6 +1,8 @@
 import { test as base } from "@playwright/test";
 import { AgendaPage } from "../pages/AgendaPage";
 import { AppointmentPage } from "../pages/AppointmentPage";
+import { EquipmentCartPage } from "../pages/EquipmentCartPage";
+import { EquipmentConfirmPage } from "../pages/EquipmentConfirmPage";
 import { RepairConfirmPage } from "../pages/RepairConfirmPage";
 import { RepairEquipmentPage } from "../pages/RepairEquipmentPage";
 import { AvailabilityPage } from "../pages/AvailabilityPage";
@@ -56,6 +58,8 @@ type Fixtures = {
   productsApi: ProductsApiPage;
   repairEquipmentPage: RepairEquipmentPage;
   repairConfirmPage: RepairConfirmPage;
+  equipmentCartPage: EquipmentCartPage;
+  equipmentConfirmPage: EquipmentConfirmPage;
   /** El buzón de pruebas, ya vacío. */
   mailbox: MailboxPage;
   codes: TotpCodes;
@@ -95,6 +99,8 @@ export const test = base.extend<Fixtures>({
   },
   repairEquipmentPage: async ({ page }, use) => use(new RepairEquipmentPage(page)),
   repairConfirmPage: async ({ page }, use) => use(new RepairConfirmPage(page)),
+  equipmentCartPage: async ({ page }, use) => use(new EquipmentCartPage(page)),
+  equipmentConfirmPage: async ({ page }, use) => use(new EquipmentConfirmPage(page)),
   mailbox: async ({}, use) => {
     const mailbox = await MailboxPage.open();
     await mailbox.clear();

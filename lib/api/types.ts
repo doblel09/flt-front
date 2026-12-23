@@ -179,6 +179,30 @@ export type CreateRepairRequest = {
   photoIds: string[];
 };
 
+/** Una línea del carrito (021): solo el equipo y las unidades; el precio y la duración los pone el servidor. */
+export type CartItemDto = { productId: string; quantity: number };
+
+/** Una línea de una orden de equipos, con el precio del momento (021). */
+export type OrderLineDto = { name: string; quantity: number; unitPrice: number; subtotal: number };
+
+/** Un equipo que no alcanza (409 EXISTENCIA_INSUFICIENTE, `data.lines`): `available` es cuántos quedan. */
+export type StockShortageDto = { productId: string; name: string; available: number };
+
+export type CreateEquipmentOrderRequest = {
+  address: string;
+  city: string;
+  reference: string | null;
+  latitude: number;
+  longitude: number;
+  holdId: string | null;
+  name: string;
+  phone: string;
+  email: string;
+  paymentMethod: PaymentMethod | null;
+  acceptedTerms: boolean;
+  items: CartItemDto[];
+};
+
 export type OrderCreatedDto = {
   id: string;
   number: string;
@@ -214,9 +238,16 @@ export type TrackingDto = {
   appointment: TrackingAppointmentDto | null;
   canCancel: boolean;
   whatsApp: string | null;
+  /** 021: «Equipment» trae las líneas y la distancia; sin él (o «Repair») es una reparación. */
+  type?: OrderType;
+  lines?: OrderLineDto[] | null;
+  distanceKm?: number | null;
+  distanceFee?: number | null;
 };
 
 // --- órdenes del panel (014) ---
+
+export type OrderType = "Repair" | "Equipment";
 
 export type OrderStatus = "Pending" | "Confirmed" | "Evaluated" | "Closed" | "Cancelled";
 
@@ -224,7 +255,7 @@ export type OrderListItemDto = {
   id: string;
   number: string;
   customer: string;
-  type: string;
+  type: OrderType;
   status: OrderStatus;
   total: number | null;
   appointmentStart: string | null;
@@ -275,6 +306,9 @@ export type OrderDetailDto = {
   createdAt: string;
   /** 016: cuándo se borraron los datos del cliente (null si no se han borrado). */
   dataErasedAt: string | null;
+  /** 021: en una orden de equipos `lines` trae los equipos y `baseFee` es 0. */
+  type?: OrderType;
+  lines?: OrderLineDto[] | null;
 };
 
 /** 016: resultado de borrar los datos del cliente. */

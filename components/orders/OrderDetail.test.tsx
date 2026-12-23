@@ -215,4 +215,49 @@ describe("OrderDetail", () => {
 
     expect(await screen.findByTestId("detalle-numero")).toBeInTheDocument();
   });
+
+  describe("compra de equipos (021)", () => {
+    const equipment = (change: Partial<OrderDetailDto> = {}) =>
+      detail({
+        type: "Equipment", service: "Compra de equipos con instalación", brand: "", model: null, symptoms: [], propertyType: "House",
+        baseFee: 0, distanceKm: 8.4, distanceFee: 420, total: 13420, lines: [{ name: "Videoportero para casa", quantity: 2, unitPrice: 6500, subtotal: 13000 }], ...change,
+      });
+
+    it("shows the lines, the distance and the total, with no base fee, repair data or evaluation", async () => {
+      api.getOrder.mockResolvedValue(equipment({ status: "Confirmed", appointment: { ...detail().appointment!, status: "Approved" } }));
+      render(<OrderDetail id="o1" />);
+
+      expect(await screen.findByTestId("detalle-titulo")).toHaveTextContent("Compra de equipos con instalación para Ana Pérez");
+      expect(screen.getByTestId("detalle-linea-0")).toHaveTextContent("Videoportero para casa");
+      expect(screen.getByTestId("detalle-linea-0")).toHaveTextContent("2 × RD$6,500");
+      expect(screen.getByTestId("detalle-linea-0")).toHaveTextContent("RD$13,000");
+      expect(screen.getByTestId("detalle-cobro-equipos")).toHaveTextContent("RD$13,000");
+      expect(screen.getByTestId("detalle-cobro-distancia")).toHaveTextContent("Distancia, 8.4 km");
+      expect(screen.getByTestId("detalle-cobro-total")).toHaveTextContent("RD$13,420");
+      expect(screen.queryByTestId("detalle-cobro-evaluacion")).not.toBeInTheDocument();
+      expect(screen.queryByTestId("detalle-equipo")).not.toBeInTheDocument();
+      expect(screen.queryByTestId("detalle-sintomas")).not.toBeInTheDocument();
+      expect(screen.queryByTestId("detalle-evaluar")).not.toBeInTheDocument();
+      expect(screen.queryByTestId("detalle-cerrar")).not.toBeInTheDocument();
+      expect(screen.queryByTestId("detalle-pago-registrar")).not.toBeInTheDocument();
+    });
+
+    it("still lets the team approve, reject and propose another hour", async () => {
+      api.getOrder.mockResolvedValue(equipment());
+      render(<OrderDetail id="o1" />);
+
+      expect(await screen.findByTestId("detalle-aprobar")).toBeInTheDocument();
+      expect(screen.getByTestId("detalle-rechazar")).toBeInTheDocument();
+      expect(screen.getByTestId("detalle-proponer")).toBeInTheDocument();
+    });
+
+    it("never offers to evaluate or close even in an evaluated state", async () => {
+      api.getOrder.mockResolvedValue(equipment({ status: "Evaluated" }));
+      render(<OrderDetail id="o1" />);
+
+      await screen.findByTestId("detalle-titulo");
+      expect(screen.queryByTestId("detalle-cerrar")).not.toBeInTheDocument();
+      expect(screen.queryByTestId("detalle-crear-factura")).not.toBeInTheDocument();
+    });
+  });
 });

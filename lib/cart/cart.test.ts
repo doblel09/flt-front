@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { addToCart, cartCount, readCart } from "./cart";
+import { addToCart, cartCount, cartSignature, clearCart, readCart, removeFromCart, setQuantity } from "./cart";
 
 beforeEach(() => window.localStorage.clear());
 
@@ -30,5 +30,26 @@ describe("cart", () => {
   it("ignores a damaged cart", () => {
     window.localStorage.setItem("flt-cart", "{no es json");
     expect(readCart()).toEqual([]);
+  });
+
+  it("changes the quantity of a line between 1 and 10", () => {
+    addToCart("p1", 2);
+    expect(setQuantity("p1", 5)).toEqual([{ id: "p1", quantity: 5 }]);
+    expect(setQuantity("p1", 0)).toEqual([{ id: "p1", quantity: 1 }]);
+    expect(setQuantity("p1", 99)).toEqual([{ id: "p1", quantity: 10 }]);
+    expect(setQuantity("otro", 3)).toEqual([{ id: "p1", quantity: 10 }]);
+  });
+
+  it("removes a line and empties the cart", () => {
+    addToCart("p1", 1);
+    addToCart("p2", 2);
+    expect(removeFromCart("p1")).toEqual([{ id: "p2", quantity: 2 }]);
+    expect(clearCart()).toEqual([]);
+    expect(window.localStorage.getItem("flt-cart")).toBe("[]");
+  });
+
+  it("gives the same signature to the same content in any order, and another when it changes", () => {
+    expect(cartSignature([{ id: "b", quantity: 1 }, { id: "a", quantity: 2 }])).toBe(cartSignature([{ id: "a", quantity: 2 }, { id: "b", quantity: 1 }]));
+    expect(cartSignature([{ id: "a", quantity: 2 }])).not.toBe(cartSignature([{ id: "a", quantity: 3 }]));
   });
 });

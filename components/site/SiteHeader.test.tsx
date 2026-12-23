@@ -20,6 +20,11 @@ describe("SiteHeader", () => {
     window.localStorage.clear();
   });
 
+  it("021: the cart icon links to the cart page", () => {
+    renderWithBusiness(<SiteHeader />);
+    expect(screen.getByTestId("sitio-carrito")).toHaveAttribute("href", "/carrito");
+  });
+
   it("shows the logo, the links of the pages that exist and the cart with no items", () => {
     renderWithBusiness(<SiteHeader />);
 

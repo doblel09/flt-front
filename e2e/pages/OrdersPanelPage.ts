@@ -29,6 +29,11 @@ export class OrdersPanelPage {
   readonly error: Locator;
   readonly visitTotal: Locator;
   readonly createInvoice: Locator;
+  /** Compra de equipos (021). */
+  readonly lines: Locator;
+  readonly equipmentSubtotal: Locator;
+  readonly distanceFee: Locator;
+  readonly repairEquipment: Locator;
 
   constructor(private readonly page: Page) {
     this.menuEntry = page.getByTestId("panel-menu-ordenes");
@@ -56,6 +61,10 @@ export class OrdersPanelPage {
     this.error = page.getByTestId("detalle-error");
     this.visitTotal = page.getByTestId("detalle-cobro-total");
     this.createInvoice = page.getByTestId("detalle-crear-factura");
+    this.lines = page.locator("[data-testid^='detalle-linea-']");
+    this.equipmentSubtotal = page.getByTestId("detalle-cobro-equipos");
+    this.distanceFee = page.getByTestId("detalle-cobro-distancia");
+    this.repairEquipment = page.getByTestId("detalle-equipo");
   }
 
   filter(key: "all" | "pending" | "confirmed" | "evaluated" | "closed" | "cancelled"): Locator {
@@ -68,6 +77,16 @@ export class OrdersPanelPage {
 
   rowStatus(id: string): Locator {
     return this.page.getByTestId(`ordenes-estado-${id}`);
+  }
+
+  /** El tipo de la orden en la lista («Reparación» o «Compra de equipos»). */
+  rowType(id: string): Locator {
+    return this.page.getByTestId(`ordenes-tipo-${id}`);
+  }
+
+  /** La fila de la lista con ese número de orden. */
+  rowByNumber(number: string): Locator {
+    return this.page.locator("[data-testid^='ordenes-fila-']").filter({ hasText: number });
   }
 
   proposalHour(start: string): Locator {

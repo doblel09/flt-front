@@ -234,4 +234,44 @@ describe("OrderTracking", () => {
       expect(screen.queryByTestId("orden-cancelar-ayuda")).not.toBeInTheDocument();
     });
   });
+
+  describe("compra de equipos (021)", () => {
+    const equipment = (change: Partial<TrackingDto> = {}) =>
+      order({
+        type: "Equipment", service: "Compra de equipos con instalación", brand: "", total: 13420, distanceKm: 8.4, distanceFee: 420,
+        lines: [{ name: "Videoportero para casa", quantity: 2, unitPrice: 6500, subtotal: 13000 }], ...change,
+      });
+
+    it("shows the lines with the price of the moment, the distance and the total", async () => {
+      api.getTracking.mockResolvedValue(equipment());
+      render(<OrderTracking code="abc" />);
+
+      expect(await screen.findByTestId("orden-servicio")).toHaveTextContent("Compra de equipos con instalación");
+      expect(screen.getByTestId("orden-servicio")).not.toHaveTextContent("Kocom");
+      expect(screen.getByTestId("orden-linea-0")).toHaveTextContent("Videoportero para casa");
+      expect(screen.getByTestId("orden-linea-0")).toHaveTextContent("2 × RD$6,500");
+      expect(screen.getByTestId("orden-linea-0")).toHaveTextContent("RD$13,000");
+      expect(screen.getByTestId("orden-distancia")).toHaveTextContent("8.4 km");
+      expect(screen.getByTestId("orden-distancia")).toHaveTextContent("RD$420");
+      expect(screen.getByTestId("orden-total")).toHaveTextContent("RD$13,420");
+    });
+
+    it("talks about the installation, not about an evaluation visit", async () => {
+      api.getTracking.mockResolvedValue(equipment());
+      render(<OrderTracking code="abc" />);
+
+      expect(await screen.findByTestId("orden-paso-visita")).toHaveTextContent("Instalación");
+      expect(screen.getByTestId("orden-paso-visita")).not.toHaveTextContent("evaluación");
+    });
+
+    it("keeps the repair view free of equipment lines", async () => {
+      api.getTracking.mockResolvedValue(order());
+      render(<OrderTracking code="abc" />);
+
+      await screen.findByTestId("orden-numero");
+      expect(screen.queryByTestId("orden-linea-0")).not.toBeInTheDocument();
+      expect(screen.queryByTestId("orden-distancia")).not.toBeInTheDocument();
+      expect(screen.getByTestId("orden-paso-visita")).toHaveTextContent("Visita de evaluación");
+    });
+  });
 });

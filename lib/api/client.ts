@@ -10,6 +10,8 @@ import type {
   OrderListItemDto,
   PublicBrandDto,
   PublicBusinessDto,
+  CartItemDto,
+  CreateEquipmentOrderRequest,
   CreateRepairRequest,
   OrderCreatedDto,
   ApplyRangeRequest,
@@ -210,11 +212,12 @@ export const quoteVisit = (latitude: number, longitude: number) =>
 
 // --- horas, apartados y agenda (010) ---
 
-export const findSlots = (latitude: number, longitude: number) =>
-  request<SlotsDto>("/v1/visits/slots", { method: "POST", body: { latitude, longitude }, refreshOn401: false });
+/** Con `items` (el carrito, 021) las horas duran lo que la instalación necesita; sin ellos, lo que la visita de evaluación. */
+export const findSlots = (latitude: number, longitude: number, items?: CartItemDto[]) =>
+  request<SlotsDto>("/v1/visits/slots", { method: "POST", body: items ? { latitude, longitude, items } : { latitude, longitude }, refreshOn401: false });
 
-export const holdSlot = (latitude: number, longitude: number, date: string, start: string, replaceHoldId?: string) =>
-  request<HoldDto>("/v1/visits/holds", { method: "POST", body: { latitude, longitude, date, start, replaceHoldId }, refreshOn401: false });
+export const holdSlot = (latitude: number, longitude: number, date: string, start: string, replaceHoldId?: string, items?: CartItemDto[]) =>
+  request<HoldDto>("/v1/visits/holds", { method: "POST", body: { latitude, longitude, date, start, replaceHoldId, ...(items ? { items } : {}) }, refreshOn401: false });
 
 export const releaseHold = (id: string) => request<void>(`/v1/visits/holds/${id}`, { method: "DELETE", refreshOn401: false });
 
@@ -244,6 +247,11 @@ export const fileUrl = (id: string) => `${BASE_URL}/v1/files/${id}`;
 export const getPublicBrands = () => request<PublicBrandDto[]>("/v1/brands", { refreshOn401: false });
 
 export const createRepair = (body: CreateRepairRequest) => request<OrderCreatedDto>("/v1/repairs", { method: "POST", body, refreshOn401: false });
+
+// --- compra de equipos con instalación (021) ---
+
+export const createEquipmentOrder = (body: CreateEquipmentOrderRequest) =>
+  request<OrderCreatedDto>("/v1/orders/equipment", { method: "POST", body, refreshOn401: false });
 
 // --- seguimiento de la orden (013, enlace privado: sin sesión que renovar) ---
 

@@ -24,42 +24,46 @@ export type RepairDraft = {
   email: string;
   paymentMethod: PaymentMethod;
   acceptedTerms: boolean;
+  /** Compra de equipos (021): el carrito con el que se apartó la hora. Si el carrito cambia, la hora ya no sirve. */
+  cartSignature: string;
 };
 
 export const EMPTY_DRAFT: RepairDraft = {
   brand: "", brandName: "", otherBrand: "", model: "", symptoms: [], description: "", propertyType: "", photos: [], location: null, appointment: null,
-  name: "", phone: "", email: "", paymentMethod: "Cash", acceptedTerms: false,
+  name: "", phone: "", email: "", paymentMethod: "Cash", acceptedTerms: false, cartSignature: "",
 };
 
 const STORAGE_KEY = "flt-repair-draft";
+/** La compra de equipos (021) tiene su propio borrador: nunca se mezcla con el de una reparación. */
+export const EQUIPMENT_STORAGE_KEY = "flt-equipment-draft";
 
 type Value = { draft: RepairDraft; update: (change: Partial<RepairDraft>) => void; clear: () => void; ready: boolean };
 
 const DraftContext = createContext<Value | null>(null);
 
 /** Lo que el cliente va llenando en los 4 pasos. Se guarda en la pestaña (sessionStorage): volver atrás o recargar no borra nada. */
-export function RepairDraftProvider({ children }: { children: ReactNode }) {
+export function RepairDraftProvider({ children, storageKey = STORAGE_KEY }: { children: ReactNode; storageKey?: string }) {
   const [draft, setDraft] = useState<RepairDraft>(EMPTY_DRAFT);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
     try {
-      const saved = window.sessionStorage.getItem(STORAGE_KEY);
+      const saved = window.sessionStorage.getItem(storageKey);
       // eslint-disable-next-line react-hooks/set-state-in-effect -- se lee una vez, al montar, porque el servidor no ve la pestaña
       if (saved) setDraft({ ...EMPTY_DRAFT, ...(JSON.parse(saved) as Partial<RepairDraft>) });
     } catch {
       /* un borrador dañado se ignora */
     }
     setReady(true);
-  }, []);
+  }, [storageKey]);
 
-  const save = (next: RepairDraft) => {
+  const save = useCallback((next: RepairDraft) => {
     try {
-      window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      window.sessionStorage.setItem(storageKey, JSON.stringify(next));
     } catch {
       /* sin almacenamiento: el borrador vive solo en memoria */
     }
-  };
+  }, [storageKey]);
 
   const update = useCallback((change: Partial<RepairDraft>) => {
     setDraft((current) => {
@@ -67,16 +71,16 @@ export function RepairDraftProvider({ children }: { children: ReactNode }) {
       save(next);
       return next;
     });
-  }, []);
+  }, [save]);
 
   const clear = useCallback(() => {
     try {
-      window.sessionStorage.removeItem(STORAGE_KEY);
+      window.sessionStorage.removeItem(storageKey);
     } catch {
       /* nada que borrar */
     }
     setDraft(EMPTY_DRAFT);
-  }, []);
+  }, [storageKey]);
 
   const value = useMemo(() => ({ draft, update, clear, ready }), [draft, update, clear, ready]);
   return <DraftContext.Provider value={value}>{children}</DraftContext.Provider>;

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, getProduct } from "@/lib/api/client";
 import type { ProductDetailDto } from "@/lib/api/types";
@@ -37,6 +38,7 @@ export function ProductDetailView({ id }: { id: string }) {
   const [selected, setSelected] = useState(0);
   const [quantity, setQuantity] = useState(MIN_QUANTITY);
   const [added, setAdded] = useState(false);
+  const router = useRouter();
 
   const load = useCallback(async () => {
     setState({ kind: "loading" });
@@ -183,8 +185,16 @@ export function ProductDetailView({ id }: { id: string }) {
           </div>
 
           <div className="mt-6 flex flex-col gap-3">
-            <Button testId="equipo-ordenar" disabled className="w-full">
-              Ordenar · Disponible pronto
+            <Button
+              testId="equipo-ordenar"
+              disabled={!product.available}
+              className="w-full"
+              onClick={() => {
+                addToCart(product.id, quantity);
+                router.push("/carrito");
+              }}
+            >
+              Ordenar
             </Button>
             <Button
               testId="equipo-agregar"

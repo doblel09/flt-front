@@ -89,7 +89,10 @@ export function OrderDetail({ id }: { id: string }) {
   const { order } = state;
   const appt = order.appointment;
   const pendingAppointment = appt?.status === "Pending";
-  const canPay = (order.status === "Confirmed" || order.status === "Evaluated") && order.payments.length === 0;
+  // 021: una compra de equipos no se evalúa ni se cierra aquí, y su pago inicial y saldo son de otro requerimiento (022).
+  const isEquipment = order.type === "Equipment";
+  const lines = order.lines ?? [];
+  const canPay = !isEquipment && (order.status === "Confirmed" || order.status === "Evaluated") && order.payments.length === 0;
 
   const openPropose = async () => {
     setPanel("propose");
@@ -251,6 +254,20 @@ export function OrderDetail({ id }: { id: string }) {
         </Card>
       )}
 
+      {isEquipment ? (
+        <Card title="Equipos">
+          <ul className="flex flex-col">
+            {lines.map((l, i) => (
+              <li key={`${l.name}-${i}`} data-testid={`detalle-linea-${i}`} className="flex flex-wrap items-baseline justify-between gap-x-4 border-b border-borde py-2 last:border-b-0">
+                <span className="min-w-0 break-words">
+                  {l.name} <span className="text-gris">{l.quantity} × {pesos(l.unitPrice)}</span>
+                </span>
+                <span className="font-semibold">{pesos(l.subtotal)}</span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ) : (
       <Card title="Equipo">
         <Row testId="detalle-equipo" label="Marca y modelo" value={`${order.brand}${order.model ? `, ${order.model}` : ""}`} />
         <Row testId="detalle-sintomas" label="Síntomas" value={order.symptoms.map((s) => SYMPTOM_LABEL[s]).join("; ")} />
@@ -269,6 +286,7 @@ export function OrderDetail({ id }: { id: string }) {
           </ul>
         ) : null}
       </Card>
+      )}
 
       <Card title="Notas internas">
         <p className="text-gris">Solo las ve el equipo. El cliente nunca las ve.</p>
@@ -307,10 +325,14 @@ export function OrderDetail({ id }: { id: string }) {
         </a>
       </Card>
 
-      <Card title="Cobro de la visita">
+      <Card title={isEquipment ? "Cobro" : "Cobro de la visita"}>
         {order.total !== null ? (
           <>
-            <Row testId="detalle-cobro-evaluacion" label="Evaluación" value={pesos(order.baseFee ?? 0)} />
+            {isEquipment ? (
+              <Row testId="detalle-cobro-equipos" label="Equipos" value={pesos(lines.reduce((sum, l) => sum + l.subtotal, 0))} />
+            ) : (
+              <Row testId="detalle-cobro-evaluacion" label="Evaluación" value={pesos(order.baseFee ?? 0)} />
+            )}
             <Row testId="detalle-cobro-distancia" label={`Distancia, ${order.distanceKm ?? 0} km`} value={pesos(order.distanceFee ?? 0)} />
             <Row testId="detalle-cobro-total" label="Total" value={pesos(order.total)} />
           </>
@@ -319,7 +341,7 @@ export function OrderDetail({ id }: { id: string }) {
             Sin cobro: la distancia no se pudo medir.
           </p>
         )}
-        <Row testId="detalle-pago-metodo" label="Pago" value={order.paymentMethod === "Cash" ? "Efectivo, al recibir la visita" : "Transferencia"} />
+        <Row testId="detalle-pago-metodo" label="Pago" value={order.paymentMethod === "Cash" ? (isEquipment ? "Efectivo" : "Efectivo, al recibir la visita") : "Transferencia"} />
         {order.payments.map((p) => (
           <Row key={p.id} testId={`detalle-pago-${p.id}`} label={`Pago registrado, ${momentText(p.createdAt)}`} value={pesos(p.amount)} />
         ))}
@@ -333,7 +355,7 @@ export function OrderDetail({ id }: { id: string }) {
         ) : null}
       </Card>
 
-      {order.status === "Confirmed" ? (
+      {order.status === "Confirmed" && !isEquipment ? (
         <Card title="Visita">
           <p className="text-gris">Al terminar, deja tus notas y marca la visita como evaluada. La cotización se hace fuera de la aplicación.</p>
           <div className="mt-3 flex flex-col gap-3">
@@ -345,7 +367,7 @@ export function OrderDetail({ id }: { id: string }) {
         </Card>
       ) : null}
 
-      {order.status === "Evaluated" || order.status === "Closed" ? (
+      {(order.status === "Evaluated" || order.status === "Closed") && !isEquipment ? (
         <Card title="Factura">
           <p className="text-gris">Factura la reparación con la mano de obra y los repuestos. Si la visita está pagada, se descuenta completa.</p>
           <Link
@@ -358,7 +380,7 @@ export function OrderDetail({ id }: { id: string }) {
         </Card>
       ) : null}
 
-      {order.status === "Evaluated" ? (
+      {order.status === "Evaluated" && !isEquipment ? (
         <Card title="Cerrar la orden">
           <p className="text-gris">Para cerrarla, antes registra el pago recibido.</p>
           <Button testId="detalle-cerrar" loading={busy} className="mt-3 self-start" onClick={() => void run(() => closeOrder(order.id))}>

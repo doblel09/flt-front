@@ -7,6 +7,8 @@ import { readCart } from "@/lib/cart/cart";
 import { ProductDetailView } from "./ProductDetailView";
 
 const api = vi.hoisted(() => ({ getProduct: vi.fn() }));
+const push = vi.hoisted(() => vi.fn());
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 vi.mock("@/lib/api/client", async (original) => ({ ...(await original<typeof import("@/lib/api/client")>()), ...api }));
 
 const detail = (change: Partial<ProductDetailDto> = {}): ProductDetailDto => ({
@@ -17,6 +19,7 @@ const detail = (change: Partial<ProductDetailDto> = {}): ProductDetailDto => ({
 
 beforeEach(() => {
   api.getProduct.mockReset();
+  push.mockReset();
   window.localStorage.clear();
 });
 
@@ -81,13 +84,19 @@ describe("ProductDetailView", () => {
     expect(screen.getByTestId("equipo-agregado")).toHaveTextContent("Agregado al carrito");
   });
 
-  it("keeps «Ordenar» disabled with «Disponible pronto» until the purchase exists", async () => {
+  it("021: «Ordenar» adds the quantity to the cart and goes to the cart", async () => {
     api.getProduct.mockResolvedValue(detail());
     render(<ProductDetailView id="p1" />);
     const order = await screen.findByTestId("equipo-ordenar");
 
-    expect(order).toBeDisabled();
-    expect(order).toHaveTextContent("Disponible pronto");
+    expect(order).toBeEnabled();
+    expect(order).toHaveTextContent("Ordenar");
+    expect(order).not.toHaveTextContent("Disponible pronto");
+    await userEvent.click(screen.getByTestId("equipo-cantidad-mas"));
+    await userEvent.click(order);
+
+    expect(readCart()).toEqual([{ id: "p1", quantity: 2 }]);
+    expect(push).toHaveBeenCalledWith("/carrito");
   });
 
   it("does not allow ordering nor adding a sold out product", async () => {
@@ -97,6 +106,7 @@ describe("ProductDetailView", () => {
     expect(await screen.findByTestId("equipo-agotado")).toHaveTextContent("Agotado");
     expect(screen.getByTestId("equipo-ordenar")).toBeDisabled();
     expect(screen.getByTestId("equipo-agregar")).toBeDisabled();
+    expect(push).not.toHaveBeenCalled();
   });
 
   it("says the product was not found", async () => {

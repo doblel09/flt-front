@@ -56,12 +56,12 @@ export function SiteHeader() {
           ))}
         </nav>
 
-        <div data-testid="sitio-carrito" role="img" aria-label={count === 1 ? "Carrito, 1 equipo" : `Carrito, ${count} equipos`} className="relative flex size-11 items-center justify-center">
+        <Link data-testid="sitio-carrito" href="/carrito" aria-label={count === 1 ? "Carrito, 1 equipo" : `Carrito, ${count} equipos`} className="relative flex size-11 items-center justify-center focus-visible:outline-2 focus-visible:outline-azul">
           <CartIcon />
           <span data-testid="sitio-carrito-contador" className="absolute right-0.5 top-0.5 flex size-[18px] items-center justify-center rounded-full bg-azul text-[11px] font-semibold leading-none text-white">
             {count}
           </span>
-        </div>
+        </Link>
 
         <button
           ref={button}

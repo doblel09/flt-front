@@ -18,6 +18,9 @@ export class OrderTrackingPage {
   readonly cancelHelp: Locator;
   readonly whatsApp: Locator;
   readonly actionError: Locator;
+  /** Compra de equipos (021). */
+  readonly lines: Locator;
+  readonly distance: Locator;
 
   constructor(private readonly page: Page) {
     this.number = page.getByTestId("orden-numero");
@@ -35,6 +38,8 @@ export class OrderTrackingPage {
     this.cancelHelp = page.getByTestId("orden-cancelar-ayuda");
     this.whatsApp = page.getByTestId("orden-whatsapp");
     this.actionError = page.getByTestId("orden-accion-error");
+    this.lines = page.locator("[data-testid^='orden-linea-']");
+    this.distance = page.getByTestId("orden-distancia");
   }
 
   step(id: "recibida" | "cita" | "visita" | "cerrada"): Locator {

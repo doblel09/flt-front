@@ -26,6 +26,12 @@ export class ProductsApiPage {
     return (await response.json()) as ProductRow[];
   }
 
+  async idOf(area: Area, name: string): Promise<string> {
+    const product = (await this.list(area)).find((p) => p.name === name);
+    if (!product) throw new Error(`El producto ${name} no está en ${area}.`);
+    return product.id;
+  }
+
   async stockOf(area: Area, id: string): Promise<number> {
     const product = (await this.list(area)).find((p) => p.id === id);
     if (!product) throw new Error(`El producto ${id} no está en ${area}.`);

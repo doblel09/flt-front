@@ -103,7 +103,7 @@ export function OrdersView() {
                   </span>
                 </div>
                 <p className="mt-1 text-gris">
-                  Reparación
+                  <span data-testid={`ordenes-tipo-${o.id}`}>{o.type === "Equipment" ? "Compra de equipos" : "Reparación"}</span>
                   {o.appointmentStart ? ` · ${momentText(o.appointmentStart)}` : " · Sin cita"}
                   {o.total !== null ? ` · ${pesos(o.total)}` : ""}
                 </p>

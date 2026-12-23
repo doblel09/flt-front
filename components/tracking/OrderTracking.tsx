@@ -93,13 +93,14 @@ export function OrderTracking({ code }: { code: string }) {
   const cancelled = appt?.status === "Cancelled";
   const rejected = appt?.status === "Rejected";
   const finished = order.status === "Evaluated" || order.status === "Closed";
+  const isEquipment = order.type === "Equipment";
 
   const headline = order.status === "Closed"
     ? { title: "Tu orden está cerrada", message: "Gracias por confiar en FLT Technologies." }
     : order.status === "Evaluated"
       ? { title: "Ya revisamos tu equipo", message: "Te contactaremos con los detalles." }
       : !appt
-        ? { title: "Tu solicitud está pendiente", message: "Te escribiremos para coordinar la visita." }
+        ? { title: "Tu solicitud está pendiente", message: `Te escribiremos para coordinar ${isEquipment ? "la instalación" : "la visita"}.` }
         : proposed
           ? {
               title: "Te proponemos otra hora",
@@ -165,7 +166,7 @@ export function OrderTracking({ code }: { code: string }) {
         <ol className="mt-4 flex flex-col">
           <Step id="recibida" done title="Solicitud recibida" note={momentText(order.createdAt)} />
           <Step id="cita" done={appointmentStep.done} title="Cita aprobada" note={appointmentStep.note} />
-          <Step id="visita" done={finished} title="Visita de evaluación" note="El técnico revisa tu equipo" />
+          <Step id="visita" done={finished} title={isEquipment ? "Instalación" : "Visita de evaluación"} note={isEquipment ? "El técnico instala tus equipos" : "El técnico revisa tu equipo"} />
           <Step id="cerrada" done={order.status === "Closed"} title="Orden cerrada" note="Pago registrado" last />
         </ol>
       </section>
@@ -180,9 +181,32 @@ export function OrderTracking({ code }: { code: string }) {
             <dt className="text-gris">Dirección</dt>
             <dd className="text-lg">{order.address}, {order.city}</dd>
           </div>
+          {isEquipment && order.lines && order.lines.length > 0 ? (
+            <div className="border-b border-borde py-3">
+              <dt className="text-gris">Equipos</dt>
+              <dd>
+                <ul className="mt-1 flex flex-col gap-2">
+                  {order.lines.map((l, i) => (
+                    <li key={`${l.name}-${i}`} data-testid={`orden-linea-${i}`} className="flex items-baseline justify-between gap-4">
+                      <span className="min-w-0 break-words text-lg">
+                        {l.name} <span className="text-gris">{l.quantity} × {pesos(l.unitPrice)}</span>
+                      </span>
+                      <span className="font-semibold">{pesos(l.subtotal)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </dd>
+            </div>
+          ) : null}
+          {isEquipment && order.distanceFee != null ? (
+            <div data-testid="orden-distancia" className="flex items-baseline justify-between border-b border-borde py-3">
+              <dt className="text-gris">Tarifa por distancia{order.distanceKm != null ? `, ${order.distanceKm} km` : ""}</dt>
+              <dd className="font-semibold">{pesos(order.distanceFee)}</dd>
+            </div>
+          ) : null}
           {order.total !== null ? (
             <div data-testid="orden-total" className="flex items-baseline justify-between pt-3">
-              <dt className="font-semibold">{order.paymentMethod === "Cash" ? "Pagas al recibir la visita" : "Pagas por transferencia"}</dt>
+              <dt className="font-semibold">{isEquipment ? "Total" : order.paymentMethod === "Cash" ? "Pagas al recibir la visita" : "Pagas por transferencia"}</dt>
               <dd className="text-xl font-bold">{pesos(order.total)}</dd>
             </div>
           ) : null}

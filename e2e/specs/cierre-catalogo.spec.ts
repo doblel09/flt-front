@@ -64,14 +64,14 @@ test.describe("Catálogo de equipos (EQU-01, EQU-08)", () => {
     await catalog.maxPrice.fill("7000");
     await expect(catalog.card(NAME)).toBeVisible();
 
-    // Detalle: precio, imagen descargada, cantidad, carrito y «Ordenar» deshabilitado.
+    // Detalle: precio, imagen descargada, cantidad, carrito y «Ordenar» (021) habilitado.
     const id = await catalog.idOf(NAME);
     await catalog.card(NAME).getByRole("link", { name: "Ver equipo" }).click();
     await expect(catalog.name).toHaveText(NAME);
     await expect(catalog.price).toHaveText("RD$6,500");
     expect(await catalog.mainImageLoaded()).toBe(true);
-    await expect(catalog.order).toBeDisabled();
-    await expect(catalog.order).toContainText("Disponible pronto");
+    await expect(catalog.order).toBeEnabled();
+    await expect(catalog.order).not.toContainText("Disponible pronto");
     await expect(catalog.warranty).toHaveCount(0); // la garantía de equipos nuevos no está configurada: no se inventa
     expect(await catalog.overflowsHorizontally()).toBe(false);
 

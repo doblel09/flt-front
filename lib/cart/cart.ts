@@ -44,11 +44,7 @@ export function readCart(): CartLine[] {
 
 const clamp = (n: number) => Math.min(MAX_QUANTITY, Math.max(MIN_QUANTITY, Math.trunc(n)));
 
-/** Agrega un equipo. Si ya estaba, suma la cantidad sin pasar de 10. */
-export function addToCart(id: string, quantity: number): CartLine[] {
-  const lines = readCart();
-  const found = lines.find((l) => l.id === id);
-  const next = found ? lines.map((l) => (l.id === id ? { id, quantity: clamp(l.quantity + quantity) } : l)) : [...lines, { id, quantity: clamp(quantity) }];
+function write(next: CartLine[]): CartLine[] {
   try {
     storage()?.setItem(CART_KEY, JSON.stringify(next));
   } catch {
@@ -57,6 +53,31 @@ export function addToCart(id: string, quantity: number): CartLine[] {
   listeners.forEach((l) => l());
   return readCart();
 }
+
+/** Agrega un equipo. Si ya estaba, suma la cantidad sin pasar de 10. */
+export function addToCart(id: string, quantity: number): CartLine[] {
+  const lines = readCart();
+  const found = lines.find((l) => l.id === id);
+  return write(found ? lines.map((l) => (l.id === id ? { id, quantity: clamp(l.quantity + quantity) } : l)) : [...lines, { id, quantity: clamp(quantity) }]);
+}
+
+/** Cambia las unidades de un equipo que ya está en el carrito (de 1 a 10). */
+export function setQuantity(id: string, quantity: number): CartLine[] {
+  return write(readCart().map((l) => (l.id === id ? { id, quantity: clamp(quantity) } : l)));
+}
+
+export function removeFromCart(id: string): CartLine[] {
+  return write(readCart().filter((l) => l.id !== id));
+}
+
+/** Vacía el carrito: al enviar la orden. */
+export function clearCart(): CartLine[] {
+  return write([]);
+}
+
+/** Identifica el contenido del carrito: si cambia, la hora apartada con la duración anterior ya no sirve. */
+export const cartSignature = (lines: CartLine[]) =>
+  [...lines].sort((a, b) => a.id.localeCompare(b.id)).map((l) => `${l.id}:${l.quantity}`).join(",");
 
 export const cartCount = (lines: CartLine[]) => lines.reduce((sum, l) => sum + l.quantity, 0);
 
@@ -76,4 +97,11 @@ export function useCartCount(): number {
     () => cartCount(readCart()),
     () => 0,
   );
+}
+
+const EMPTY: CartLine[] = [];
+
+/** Las líneas del carrito, al día cuando cambian. En el servidor está vacío. */
+export function useCart(): CartLine[] {
+  return useSyncExternalStore(subscribe, readCart, () => EMPTY);
 }
