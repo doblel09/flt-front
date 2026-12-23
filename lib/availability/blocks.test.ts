@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkBlocks, clock12, dayLabel, daysInRange, describeBlocks, longDate, optionLabel } from "./blocks";
+import { checkBlocks, clock12, dayLabel, dayName, daysInRange, describeBlocks, longDate, monthsLabel, optionLabel, timeLabel } from "./blocks";
 
 const b = (start: string, end: string) => ({ start, end });
 
@@ -53,5 +53,20 @@ describe("formatting", () => {
 
     expect(daysInRange(days, "2026-12-28", "2027-01-04", new Set([1, 2, 3, 4, 5, 6]))).toEqual(["2026-12-28", "2026-12-29", "2027-01-04"]);
     expect(daysInRange(days, "2026-12-28", "2027-01-04", new Set())).toEqual([]);
+  });
+});
+
+describe("labels for choosing an appointment", () => {
+  it("writes the hour like the design", () => {
+    expect(timeLabel("08:00")).toBe("8:00 a. m.");
+    expect(timeLabel("11:30")).toBe("11:30 a. m.");
+    expect(timeLabel("12:00")).toBe("12:00 p. m.");
+    expect(timeLabel("14:00")).toBe("2:00 p. m.");
+  });
+
+  it("names the day and the months", () => {
+    expect(dayName("2026-12-23")).toBe("miércoles 23");
+    expect(monthsLabel(["2026-12-28", "2027-01-04"])).toBe("Diciembre y enero");
+    expect(monthsLabel(["2026-03-10", "2026-03-23"])).toBe("Marzo");
   });
 });

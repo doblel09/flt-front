@@ -71,6 +71,15 @@ export function PanelShell({ children }: { children: ReactNode }) {
         ))}
         {areasFor(user.role).length > 0 ? (
           <Link
+            href="/panel/agenda"
+            data-testid="panel-menu-agenda"
+            className="inline-flex min-h-11 items-center rounded-lg px-4 font-semibold text-azul-oscuro hover:bg-fondo focus-visible:outline-2 focus-visible:outline-azul"
+          >
+            Agenda
+          </Link>
+        ) : null}
+        {areasFor(user.role).length > 0 ? (
+          <Link
             href="/panel/disponibilidad"
             data-testid="panel-menu-disponibilidad"
             className="inline-flex min-h-11 items-center rounded-lg px-4 font-semibold text-azul-oscuro hover:bg-fondo focus-visible:outline-2 focus-visible:outline-azul"

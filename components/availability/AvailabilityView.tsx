@@ -6,11 +6,12 @@ import { ErrorMessage } from "@/components/ui/ErrorMessage";
 import { Field } from "@/components/ui/Field";
 import { ApiError, applyAvailabilityRange, getAvailability, setAvailabilityDay } from "@/lib/api/client";
 import type { AvailabilityArea } from "@/lib/api/client";
-import type { AvailabilityDto, TimeBlockDto } from "@/lib/api/types";
+import type { AppointmentStatus, AvailabilityDto, KeptAppointmentDto, TimeBlockDto } from "@/lib/api/types";
 import { areasFor } from "@/lib/auth/areas";
 import { useSession } from "@/lib/auth/SessionProvider";
-import { checkBlocks, dayLabel, daysInRange, describeBlocks, longDate, optionLabel, weekdayShort } from "@/lib/availability/blocks";
+import { checkBlocks, dayLabel, daysInRange, describeBlocks, longDate, optionLabel, timeLabel, weekdayShort } from "@/lib/availability/blocks";
 
+const STATUS_LABEL: Record<AppointmentStatus, string> = { Pending: "Pendiente", Approved: "Aprobada", Rejected: "Rechazada", Cancelled: "Cancelada" };
 const GENERIC = "Ocurrió un error inesperado. Intenta de nuevo.";
 const AREA_LABEL: Record<AvailabilityArea, string> = { intercom: "Intercomunicación", electronics: "Electrónicos" };
 const MONDAY_TO_SATURDAY = [1, 2, 3, 4, 5, 6];
@@ -121,6 +122,7 @@ function Editor({ area, calendar, onCalendar }: { area: AvailabilityArea; calend
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [kept, setKept] = useState<KeptAppointmentDto[]>([]);
   const [pending, setPending] = useState<{ request: Pending; message: string } | null>(null);
   const modeId = useId();
 
@@ -164,6 +166,7 @@ function Editor({ area, calendar, onCalendar }: { area: AvailabilityArea; calend
     setBusy(true);
     setError(null);
     setNotice(null);
+    setKept([]);
     try {
       await action();
     } catch (e) {
@@ -177,6 +180,7 @@ function Editor({ area, calendar, onCalendar }: { area: AvailabilityArea; calend
     try {
       const result = await applyAvailabilityRange(area, { ...request, ...(confirmReplace ? { confirmReplace: true } : {}) });
       onCalendar(result.availability);
+      setKept(result.availability.keptAppointments);
       setPending(null);
       setNotice(`Horas aplicadas a ${result.daysChanged} ${result.daysChanged === 1 ? "día" : "días"}.`);
     } catch (e) {
@@ -196,7 +200,9 @@ function Editor({ area, calendar, onCalendar }: { area: AvailabilityArea; calend
     if (mode === "day") {
       if (problem) return setError(problem);
       await run(async () => {
-        onCalendar(await setAvailabilityDay(area, selected, blocks));
+        const saved = await setAvailabilityDay(area, selected, blocks);
+        onCalendar(saved);
+        setKept(saved.keptAppointments);
         setNotice("Horas guardadas.");
       });
       return;
@@ -344,6 +350,21 @@ function Editor({ area, calendar, onCalendar }: { area: AvailabilityArea; calend
                 Cancelar
               </Button>
             </div>
+          </div>
+        ) : null}
+
+        {kept.length > 0 ? (
+          <div data-testid="disponibilidad-conservadas" role="status" className="rounded-lg border border-ocre bg-white p-4 text-azul-oscuro">
+            <p className="font-semibold">
+              {kept.length === 1 ? "Se conserva 1 cita fuera de las nuevas horas:" : `Se conservan ${kept.length} citas fuera de las nuevas horas:`}
+            </p>
+            <ul className="mt-2 list-disc pl-5">
+              {kept.map((a) => (
+                <li key={a.id}>
+                  {dayLabel(a.date)}, {timeLabel(a.start)} a {timeLabel(a.end)} ({STATUS_LABEL[a.status]})
+                </li>
+              ))}
+            </ul>
           </div>
         ) : null}
 

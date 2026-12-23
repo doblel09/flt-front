@@ -1,4 +1,5 @@
 import { test as base } from "@playwright/test";
+import { AgendaPage } from "../pages/AgendaPage";
 import { AvailabilityPage } from "../pages/AvailabilityPage";
 import { VisitLocationPage } from "../pages/VisitLocationPage";
 import { EnrollmentPage } from "../pages/EnrollmentPage";
@@ -25,6 +26,7 @@ type Fixtures = {
   setPasswordPage: SetPasswordPage;
   settingsPage: SettingsPage;
   availabilityPage: AvailabilityPage;
+  agendaPage: AgendaPage;
   visitLocationPage: VisitLocationPage;
   /** El buzón de pruebas, ya vacío. */
   mailbox: MailboxPage;
@@ -45,6 +47,7 @@ export const test = base.extend<Fixtures>({
   setPasswordPage: async ({ page }, use) => use(new SetPasswordPage(page)),
   settingsPage: async ({ page }, use) => use(new SettingsPage(page)),
   availabilityPage: async ({ page }, use) => use(new AvailabilityPage(page)),
+  agendaPage: async ({ page }, use) => use(new AgendaPage(page)),
   visitLocationPage: async ({ page }, use) => use(new VisitLocationPage(page)),
   mailbox: async ({}, use) => {
     const mailbox = await MailboxPage.open();

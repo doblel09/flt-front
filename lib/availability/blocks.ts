@@ -3,7 +3,7 @@ import type { TimeBlockDto } from "@/lib/api/types";
 /** Lo mismo que valida el servidor (DIS-01); aquí solo para avisar antes de enviar. */
 export type BlockProblem = "none" | "empty" | "end-not-after-start" | "overlap";
 
-const toMinutes = (time: string) => {
+export const toMinutes = (time: string) => {
   const [h, m] = time.split(":").map(Number);
   return h * 60 + m;
 };
@@ -59,4 +59,33 @@ export function optionLabel(iso: string): string {
 /** Los días de la lista entre dos fechas (incluidas) que caen en esos días de la semana. */
 export function daysInRange(days: { date: string }[], from: string, to: string, weekdays: Set<number>): string[] {
   return days.map((d) => d.date).filter((date) => date >= from && date <= to && weekdays.has(parseIsoDate(date).weekday));
+}
+
+/** «08:00» → «8:00 a. m.»; «14:00» → «2:00 p. m.» (el formato del diseño de Elegir cita). */
+export function timeLabel(time: string): string {
+  const [h] = time.split(":").map(Number);
+  return `${clock12(time)} ${h < 12 ? "a. m." : "p. m."}`;
+}
+
+const WEEKDAY_NAMES = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+
+/** «miércoles 23» (para «Horas para el miércoles 23»). */
+export function dayName(iso: string): string {
+  const { day, weekday } = parseIsoDate(iso);
+  return `${WEEKDAY_NAMES[weekday]} ${day}`;
+}
+
+/** El mes o los dos meses que cubren las fechas: «Marzo» o «Diciembre y enero». */
+export function monthsLabel(dates: string[]): string {
+  const names = [...new Set(dates.map((d) => MONTHS[parseIsoDate(d).month - 1]))];
+  const text = names.join(" y ");
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+
+/** La fecha «n» días después (o antes) de otra, sin pasar por zonas horarias. */
+export function addDays(iso: string, n: number): string {
+  const { year, month, day } = parseIsoDate(iso);
+  const d = new Date(Date.UTC(year, month - 1, day + n));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(d.getUTCDate()).padStart(2, "0")}`;
 }

@@ -103,7 +103,10 @@ export type TimeBlockDto = { start: string; end: string };
 export type AvailabilityDayDto = { date: string; blocks: TimeBlockDto[] };
 
 /** El calendario de 14 días de un área (GET /v1/panel/availability/{area}). */
-export type AvailabilityDto = { from: string; to: string; days: AvailabilityDayDto[] };
+/** Una cita activa que quedó fuera de las horas recién publicadas: se conserva y se avisa (DIS-05). */
+export type KeptAppointmentDto = { id: string; date: string; start: string; end: string; status: AppointmentStatus };
+
+export type AvailabilityDto = { from: string; to: string; days: AvailabilityDayDto[]; keptAppointments: KeptAppointmentDto[] };
 
 export type ApplyRangeRequest = { from: string; to: string; weekdays: number[]; blocks: TimeBlockDto[]; confirmReplace?: boolean };
 
@@ -121,3 +124,19 @@ export type VisitQuoteDto = {
   coverageKm: number;
   whatsApp: string | null;
 };
+
+// --- horas y apartados (010) ---
+
+export type AppointmentStatus = "Pending" | "Approved" | "Rejected" | "Cancelled";
+
+export type SlotDto = { start: string; end: string };
+export type SlotDayDto = { date: string; slots: SlotDto[] };
+
+/** Las horas de los próximos 14 días (POST /v1/visits/slots). Fuera de la cobertura o sin medir no hay horas. */
+export type SlotsDto = { status: VisitQuoteStatus; days: SlotDayDto[] };
+
+export type HoldDto = { id: string; date: string; start: string; end: string; expiresAt: string };
+
+export type AgendaAppointmentDto = { id: string; start: string; end: string; status: AppointmentStatus; travelAndMarginMinutes: number | null };
+export type AgendaDayDto = { date: string; closed: boolean; blocks: TimeBlockDto[]; appointments: AgendaAppointmentDto[] };
+export type AgendaDto = { from: string; to: string; days: AgendaDayDto[] };

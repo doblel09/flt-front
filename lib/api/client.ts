@@ -1,7 +1,9 @@
 import type {
   ApplyRangeRequest,
+  AgendaDto,
   AvailabilityDto,
   BankAccountDto,
+  HoldDto,
   BankAccountRequest,
   BrandDto,
   BusinessProfileDto,
@@ -12,6 +14,7 @@ import type {
   LoginResultDto,
   RangeResultDto,
   RatesDto,
+  SlotsDto,
   SessionDto,
   TimeBlockDto,
   VisitQuoteDto,
@@ -184,3 +187,16 @@ export const applyAvailabilityRange = (area: AvailabilityArea, body: ApplyRangeR
 
 export const quoteVisit = (latitude: number, longitude: number) =>
   request<VisitQuoteDto>("/v1/visits/quote", { method: "POST", body: { latitude, longitude }, refreshOn401: false });
+
+// --- horas, apartados y agenda (010) ---
+
+export const findSlots = (latitude: number, longitude: number) =>
+  request<SlotsDto>("/v1/visits/slots", { method: "POST", body: { latitude, longitude }, refreshOn401: false });
+
+export const holdSlot = (latitude: number, longitude: number, date: string, start: string, replaceHoldId?: string) =>
+  request<HoldDto>("/v1/visits/holds", { method: "POST", body: { latitude, longitude, date, start, replaceHoldId }, refreshOn401: false });
+
+export const releaseHold = (id: string) => request<void>(`/v1/visits/holds/${id}`, { method: "DELETE", refreshOn401: false });
+
+export const getAgenda = (area: AvailabilityArea, from?: string) =>
+  request<AgendaDto>(`/v1/panel/agenda/${area}${from ? `?from=${from}` : ""}`);

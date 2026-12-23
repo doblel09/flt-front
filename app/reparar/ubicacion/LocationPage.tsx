@@ -5,8 +5,8 @@ import { LocationStep } from "@/components/location/LocationStep";
 import { LinkButton } from "@/components/ui/LinkButton";
 
 /**
- * Paso 2 de 4 del formulario de reparación (009). Los demás pasos llegan con la solicitud (012):
- * allí «Continuar» guardará esto y abrirá el calendario.
+ * Paso 2 de 4 del formulario de reparación (009). «Continuar» abre el paso 3 con el punto en la dirección (010);
+ * guardar dirección, ciudad y referencias con la orden llega con la solicitud (012).
  */
 export function LocationPage() {
   const router = useRouter();
@@ -25,7 +25,7 @@ export function LocationPage() {
           <div className="h-full w-1/2 bg-azul" />
         </div>
       </header>
-      <LocationStep onContinue={() => {}} />
+      <LocationStep onContinue={(l) => router.push(`/reparar/cita?lat=${l.latitude}&lon=${l.longitude}`)} />
     </main>
   );
 }

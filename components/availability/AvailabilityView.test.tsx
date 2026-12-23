@@ -17,6 +17,7 @@ function calendar(overrides: Record<string, { start: string; end: string }[]> = 
   return {
     from: DATES[0],
     to: DATES[13],
+    keptAppointments: [],
     days: DATES.map((date) => ({ date, blocks: overrides[date] ?? (["2026-12-25", "2026-12-27", "2027-01-03"].includes(date) ? [] : FULL) })),
   };
 }
@@ -161,6 +162,59 @@ describe("AvailabilityView — one day (DIS-01)", () => {
     expect(await screen.findByTestId("disponibilidad-error")).toHaveTextContent("próximos 13 días");
     expect(screen.getByTestId("disponibilidad-desde-0")).toHaveValue("07:30");
     expect(screen.getByTestId("disponibilidad-aplicar")).toBeEnabled();
+  });
+});
+
+describe("AvailabilityView — appointments left outside the new hours (DIS-05)", () => {
+  it("after saving a day it lists the appointments it kept", async () => {
+    api.setAvailabilityDay.mockResolvedValue({
+      ...calendar(),
+      keptAppointments: [{ id: "a1", date: "2026-12-22", start: "14:00", end: "15:00", status: "Approved" }],
+    });
+    renderAs("Technician");
+    await ready();
+    await userEvent.click(day("2026-12-22"));
+
+    await userEvent.click(screen.getByTestId("disponibilidad-aplicar"));
+
+    const kept = await screen.findByTestId("disponibilidad-conservadas");
+    expect(kept).toHaveTextContent("Se conserva 1 cita fuera de las nuevas horas");
+    expect(kept).toHaveTextContent("Mar 22, 2:00 p. m. a 3:00 p. m.");
+    expect(kept).toHaveTextContent("Aprobada");
+  });
+
+  it("says nothing when no appointment was left outside", async () => {
+    api.setAvailabilityDay.mockResolvedValue(calendar());
+    renderAs("Technician");
+    await ready();
+    await userEvent.click(day("2026-12-22"));
+
+    await userEvent.click(screen.getByTestId("disponibilidad-aplicar"));
+
+    await screen.findByTestId("disponibilidad-aviso");
+    expect(screen.queryByTestId("disponibilidad-conservadas")).not.toBeInTheDocument();
+  });
+
+  it("a range lists them too, in plural", async () => {
+    api.applyAvailabilityRange.mockResolvedValue({
+      daysChanged: 7,
+      availability: {
+        ...calendar(),
+        keptAppointments: [
+          { id: "a1", date: "2026-12-28", start: "14:00", end: "15:00", status: "Pending" },
+          { id: "a2", date: "2026-12-29", start: "16:00", end: "17:00", status: "Approved" },
+        ],
+      },
+    });
+    renderAs("Technician");
+    await ready();
+    await userEvent.click(screen.getByTestId("disponibilidad-modo-rango"));
+    await userEvent.selectOptions(screen.getByTestId("disponibilidad-del"), "2026-12-28");
+    await userEvent.selectOptions(screen.getByTestId("disponibilidad-al"), "2027-01-04");
+
+    await userEvent.click(screen.getByTestId("disponibilidad-aplicar"));
+
+    expect(await screen.findByTestId("disponibilidad-conservadas")).toHaveTextContent("Se conservan 2 citas fuera de las nuevas horas");
   });
 });
 
