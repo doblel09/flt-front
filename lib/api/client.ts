@@ -4,6 +4,7 @@ import type {
   OrderDetailDto,
   OrderListItemDto,
   PublicBrandDto,
+  PublicBusinessDto,
   CreateRepairRequest,
   OrderCreatedDto,
   ApplyRangeRequest,
@@ -320,3 +321,5 @@ export const getWarranties = () => request<WarrantyDto[]>("/v1/panel/warranties"
 
 export const updateWarranties = (warranties: UpdateWarrantyRequest[]) =>
   request<WarrantyDto[]>("/v1/panel/warranties", { method: "PUT", body: { warranties } });
+
+export const getPublicBusiness = () => request<PublicBusinessDto>("/v1/negocio");

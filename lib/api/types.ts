@@ -357,3 +357,8 @@ export type WarrantyDto = {
 };
 
 export type UpdateWarrantyRequest = { type: InvoiceType; days: number | null; usedDays: number | null; coverage: string | null; exclusions: string | null };
+
+// --- sitio público (017) ---
+
+/** Datos públicos del negocio: lo que el administrador no escribió llega vacío. Nunca la dirección completa. */
+export type PublicBusinessDto = { name: string; phone: string; whatsApp: string; email: string; city: string };

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 
 export const metadata: Metadata = { title: "Términos y uso de tus datos · FLT Technologies" };
 
@@ -19,10 +20,10 @@ const CONDITIONS = [
   "La garantía de cada servicio aparece en tu factura.",
 ];
 
-/** Términos y uso de tus datos (diseño terminos-y-datos). Versión 1. El encabezado y el pie del sitio llegan con el requerimiento 017. */
+/** Términos y uso de tus datos (diseño terminos-y-datos). Versión 1. */
 export default function TermsPage() {
   return (
-    <main data-testid="terminos" className="mx-auto flex w-full max-w-2xl flex-col gap-8 px-5 py-10">
+    <main data-testid="terminos" className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 px-5 py-10">
       <header>
         <h1 className="font-titulo text-3xl font-bold text-azul-oscuro">Términos y uso de tus datos</h1>
         <p className="mt-3 text-gris">
@@ -56,7 +57,12 @@ export default function TermsPage() {
 
       <section>
         <h2 className="font-titulo text-xl font-semibold text-azul-oscuro">Tus derechos</h2>
-        <p className="mt-3">Puedes pedirnos ver, corregir o eliminar tus datos, y retirar tu autorización, según la Ley 172‑13. Podemos conservar lo que otra ley nos obligue a guardar.</p>
+        <p className="mt-3">
+          Puedes pedirnos ver, corregir o eliminar tus datos, y retirar tu autorización, según la Ley 172‑13. Podemos conservar lo que otra ley nos obligue a guardar.{" "}
+          <Link data-testid="terminos-contacto" href="/contacto#datos" className="font-medium text-azul underline hover:text-azul-oscuro">
+            Cómo pedirlo en Contacto
+          </Link>
+        </p>
       </section>
 
       <section>
