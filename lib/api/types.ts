@@ -9,6 +9,8 @@ export type HealthDto = {
 export type ErrorDto = {
   code: string;
   message: string;
+  /** Solo en algunos errores: los segundos para reintentar (429), otras horas libres… */
+  data?: unknown;
 };
 
 export type Role = "Administrator" | "Technician" | "Salesperson";

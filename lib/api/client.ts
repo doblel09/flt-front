@@ -8,6 +8,10 @@ export class ApiError extends Error {
   constructor(
     readonly code: string,
     message: string,
+    /** Si pasó el límite de uso (429): segundos que hay que esperar. */
+    readonly retryAfterSeconds?: number,
+    /** Datos extra que explica la API (por ejemplo, otras horas libres). */
+    readonly data?: unknown,
   ) {
     super(message);
   }
@@ -35,9 +39,22 @@ async function send(path: string, { method = "GET", body }: Options): Promise<Re
   }
 }
 
+function retryAfterSeconds(response: Response, data: unknown): number | undefined {
+  if (response.status !== 429) return undefined;
+  const fromBody = (data as { retryAfterSeconds?: unknown } | null | undefined)?.retryAfterSeconds;
+  if (typeof fromBody === "number") return fromBody;
+  const fromHeader = Number(response.headers.get("Retry-After"));
+  return Number.isFinite(fromHeader) && fromHeader > 0 ? fromHeader : undefined;
+}
+
 async function toError(response: Response): Promise<ApiError> {
   const error = (await response.json().catch(() => null)) as Partial<ErrorDto> | null;
-  return new ApiError(error?.code ?? "ERROR_DESCONOCIDO", error?.message ?? "Ocurrió un error inesperado. Intenta de nuevo.");
+  return new ApiError(
+    error?.code ?? "ERROR_DESCONOCIDO",
+    error?.message ?? "Ocurrió un error inesperado. Intenta de nuevo.",
+    retryAfterSeconds(response, error?.data),
+    error?.data,
+  );
 }
 
 // Una sola renovación a la vez: si varias peticiones fallan juntas, comparten la misma. La API revoca la

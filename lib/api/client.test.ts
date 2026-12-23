@@ -79,6 +79,48 @@ describe("authentication calls", () => {
   });
 });
 
+describe("errors that explain themselves", () => {
+  it("a 429 carries the seconds to wait from the body", async () => {
+    stubFetch(json(429, { code: "DEMASIADAS_SOLICITUDES", message: "Hiciste muchas solicitudes. Espera 42 segundos e intenta de nuevo.", data: { retryAfterSeconds: 42 } }));
+
+    const error = await login("a@flt.example", "x").catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ code: "DEMASIADAS_SOLICITUDES", retryAfterSeconds: 42 });
+    expect((error as ApiError).message).toContain("Espera 42 segundos");
+  });
+
+  it("without data in the body it falls back to the Retry-After header", async () => {
+    stubFetch(new Response(JSON.stringify({ code: "DEMASIADAS_SOLICITUDES", message: "Espera." }), { status: 429, headers: { "Retry-After": "30" } }));
+
+    const error = await login("a@flt.example", "x").catch((e: unknown) => e);
+
+    expect(error).toMatchObject({ retryAfterSeconds: 30 });
+  });
+
+  it("other errors have no wait time and keep the extra data of the API", async () => {
+    stubFetch(json(409, { code: "HORA_NO_DISPONIBLE", message: "Esa hora ya se ocupó. Elige otra.", data: { alternativeSlots: [{ start: "2026-03-10T14:00:00Z" }] } }));
+
+    const error = await login("a@flt.example", "x").catch((e: unknown) => e);
+
+    expect(error).toMatchObject({ code: "HORA_NO_DISPONIBLE", data: { alternativeSlots: [{ start: "2026-03-10T14:00:00Z" }] } });
+    expect((error as ApiError).retryAfterSeconds).toBeUndefined();
+  });
+
+  it("an unexpected 500 shows the API's fixed code and Spanish message", async () => {
+    stubFetch(json(500, { code: "ERROR_INTERNO", message: "Algo salió mal de nuestro lado. Intenta de nuevo en unos minutos." }));
+
+    await expect(login("a@flt.example", "x")).rejects.toMatchObject({ code: "ERROR_INTERNO" });
+  });
+
+  it("a 429 while renewing the session does not log the person out by itself", async () => {
+    const fetchMock = stubFetch(json(401, { code: "NO_AUTENTICADO", message: "Debes iniciar sesión para continuar." }), json(429, { code: "DEMASIADAS_SOLICITUDES", message: "Espera." }));
+
+    await expect(getSession()).rejects.toMatchObject({ code: "NO_AUTENTICADO" });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe("renewing the session", () => {
   it("on a 401 it refreshes once and repeats the request", async () => {
     const fetchMock = stubFetch(
