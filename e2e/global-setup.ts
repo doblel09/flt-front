@@ -1,6 +1,7 @@
 import { request } from "@playwright/test";
 import { rmSync } from "node:fs";
 import path from "node:path";
+import { seedFailedEmails } from "./support/emails";
 import { codeForStep, currentStep } from "./support/totp";
 import { credentialsOf, saveSecret, writeState } from "./support/users";
 import type { RoleKey } from "./support/users";
@@ -35,4 +36,6 @@ export default async function globalSetup() {
   } finally {
     await api.dispose();
   }
+
+  seedFailedEmails(); // para correos-no-enviados.spec.ts
 }

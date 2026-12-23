@@ -1,5 +1,6 @@
 import { test as base } from "@playwright/test";
 import { EnrollmentPage } from "../pages/EnrollmentPage";
+import { FailedEmailsPage } from "../pages/FailedEmailsPage";
 import { LoginPage } from "../pages/LoginPage";
 import { PanelPage } from "../pages/PanelPage";
 import { SecondStepPage } from "../pages/SecondStepPage";
@@ -13,6 +14,7 @@ type Fixtures = {
   secondStepPage: SecondStepPage;
   enrollmentPage: EnrollmentPage;
   panelPage: PanelPage;
+  failedEmailsPage: FailedEmailsPage;
   codes: TotpCodes;
   credentials: (role: RoleKey) => Credentials;
   /** Inicio de sesión completo por las pantallas: contraseña y código. Termina dentro del panel. */
@@ -25,6 +27,7 @@ export const test = base.extend<Fixtures>({
   secondStepPage: async ({ page }, use) => use(new SecondStepPage(page)),
   enrollmentPage: async ({ page }, use) => use(new EnrollmentPage(page)),
   panelPage: async ({ page }, use) => use(new PanelPage(page)),
+  failedEmailsPage: async ({ page }, use) => use(new FailedEmailsPage(page)),
   codes: async ({}, use) => use(new TotpCodes()),
   credentials: async ({}, use) => use(credentialsOf),
   signInAs: async ({ loginPage, secondStepPage, panelPage, codes }, use) =>

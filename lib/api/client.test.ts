@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiError, getHealth, getSession, login, logout, refreshSession, verifySecondStep } from "./client";
+import { ApiError, getFailedEmails, getHealth, getSession, login, logout, refreshSession, verifySecondStep } from "./client";
 
 const session = { user: { id: "1", name: "Técnico", email: "t@flt.example", role: "Technician", isActive: true }, expiresAt: "2026-03-10T11:15:00Z" };
 
@@ -131,5 +131,33 @@ describe("renewing the session", () => {
     const fetchMock = stubFetch(json(200, session));
     await expect(refreshSession()).resolves.toEqual(session);
     expect(String(fetchMock.mock.calls[0][0])).toMatch(/\/v1\/auth\/refresh$/);
+  });
+});
+
+describe("getFailedEmails", () => {
+  const failed = [{ id: "a1", template: "CreatePassword", recipient: "t@flt.example", reason: "La dirección no existe", attempts: 6, lastAttemptAt: "2026-03-10T20:32:00Z" }];
+
+  it("asks /v1/panel/emails/failed with the session cookies and returns the list", async () => {
+    const fetchMock = stubFetch(json(200, failed));
+
+    await expect(getFailedEmails()).resolves.toEqual(failed);
+
+    expect(String(fetchMock.mock.calls[0][0])).toMatch(/\/v1\/panel\/emails\/failed$/);
+    expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: "GET", credentials: "include" });
+  });
+
+  it("renews the session once on 401 and repeats", async () => {
+    const fetchMock = stubFetch(json(401, { code: "NO_AUTENTICADO", message: "x" }), json(200, session), json(200, failed));
+
+    await expect(getFailedEmails()).resolves.toEqual(failed);
+
+    expect(callsTo(fetchMock, "/v1/auth/refresh")).toHaveLength(1);
+    expect(callsTo(fetchMock, "/v1/panel/emails/failed")).toHaveLength(2);
+  });
+
+  it("throws the API error on 403", async () => {
+    stubFetch(json(403, { code: "ACCESO_DENEGADO", message: "No tienes permiso para esta acción." }));
+
+    await expect(getFailedEmails()).rejects.toMatchObject({ code: "ACCESO_DENEGADO" });
   });
 });

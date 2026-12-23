@@ -1,4 +1,4 @@
-import type { EnrollmentDto, ErrorDto, HealthDto, LoginResultDto, SessionDto } from "./types";
+import type { EnrollmentDto, ErrorDto, FailedEmailDto, HealthDto, LoginResultDto, SessionDto } from "./types";
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5080";
 
@@ -87,3 +87,7 @@ export const refreshSession = () => request<SessionDto>("/v1/auth/refresh", { me
 export const getSession = () => request<SessionDto>("/v1/auth/session");
 
 export const logout = () => request<void>("/v1/auth/session", { method: "DELETE" });
+
+// --- correos (solo administrador) ---
+
+export const getFailedEmails = () => request<FailedEmailDto[]>("/v1/panel/emails/failed");

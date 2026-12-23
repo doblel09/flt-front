@@ -41,3 +41,17 @@ export type SessionDto = {
   /** ISO 8601: cuándo vence el token de acceso (se renueva solo). */
   expiresAt: string;
 };
+
+/** Plantillas de correo que la API conoce. Un valor nuevo no rompe la pantalla: se muestra con un nombre genérico. */
+export type EmailTemplate = "CreatePassword" | "PasswordChanged";
+
+/** Un correo que ya no se volverá a intentar (GET /v1/panel/emails/failed). El motivo ya viene en español. */
+export type FailedEmailDto = {
+  id: string;
+  template: EmailTemplate | (string & {});
+  recipient: string;
+  reason: string;
+  attempts: number;
+  /** ISO 8601, en UTC. */
+  lastAttemptAt: string;
+};
