@@ -15,8 +15,8 @@ const invoice = (change: Partial<InvoiceDto> = {}): InvoiceDto => ({
   id: "f1", number: "0001", type: "Repair", status: "Issued", orderId: "o1", orderNumber: "0001",
   customerName: "Ana Pérez", customerEmail: "ana@correo.com", customerPhone: "809 555 0100",
   lines: [
-    { id: "l1", description: "Mano de obra", quantity: 1, unitPrice: 3000, total: 3000 },
-    { id: "l2", description: "Fuente de poder", quantity: 1, unitPrice: 2000, total: 2000 },
+    { id: "l1", productId: null, description: "Mano de obra", quantity: 1, unitPrice: 3000, total: 3000 },
+    { id: "l2", productId: null, description: "Fuente de poder", quantity: 1, unitPrice: 2000, total: 2000 },
   ],
   subtotal: 5000, travelFee: 0, discount: 0, evaluationDiscount: 1420, total: 3580, paid: 0, balance: 3580,
   warranty: { included: true, title: "Garantía de reparación", text: "90 días.", isConfigured: true },

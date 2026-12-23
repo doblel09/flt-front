@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 
-type Category = "VideoIntercom" | "AudioIntercom" | "AccessControl";
+type Category = "VideoIntercom" | "AudioIntercom" | "AccessControl" | "SparePart";
 type PropertyType = "House" | "Apartment" | "Building";
 
 export type NewProduct = {
@@ -57,6 +57,11 @@ export class CatalogPanelPage {
 
   status(name: string): Locator {
     return this.row(name).locator("[data-testid^='catalogo-estado-']");
+  }
+
+  /** La existencia que muestra la lista del catálogo. */
+  stock(name: string): Locator {
+    return this.row(name).locator("[data-testid^='catalogo-existencia-']");
   }
 
   toggle(name: string): Locator {

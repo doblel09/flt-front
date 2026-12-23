@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { areasFor, canAccess } from "./areas";
+import { areasFor, canAccess, invoiceTypesFor } from "./areas";
+
+describe("invoiceTypesFor (020)", () => {
+  it("gives each role the invoice types of its areas", () => {
+    expect(invoiceTypesFor("Technician")).toEqual(["Repair", "NewEquipment"]);
+    expect(invoiceTypesFor("Salesperson")).toEqual(["Electronics"]);
+    expect(invoiceTypesFor("Administrator")).toEqual(["Repair", "NewEquipment", "Electronics"]);
+    expect(invoiceTypesFor("Root" as never)).toEqual([]);
+  });
+});
 
 describe("canAccess (refleja las reglas del backend; el servidor es quien decide)", () => {
   it.each([

@@ -82,6 +82,22 @@ describe("ProductForm", () => {
     await vi.waitFor(() => expect(push).toHaveBeenCalledWith("/panel/catalogo"));
   });
 
+  it("offers the «Repuestos» category and saves it", async () => {
+    api.createProduct.mockResolvedValue(existing);
+    render(<ProductForm />);
+    await screen.findByTestId("producto-nombre");
+
+    expect(screen.getByRole("option", { name: "Repuestos" })).toBeInTheDocument();
+    await userEvent.type(screen.getByTestId("producto-nombre"), "Fuente de poder");
+    await userEvent.selectOptions(screen.getByTestId("producto-categoria"), "SparePart");
+    await userEvent.type(screen.getByTestId("producto-precio"), "2000");
+    await userEvent.type(screen.getByTestId("producto-existencia"), "5");
+    await userEvent.type(screen.getByTestId("producto-minutos"), "0");
+    await userEvent.click(screen.getByTestId("producto-guardar"));
+
+    expect(api.createProduct).toHaveBeenCalledWith(expect.objectContaining({ name: "Fuente de poder", category: "SparePart", price: 2000 }));
+  });
+
   it("marks the missing and invalid fields without calling the API", async () => {
     render(<ProductForm />);
     await screen.findByTestId("producto-nombre");

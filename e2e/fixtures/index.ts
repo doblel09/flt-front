@@ -18,6 +18,7 @@ import { OrdersApiPage } from "../pages/OrdersApiPage";
 import { OrdersPanelPage } from "../pages/OrdersPanelPage";
 import { OrderTrackingPage } from "../pages/OrderTrackingPage";
 import { BusinessApiPage } from "../pages/BusinessApiPage";
+import { ProductsApiPage } from "../pages/ProductsApiPage";
 import { PanelPage } from "../pages/PanelPage";
 import { PublicSitePage } from "../pages/PublicSitePage";
 import { RecoverPage } from "../pages/RecoverPage";
@@ -52,6 +53,7 @@ type Fixtures = {
   invoicesPage: InvoicesPage;
   customerDataErasurePage: CustomerDataErasurePage;
   ordersApi: OrdersApiPage;
+  productsApi: ProductsApiPage;
   repairEquipmentPage: RepairEquipmentPage;
   repairConfirmPage: RepairConfirmPage;
   /** El buzón de pruebas, ya vacío. */
@@ -85,6 +87,7 @@ export const test = base.extend<Fixtures>({
   ordersPanelPage: async ({ page }, use) => use(new OrdersPanelPage(page)),
   invoicesPage: async ({ page }, use) => use(new InvoicesPage(page)),
   customerDataErasurePage: async ({ page }, use) => use(new CustomerDataErasurePage(page)),
+  productsApi: async ({ page }, use) => use(new ProductsApiPage(page)),
   ordersApi: async ({ playwright }, use) => {
     const request = await playwright.request.newContext();
     await use(new OrdersApiPage(request));

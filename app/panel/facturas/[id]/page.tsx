@@ -4,7 +4,7 @@ import { InvoiceDetailPage } from "./InvoiceDetailPage";
 
 export default function Page() {
   return (
-    <AreaGate area="intercom">
+    <AreaGate area={["intercom", "electronics"]}>
       <Suspense>
         <InvoiceDetailPage />
       </Suspense>

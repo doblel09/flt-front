@@ -130,7 +130,7 @@ export function ProductsPanelView() {
                     </td>
                     <td className="p-3">{p.brandName ?? "—"}</td>
                     <td className="p-3 text-right">{money(p.price)}</td>
-                    <td className="p-3 text-right">{p.stock}</td>
+                    <td data-testid={`catalogo-existencia-${p.id}`} className="p-3 text-right">{p.stock}</td>
                     <td className="p-3">{installText(p.installMinutes) ?? "—"}</td>
                     <td data-testid={`catalogo-estado-${p.id}`} className={`p-3 font-semibold ${st.color}`}>
                       {st.label}

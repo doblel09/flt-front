@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
 import { ApiError, createProduct, getBrands, getPanelProduct, updateProduct, uploadProductPhoto } from "@/lib/api/client";
 import type { BrandDto, ProductAdminDto, ProductCategory, PropertyType, SaveProductRequest } from "@/lib/api/types";
-import { CATEGORIES, PROPERTY_TYPES } from "@/lib/catalog/format";
+import { PANEL_CATEGORIES, PROPERTY_TYPES } from "@/lib/catalog/format";
 import { PhotoPicker } from "@/components/photos/PhotoPicker";
 import { ErrorMessage } from "@/components/ui/ErrorMessage";
 import { Field } from "@/components/ui/Field";
@@ -198,7 +198,7 @@ export function ProductForm({ id }: { id?: string }) {
               className={`${control} h-12 ${errors.category ? "border-rojo" : "border-borde-campo"}`}
             >
               <option value="">Elige una categoría</option>
-              {CATEGORIES.map((c) => (
+              {PANEL_CATEGORIES.map((c) => (
                 <option key={c.value} value={c.value}>
                   {c.label}
                 </option>

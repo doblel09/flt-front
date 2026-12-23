@@ -6,6 +6,9 @@ export const CATEGORIES: { value: ProductCategory; label: string }[] = [
   { value: "AccessControl", label: "Control de acceso" },
 ];
 
+/** Las del formulario del panel: agrega «Repuestos» (020), que el catálogo público no ofrece. */
+export const PANEL_CATEGORIES: { value: ProductCategory; label: string }[] = [...CATEGORIES, { value: "SparePart", label: "Repuestos" }];
+
 export const PROPERTY_TYPES: { value: PropertyType; label: string }[] = [
   { value: "House", label: "Casa" },
   { value: "Apartment", label: "Apartamento" },

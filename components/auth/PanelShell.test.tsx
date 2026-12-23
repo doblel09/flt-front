@@ -64,7 +64,8 @@ describe("PanelShell menu", () => {
     else expect(screen.queryByTestId("panel-menu-ordenes")).not.toBeInTheDocument();
   });
 
-  it.each([["Administrator", true], ["Technician", true], ["Salesperson", false]])("gives %s the «Facturas» entry: %s", async (role, expected) => {
+  // 020: el vendedor factura electrónicos.
+  it.each([["Administrator", true], ["Technician", true], ["Salesperson", true]])("gives %s the «Facturas» entry: %s", async (role, expected) => {
     getSession.mockResolvedValue(sessionOf(role as string));
     renderShell();
 

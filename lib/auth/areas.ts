@@ -1,4 +1,4 @@
-import type { Role } from "@/lib/api/types";
+import type { InvoiceType, Role } from "@/lib/api/types";
 
 export type Area = "intercom" | "electronics";
 
@@ -18,3 +18,9 @@ export const roleLabel: Record<Role, string> = {
   Technician: "Técnico",
   Salesperson: "Vendedor",
 };
+
+// Refleja los permisos por tipo de factura del servidor (020): Repair y NewEquipment con intercomunicación, Electronics con electrónicos.
+const INVOICE_AREA: Record<InvoiceType, Area> = { Repair: "intercom", NewEquipment: "intercom", Electronics: "electronics" };
+
+export const invoiceTypesFor = (role: Role): InvoiceType[] =>
+  (Object.keys(INVOICE_AREA) as InvoiceType[]).filter((type) => canAccess(role, INVOICE_AREA[type]));

@@ -27,6 +27,12 @@ export class InvoicesPage {
   readonly issue: Locator;
   readonly saveDraft: Locator;
   readonly formError: Locator;
+  readonly addFromCatalog: Locator;
+  readonly catalogSearch: Locator;
+  readonly catalogEmpty: Locator;
+  readonly blankNote: Locator;
+  readonly sourceOrder: Locator;
+  readonly loadError: Locator;
   // Detalle
   readonly heading: Locator;
   readonly status: Locator;
@@ -73,6 +79,12 @@ export class InvoicesPage {
     this.issue = page.getByTestId("crear-emitir");
     this.saveDraft = page.getByTestId("crear-guardar");
     this.formError = page.getByTestId("crear-error");
+    this.addFromCatalog = page.getByTestId("crear-catalogo");
+    this.catalogSearch = page.getByTestId("crear-catalogo-buscar");
+    this.catalogEmpty = page.getByTestId("crear-catalogo-vacio");
+    this.blankNote = page.getByText("Lo que agregues en blanco no cambia el inventario.");
+    this.sourceOrder = page.getByTestId("crear-origen-orden");
+    this.loadError = page.getByTestId("factura-error-carga");
     this.heading = page.getByTestId("factura-numero");
     this.status = page.getByTestId("factura-estado");
     this.subtotalDetail = page.getByTestId("factura-subtotal");
@@ -104,6 +116,47 @@ export class InvoicesPage {
 
   row(id: string): Locator {
     return this.page.getByTestId(`facturas-fila-${id}`);
+  }
+
+  /** Cada tipo de factura que ofrece Crear factura. */
+  typeButtons(): Locator {
+    return this.page.locator("[data-testid^='crear-tipo-']");
+  }
+
+  catalogProduct(id: string): Locator {
+    return this.page.getByTestId(`crear-catalogo-producto-${id}`);
+  }
+
+  /** Los productos del selector del catálogo, por nombre. */
+  catalogProductNamed(name: string): Locator {
+    return this.page.locator("[data-testid^='crear-catalogo-producto-']").filter({ hasText: name });
+  }
+
+  linePrice(index: number): Locator {
+    return this.page.getByTestId(`crear-linea-precio-${index}`);
+  }
+
+  lineQuantity(index: number): Locator {
+    return this.page.getByTestId(`crear-linea-cantidad-${index}`);
+  }
+
+  /** Abre el selector y elige el producto por su nombre. */
+  async addProductFromCatalog(name: string) {
+    await this.addFromCatalog.click();
+    await this.catalogSearch.fill(name);
+    await this.catalogProductNamed(name).click();
+  }
+
+  /** Los datos del cliente que hacen falta para emitir (ficticios). */
+  async fillCustomer(name = "Cliente de Prueba") {
+    await this.customer.fill(name);
+    await this.phone.fill("809 555 0100");
+    await this.email.fill("cliente@correo.com");
+  }
+
+  /** El id de la factura que se está viendo (/panel/facturas/{id}). */
+  currentInvoiceId(): string {
+    return new URL(this.page.url()).pathname.split("/").pop() ?? "";
   }
 
   lineDescription(index: number): Locator {

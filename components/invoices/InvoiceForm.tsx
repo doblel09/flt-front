@@ -7,16 +7,30 @@ import { Button } from "@/components/ui/Button";
 import { ErrorMessage } from "@/components/ui/ErrorMessage";
 import { Field } from "@/components/ui/Field";
 import {
-  ApiError, createInvoice, getOrders, getWarranties, issueInvoice, registerInvoicePayment, updateInvoice,
+  ApiError, createInvoice, getOrders, getPanelProducts, getWarranties, issueInvoice, registerInvoicePayment, updateInvoice,
 } from "@/lib/api/client";
-import type { InvoiceDto, InvoiceLineRequest, InvoiceType, OrderListItemDto, WarrantyDto } from "@/lib/api/types";
+import type { InvoiceDto, InvoiceLineRequest, InvoiceType, OrderListItemDto, ProductAdminDto, WarrantyDto } from "@/lib/api/types";
+import { canAccess, invoiceTypesFor } from "@/lib/auth/areas";
+import { useSession } from "@/lib/auth/SessionProvider";
+import { money } from "@/lib/catalog/format";
 import { pesos } from "@/lib/visits/money";
 import { TYPE_LABEL, TYPE_WARRANTY_LABEL } from "./labels";
 
 const GENERIC = "Ocurrió un error inesperado. Intenta de nuevo.";
-const TYPES: InvoiceType[] = ["Repair", "NewEquipment", "Electronics"];
+const EQUIPMENT_CATEGORIES = ["VideoIntercom", "AudioIntercom", "AccessControl"];
+const CATALOG_LABEL: Record<InvoiceType, string> = { Repair: "Repuestos", NewEquipment: "Equipos nuevos", Electronics: "Electrónicos" };
 
-type LineForm = { description: string; quantity: string; unitPrice: string };
+/** Los productos activos que cada tipo de factura acepta (el servidor lo vuelve a comprobar). */
+function fitsType(p: ProductAdminDto, type: InvoiceType): boolean {
+  if (!p.isActive) return false;
+  if (type === "Electronics") return p.area === "Electronics";
+  if (p.area !== "Intercom") return false;
+  return type === "Repair" ? p.category === "SparePart" : p.category !== null && EQUIPMENT_CATEGORIES.includes(p.category);
+}
+
+/** Con productId la línea viene del catálogo: nombre y precio fijos, solo cambia la cantidad. */
+type LineForm = { description: string; quantity: string; unitPrice: string; productId?: string };
+type Catalog = { kind: "loading" } | { kind: "error"; message: string } | { kind: "ready"; products: ProductAdminDto[] };
 
 const blankLine = (): LineForm => ({ description: "", quantity: "1", unitPrice: "" });
 
@@ -42,6 +56,9 @@ type Props = {
 /** Crear factura (015, diseño panel-crear-factura), también para editar un borrador. El total lo calcula el servidor. */
 export function InvoiceForm({ initialOrderId = null, invoice, onCancel, onSaved }: Props) {
   const router = useRouter();
+  const { user } = useSession();
+  const types = user ? invoiceTypesFor(user.role) : [];
+  const canOrder = user ? canAccess(user.role, "intercom") : false;
   const editing = invoice !== undefined;
 
   const [warranties, setWarranties] = useState<WarrantyDto[] | null>(null);
@@ -49,16 +66,16 @@ export function InvoiceForm({ initialOrderId = null, invoice, onCancel, onSaved 
   const [attempt, setAttempt] = useState(0);
   const [orders, setOrders] = useState<OrderListItemDto[]>([]);
 
-  const [source, setSource] = useState<"order" | "blank">(editing ? "blank" : "order");
+  const [source, setSource] = useState<"order" | "blank">(editing || !canOrder ? "blank" : "order");
   const [orderId, setOrderId] = useState(initialOrderId ?? "");
-  const [type, setType] = useState<InvoiceType>(invoice?.type ?? "Repair");
+  const [type, setType] = useState<InvoiceType>(invoice?.type ?? types[0] ?? "Repair");
   // null = el usuario no lo ha tocado: con una orden se muestra el nombre de su cliente.
   const [typedName, setName] = useState<string | null>(invoice?.customerName ?? null);
   const [phone, setPhone] = useState(invoice?.customerPhone ?? "");
   const [email, setEmail] = useState(invoice?.customerEmail ?? "");
   const [lines, setLines] = useState<LineForm[]>(
     invoice && invoice.lines.length > 0
-      ? invoice.lines.map((l) => ({ description: l.description, quantity: String(l.quantity), unitPrice: String(l.unitPrice) }))
+      ? invoice.lines.map((l) => ({ description: l.description, quantity: String(l.quantity), unitPrice: String(l.unitPrice), ...(l.productId ? { productId: l.productId } : {}) }))
       : [blankLine()],
   );
   const [warranty, setWarranty] = useState<boolean | null>(invoice ? invoice.warranty.included : null);
@@ -67,6 +84,12 @@ export function InvoiceForm({ initialOrderId = null, invoice, onCancel, onSaved 
   const [error, setError] = useState<string | null>(null);
   const [issuedId, setIssuedId] = useState<string | null>(null);
   const savedId = useRef<string | null>(invoice?.id ?? null);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [catalog, setCatalog] = useState<Catalog>({ kind: "loading" });
+  const [catalogAttempt, setCatalogAttempt] = useState(0);
+  const [catalogSearch, setCatalogSearch] = useState("");
+  const effectiveType: InvoiceType = source === "order" ? "Repair" : type;
+  const catalogArea = effectiveType === "Electronics" ? "Electronics" : "Intercom";
 
   useEffect(() => {
     let cancelled = false;
@@ -87,7 +110,7 @@ export function InvoiceForm({ initialOrderId = null, invoice, onCancel, onSaved 
   }, [attempt]);
 
   useEffect(() => {
-    if (editing) return;
+    if (editing || !canOrder) return;
     let cancelled = false;
     getOrders().then(
       (list) => {
@@ -98,7 +121,23 @@ export function InvoiceForm({ initialOrderId = null, invoice, onCancel, onSaved 
     return () => {
       cancelled = true;
     };
-  }, [editing]);
+  }, [editing, canOrder]);
+
+  useEffect(() => {
+    if (!pickerOpen) return;
+    let cancelled = false;
+    getPanelProducts(catalogArea).then(
+      (products) => {
+        if (!cancelled) setCatalog({ kind: "ready", products });
+      },
+      (e: unknown) => {
+        if (!cancelled) setCatalog({ kind: "error", message: e instanceof ApiError ? e.message : GENERIC });
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [pickerOpen, catalogArea, catalogAttempt]);
 
   const orderCustomer = source === "order" ? (orders.find((o) => o.id === orderId)?.customer ?? "") : "";
   const name = typedName ?? orderCustomer;
@@ -120,18 +159,57 @@ export function InvoiceForm({ initialOrderId = null, invoice, onCancel, onSaved 
       </p>
     );
 
-  const effectiveType: InvoiceType = source === "order" ? "Repair" : type;
   const current = warranties.find((w) => w.type === effectiveType);
   const configured = current?.isConfigured ?? false;
   const included = configured && (warranty ?? true);
   const subtotal = lines.reduce((sum, l) => sum + lineTotal(l), 0);
 
+  /** Las líneas del catálogo son de un tipo: al cambiar de tipo se quitan. */
+  const changeSource = (next: "order" | "blank", nextType: InvoiceType) => {
+    const nextEffective: InvoiceType = next === "order" ? "Repair" : nextType;
+    if (nextEffective !== effectiveType) {
+      setLines((rows) => {
+        const kept = rows.filter((l) => !l.productId);
+        return kept.length > 0 ? kept : [blankLine()];
+      });
+      setPickerOpen(false);
+      setCatalog({ kind: "loading" });
+    }
+    setSource(next);
+    setType(nextType);
+  };
+
+  const openPicker = () => {
+    if (pickerOpen) {
+      setPickerOpen(false);
+      return;
+    }
+    setCatalog({ kind: "loading" });
+    setCatalogSearch("");
+    setPickerOpen(true);
+  };
+
+  const addFromCatalog = (p: ProductAdminDto) => {
+    setLines((rows) => {
+      const same = rows.findIndex((l) => l.productId === p.id);
+      if (same >= 0) return rows.map((l, i) => (i === same ? { ...l, quantity: String((toNumber(l.quantity) ?? 0) + 1) } : l));
+      const line: LineForm = { description: p.name, quantity: "1", unitPrice: String(p.price), productId: p.id };
+      const onlyBlank = rows.length === 1 && rows[0].description.trim() === "" && rows[0].unitPrice.trim() === "";
+      return onlyBlank ? [line] : [...rows, line];
+    });
+    setPickerOpen(false);
+  };
+
   const setLine = (index: number, patch: Partial<LineForm>) => setLines((rows) => rows.map((l, i) => (i === index ? { ...l, ...patch } : l)));
 
   const buildLines = (): InvoiceLineRequest[] =>
     lines
-      .filter((l) => l.description.trim() !== "" || l.unitPrice.trim() !== "")
-      .map((l) => ({ description: l.description.trim() || null, quantity: toNumber(l.quantity), unitPrice: toNumber(l.unitPrice) }));
+      .filter((l) => l.productId || l.description.trim() !== "" || l.unitPrice.trim() !== "")
+      .map((l) =>
+        l.productId
+          ? { description: null, quantity: toNumber(l.quantity), unitPrice: null, productId: l.productId }
+          : { description: l.description.trim() || null, quantity: toNumber(l.quantity), unitPrice: toNumber(l.unitPrice) },
+      );
 
   const body = () => {
     return {
@@ -225,14 +303,14 @@ export function InvoiceForm({ initialOrderId = null, invoice, onCancel, onSaved 
         <div role="group" aria-label="Tipo de factura" className="flex flex-col gap-2">
           <p className="font-semibold text-azul-oscuro">Tipo de factura</p>
           <div className="flex flex-wrap gap-2">
-            {TYPES.map((t) => (
+            {types.map((t) => (
               <button
                 key={t}
                 type="button"
                 data-testid={`crear-tipo-${t}`}
                 aria-pressed={effectiveType === t}
                 disabled={editing || source === "order"}
-                onClick={() => setType(t)}
+                onClick={() => changeSource(source, t)}
                 className={segment(effectiveType === t)}
               >
                 {TYPE_LABEL[t]}
@@ -241,15 +319,15 @@ export function InvoiceForm({ initialOrderId = null, invoice, onCancel, onSaved 
           </div>
         </div>
 
-        {editing ? null : (
+        {editing || !canOrder ? null : (
           <div className="grid gap-4 sm:grid-cols-2">
             <div role="group" aria-label="¿Viene de una orden?" className="flex flex-col gap-2">
               <p className="font-semibold text-azul-oscuro">¿Viene de una orden?</p>
               <div className="flex gap-2">
-                <button type="button" data-testid="crear-origen-orden" aria-pressed={source === "order"} onClick={() => setSource("order")} className={segment(source === "order")}>
+                <button type="button" data-testid="crear-origen-orden" aria-pressed={source === "order"} onClick={() => changeSource("order", type)} className={segment(source === "order")}>
                   Desde una orden
                 </button>
-                <button type="button" data-testid="crear-origen-blanco" aria-pressed={source === "blank"} onClick={() => setSource("blank")} className={segment(source === "blank")}>
+                <button type="button" data-testid="crear-origen-blanco" aria-pressed={source === "blank"} onClick={() => changeSource("blank", type)} className={segment(source === "blank")}>
                   En blanco
                 </button>
               </div>
@@ -281,10 +359,10 @@ export function InvoiceForm({ initialOrderId = null, invoice, onCancel, onSaved 
         <h2 className="font-titulo text-lg font-semibold text-azul-oscuro">Detalle</h2>
         {lines.map((l, i) => (
           <div key={i} className="flex flex-col gap-3 rounded-lg border border-borde p-3">
-            <Field testId={`crear-linea-descripcion-${i}`} label="Descripción" value={l.description} onChange={(e) => setLine(i, { description: e.target.value })} />
+            <Field testId={`crear-linea-descripcion-${i}`} label="Descripción" disabled={Boolean(l.productId)} value={l.description} onChange={(e) => setLine(i, { description: e.target.value })} />
             <div className="grid grid-cols-2 gap-3">
               <Field testId={`crear-linea-cantidad-${i}`} label="Cantidad" inputMode="numeric" value={l.quantity} onChange={(e) => setLine(i, { quantity: e.target.value })} />
-              <Field testId={`crear-linea-precio-${i}`} label="Precio" inputMode="decimal" value={l.unitPrice} onChange={(e) => setLine(i, { unitPrice: e.target.value })} />
+              <Field testId={`crear-linea-precio-${i}`} label="Precio" inputMode="decimal" disabled={Boolean(l.productId)} value={l.unitPrice} onChange={(e) => setLine(i, { unitPrice: e.target.value })} />
             </div>
             <div className="flex items-center justify-between">
               <p className="text-gris">
@@ -298,9 +376,37 @@ export function InvoiceForm({ initialOrderId = null, invoice, onCancel, onSaved 
             </div>
           </div>
         ))}
-        <Button testId="crear-agregar-linea" variant="outline" className="self-start" onClick={() => setLines((rows) => [...rows, blankLine()])}>
-          Agregar en blanco
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button testId="crear-catalogo" variant="outline" className="self-start" onClick={openPicker}>
+            Agregar del catálogo
+          </Button>
+          <Button testId="crear-agregar-linea" variant="outline" className="self-start" onClick={() => setLines((rows) => [...rows, blankLine()])}>
+            Agregar en blanco
+          </Button>
+        </div>
+        {pickerOpen ? (
+          <div data-testid="crear-catalogo-panel" className="flex flex-col gap-2 rounded-lg border border-borde bg-fondo p-3.5">
+            <label htmlFor="crear-catalogo-buscar" className="font-semibold text-azul-oscuro">
+              {CATALOG_LABEL[effectiveType]}
+            </label>
+            <input
+              id="crear-catalogo-buscar"
+              data-testid="crear-catalogo-buscar"
+              type="search"
+              placeholder="Buscar en el catálogo"
+              value={catalogSearch}
+              onChange={(e) => setCatalogSearch(e.target.value)}
+              className="h-12 w-full rounded-md border border-borde-campo bg-white px-3.5 text-azul-oscuro focus-visible:outline-2 focus-visible:outline-azul"
+            />
+            <CatalogList
+              catalog={catalog}
+              type={effectiveType}
+              search={catalogSearch}
+              onPick={addFromCatalog}
+              onRetry={() => { setCatalog({ kind: "loading" }); setCatalogAttempt((n) => n + 1); }}
+            />
+          </div>
+        ) : null}
         <p className="text-gris">Lo que agregues en blanco no cambia el inventario.</p>
       </section>
 
@@ -347,5 +453,50 @@ export function InvoiceForm({ initialOrderId = null, invoice, onCancel, onSaved 
         <p className="text-gris">Al emitirla recibe un número y ya no se puede editar.</p>
       </section>
     </div>
+  );
+}
+
+function CatalogList({ catalog, type, search, onPick, onRetry }: { catalog: Catalog; type: InvoiceType; search: string; onPick: (p: ProductAdminDto) => void; onRetry: () => void }) {
+  if (catalog.kind === "loading")
+    return (
+      <p data-testid="crear-catalogo-cargando" role="status" className="text-gris">
+        Cargando el catálogo…
+      </p>
+    );
+  if (catalog.kind === "error")
+    return (
+      <div className="flex flex-col items-start gap-3">
+        <ErrorMessage testId="crear-catalogo-error">{catalog.message}</ErrorMessage>
+        <Button testId="crear-catalogo-reintentar" onClick={onRetry}>
+          Reintentar
+        </Button>
+      </div>
+    );
+  const text = search.trim().toLowerCase();
+  const items = catalog.products.filter(
+    (p) => fitsType(p, type) && (text === "" || p.name.toLowerCase().includes(text) || (p.model ?? "").toLowerCase().includes(text)),
+  );
+  if (items.length === 0)
+    return (
+      <p data-testid="crear-catalogo-vacio" className="text-gris">
+        No hay productos para esta factura{text ? " con esa búsqueda" : ""}.
+      </p>
+    );
+  return (
+    <ul className="flex flex-col">
+      {items.map((p) => (
+        <li key={p.id}>
+          <button
+            type="button"
+            data-testid={`crear-catalogo-producto-${p.id}`}
+            onClick={() => onPick(p)}
+            className="flex min-h-12 w-full items-center justify-between gap-3 border-t border-borde px-1 text-left text-azul-oscuro focus-visible:outline-2 focus-visible:outline-azul"
+          >
+            <span>{p.name}</span>
+            <span className="font-semibold">{money(p.price)}</span>
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }

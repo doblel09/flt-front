@@ -285,7 +285,8 @@ export type EraseCustomerDataResultDto = { ordersErased: number; erasedAt: strin
 export type InvoiceType = "Repair" | "NewEquipment" | "Electronics";
 export type InvoiceStatus = "Draft" | "Issued" | "PartiallyPaid" | "Paid" | "Voided";
 
-export type InvoiceLineRequest = { description: string | null; quantity: number | null; unitPrice: number | null };
+/** Con `productId` el servidor toma el nombre y el precio del catálogo (020). */
+export type InvoiceLineRequest = { description: string | null; quantity: number | null; unitPrice: number | null; productId?: string };
 
 export type CreateInvoiceRequest = {
   type: InvoiceType | null;
@@ -301,7 +302,7 @@ export type CreateInvoiceRequest = {
 
 export type UpdateInvoiceRequest = Omit<CreateInvoiceRequest, "type" | "orderId">;
 
-export type InvoiceLineDto = { id: string; description: string; quantity: number; unitPrice: number; total: number };
+export type InvoiceLineDto = { id: string; productId: string | null; description: string; quantity: number; unitPrice: number; total: number };
 export type InvoicePaymentDto = { id: string; amount: number; method: PaymentMethod; createdAt: string };
 export type InvoiceWarrantyDto = { included: boolean; title: string; text: string | null; isConfigured: boolean };
 
@@ -365,7 +366,8 @@ export type PublicBusinessDto = { name: string; phone: string; whatsApp: string;
 
 // --- catálogo de equipos (019) ---
 
-export type ProductCategory = "VideoIntercom" | "AudioIntercom" | "AccessControl";
+/** `SparePart` (020) solo se ve en el panel: el catálogo público nunca la muestra. */
+export type ProductCategory = "VideoIntercom" | "AudioIntercom" | "AccessControl" | "SparePart";
 
 export type ProductSummaryDto = {
   id: string;
