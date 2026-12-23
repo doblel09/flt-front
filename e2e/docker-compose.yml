@@ -38,6 +38,8 @@ services:
       Auth__SigningKey: ${JWT_SIGNING_KEY:?Define JWT_SIGNING_KEY en .env}
       # Cambio de contraseña (005): el enlace del correo apunta a esta web, y el correo sale al buzón de pruebas.
       Web__BaseUrl: http://localhost:3000
+      # Sin cuenta de Google: distancia en línea recta, solo para el E2E.
+      Travel__Provider: StraightLine
       Emails__Smtp__Host: mailpit
       Emails__Smtp__Port: "1025"
       Emails__Dispatch__IntervalSeconds: "1" # para no esperar 10 s por cada correo

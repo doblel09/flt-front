@@ -108,3 +108,16 @@ export type AvailabilityDto = { from: string; to: string; days: AvailabilityDayD
 export type ApplyRangeRequest = { from: string; to: string; weekdays: number[]; blocks: TimeBlockDto[]; confirmReplace?: boolean };
 
 export type RangeResultDto = { daysChanged: number; availability: AvailabilityDto };
+
+/** El cobro de la visita (POST /v1/visits/quote). Fuera de la cobertura o sin medir, los montos son 0. */
+export type VisitQuoteStatus = "Covered" | "OutOfZone" | "Unavailable";
+
+export type VisitQuoteDto = {
+  status: VisitQuoteStatus;
+  distanceKm: number;
+  baseFee: number;
+  distanceFee: number;
+  total: number;
+  coverageKm: number;
+  whatsApp: string | null;
+};

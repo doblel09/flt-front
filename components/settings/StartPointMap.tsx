@@ -8,7 +8,17 @@ export type StartPointMapProps = {
   latitude: number | null;
   longitude: number | null;
   onChange: (latitude: number, longitude: number) => void;
+  /** Por omisión el de Ajustes («tarifas-mapa»); el formulario del cliente usa otro. */
+  testIdPrefix?: string;
+  ariaLabel?: string;
+  /** El texto de las coordenadas bajo el mapa; null lo oculta. Por omisión, el de Ajustes. */
+  caption?: ((latitude: number | null, longitude: number | null) => string) | null;
+  heightClass?: string;
 };
+
+const SETTINGS_ARIA = "Mapa para marcar el punto de partida. Con el mapa enfocado, mueve el punto con las flechas del teclado.";
+const settingsCaption = (latitude: number | null, longitude: number | null) =>
+  latitude !== null && longitude !== null ? `Punto de partida: ${latitude.toFixed(6)}, ${longitude.toFixed(6)}` : "Sin punto de partida";
 
 // Santo Domingo Este: solo donde abre el mapa cuando aún no hay punto (no es el punto de partida de nadie).
 const DEFAULT_CENTER: [number, number] = [18.4861, -69.8312];
@@ -19,7 +29,7 @@ const round = (value: number) => Math.round(value * 1e6) / 1e6;
  * Se mueve arrastrando, con los botones o con el teclado (las flechas, con el mapa enfocado).
  * Leaflet necesita el navegador, por eso se carga ya montado y no en el servidor.
  */
-export function StartPointMap({ latitude, longitude, onChange }: StartPointMapProps) {
+export function StartPointMap({ latitude, longitude, onChange, testIdPrefix = "tarifas-mapa", ariaLabel = SETTINGS_ARIA, caption = settingsCaption, heightClass = "h-[210px]" }: StartPointMapProps) {
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<LeafletMap | null>(null);
   const onChangeRef = useRef(onChange);
@@ -75,23 +85,25 @@ export function StartPointMap({ latitude, longitude, onChange }: StartPointMapPr
 
   return (
     <div>
-      <div className="relative h-[210px] overflow-hidden rounded-lg border border-borde">
+      <div className={`relative ${heightClass} overflow-hidden rounded-lg border border-borde`}>
         <div
           ref={container}
-          data-testid="tarifas-mapa"
+          data-testid={testIdPrefix}
           role="application"
-          aria-label="Mapa para marcar el punto de partida. Con el mapa enfocado, mueve el punto con las flechas del teclado."
+          aria-label={ariaLabel}
           className="size-full"
         />
         <div
-          data-testid="tarifas-mapa-pin"
+          data-testid={`${testIdPrefix}-pin`}
           aria-hidden="true"
           className="pointer-events-none absolute left-1/2 top-1/2 z-[1000] size-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-white bg-azul shadow-md"
         />
       </div>
-      <p data-testid="tarifas-mapa-coordenadas" className="mt-2 text-sm tabular-nums text-gris">
-        {latitude !== null && longitude !== null ? `Punto de partida: ${latitude.toFixed(6)}, ${longitude.toFixed(6)}` : "Sin punto de partida"}
-      </p>
+      {caption ? (
+        <p data-testid={`${testIdPrefix}-coordenadas`} className="mt-2 text-sm tabular-nums text-gris">
+          {caption(latitude, longitude)}
+        </p>
+      ) : null}
     </div>
   );
 }

@@ -14,6 +14,7 @@ import type {
   RatesDto,
   SessionDto,
   TimeBlockDto,
+  VisitQuoteDto,
   UpdateRatesRequest,
   UserListItemDto,
 } from "./types";
@@ -178,3 +179,8 @@ export const setAvailabilityDay = (area: AvailabilityArea, date: string, blocks:
 
 export const applyAvailabilityRange = (area: AvailabilityArea, body: ApplyRangeRequest) =>
   request<RangeResultDto>(`/v1/panel/availability/${area}/range`, { method: "PUT", body });
+
+// --- cobro de la visita (009) ---
+
+export const quoteVisit = (latitude: number, longitude: number) =>
+  request<VisitQuoteDto>("/v1/visits/quote", { method: "POST", body: { latitude, longitude }, refreshOn401: false });
