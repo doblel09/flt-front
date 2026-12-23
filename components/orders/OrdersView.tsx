@@ -1,0 +1,117 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/Button";
+import { ErrorMessage } from "@/components/ui/ErrorMessage";
+import { ApiError, getOrders } from "@/lib/api/client";
+import type { OrderListItemDto } from "@/lib/api/types";
+import { momentText } from "@/lib/tracking/moment";
+import { pesos } from "@/lib/visits/money";
+import { STATUS_LABEL, STATUS_STYLE } from "./labels";
+
+const GENERIC = "Ocurrió un error inesperado. Intenta de nuevo.";
+
+const FILTERS = [
+  { key: "all", label: "Todas", status: undefined },
+  { key: "pending", label: "Pendientes", status: "Pending" },
+  { key: "confirmed", label: "Confirmadas", status: "Confirmed" },
+  { key: "evaluated", label: "Evaluadas", status: "Evaluated" },
+  { key: "closed", label: "Cerradas", status: "Closed" },
+  { key: "cancelled", label: "Canceladas", status: "Cancelled" },
+] as const;
+
+type Load = { kind: "loading" } | { kind: "error"; message: string } | { kind: "ready"; orders: OrderListItemDto[] };
+
+/** Órdenes (014, diseño panel-ordenes): la lista con filtro por estado. */
+export function OrdersView() {
+  const [filter, setFilter] = useState<(typeof FILTERS)[number]["key"]>("all");
+  const [state, setState] = useState<Load>({ kind: "loading" });
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    const status = FILTERS.find((f) => f.key === filter)?.status;
+    getOrders(status).then(
+      (orders) => {
+        if (!cancelled) setState({ kind: "ready", orders });
+      },
+      (e: unknown) => {
+        if (!cancelled) setState({ kind: "error", message: e instanceof ApiError ? e.message : GENERIC });
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [filter, attempt]);
+
+  return (
+    <div className="flex flex-col gap-5">
+      <div>
+        <h1 className="font-titulo text-3xl font-bold text-azul-oscuro">Órdenes</h1>
+        <p className="mt-1 text-gris">Reparaciones de intercomunicación, de la más nueva a la más antigua.</p>
+      </div>
+
+      <div role="group" aria-label="Filtrar por estado" className="flex gap-2 overflow-x-auto">
+        {FILTERS.map((f) => (
+          <button
+            key={f.key}
+            type="button"
+            data-testid={`ordenes-filtro-${f.key}`}
+            aria-pressed={filter === f.key}
+            onClick={() => {
+              setState({ kind: "loading" });
+              setFilter(f.key);
+            }}
+            className={`min-h-11 shrink-0 rounded-full border px-4 font-semibold focus-visible:outline-2 focus-visible:outline-azul ${filter === f.key ? "border-azul bg-azul text-white" : "border-borde bg-white text-azul-oscuro"}`}
+          >
+            {f.label}
+          </button>
+        ))}
+      </div>
+
+      {state.kind === "loading" ? (
+        <p data-testid="ordenes-cargando" role="status" className="text-gris">
+          Cargando las órdenes…
+        </p>
+      ) : state.kind === "error" ? (
+        <div className="flex flex-col items-start gap-4">
+          <ErrorMessage testId="ordenes-error">{state.message}</ErrorMessage>
+          <Button testId="ordenes-reintentar" onClick={() => { setState({ kind: "loading" }); setAttempt((n) => n + 1); }}>
+            Reintentar
+          </Button>
+        </div>
+      ) : state.orders.length === 0 ? (
+        <p data-testid="ordenes-vacio" className="rounded-lg border border-borde bg-white p-4 text-gris">
+          No hay órdenes {filter === "all" ? "todavía" : "con ese estado"}.
+        </p>
+      ) : (
+        <ul className="flex flex-col gap-3">
+          {state.orders.map((o) => (
+            <li key={o.id}>
+              <Link
+                href={`/panel/ordenes/${o.id}`}
+                data-testid={`ordenes-fila-${o.id}`}
+                className="block rounded-xl border border-borde bg-white p-4 hover:border-azul focus-visible:outline-2 focus-visible:outline-azul"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="font-titulo text-lg font-bold text-azul-oscuro">
+                    <span data-testid={`ordenes-numero-${o.id}`}>{o.number}</span> · {o.customer}
+                  </p>
+                  <span data-testid={`ordenes-estado-${o.id}`} className={`rounded-full px-3 py-1 text-sm font-semibold ${STATUS_STYLE[o.status]}`}>
+                    {STATUS_LABEL[o.status]}
+                  </span>
+                </div>
+                <p className="mt-1 text-gris">
+                  Reparación
+                  {o.appointmentStart ? ` · ${momentText(o.appointmentStart)}` : " · Sin cita"}
+                  {o.total !== null ? ` · ${pesos(o.total)}` : ""}
+                </p>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

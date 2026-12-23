@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { ErrorMessage } from "@/components/ui/ErrorMessage";
-import { ApiError, getTracking } from "@/lib/api/client";
+import { ApiError, cancelAppointment, getTracking, respondToProposal } from "@/lib/api/client";
 import type { TrackingDto } from "@/lib/api/types";
 import { appointmentText } from "@/lib/repair/appointmentText";
 import { momentText } from "@/lib/tracking/moment";
@@ -13,10 +13,19 @@ type State = { kind: "loading" } | { kind: "notFound"; message: string } | { kin
 
 const GENERIC = "No pudimos abrir tu orden. Intenta de nuevo.";
 
-/** Mi orden (013, diseño mi-orden): el estado de la solicitud con el enlace privado. Nunca muestra notas internas. */
+/** «miércoles 23 a las 11:00 a. m.», para la frase «No podemos llegar el…». */
+function requestedText(date: string, start: string): string {
+  const [text, time] = appointmentText(date, start).split(", ");
+  return `${text.charAt(0).toLowerCase()}${text.slice(1)} a las ${time}`;
+}
+
+/** Mi orden (013 y 014, diseños mi-orden y mi-orden-hora-propuesta): el estado de la solicitud con el enlace privado. Nunca muestra notas internas. */
 export function OrderTracking({ code }: { code: string }) {
   const [state, setState] = useState<State>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [confirmingCancel, setConfirmingCancel] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -34,6 +43,23 @@ export function OrderTracking({ code }: { code: string }) {
       cancelled = true;
     };
   }, [code, attempt]);
+
+  const act = async (run: () => Promise<TrackingDto>) => {
+    setBusy(true);
+    setActionError(null);
+    try {
+      const order = await run();
+      setConfirmingCancel(false);
+      setState({ kind: "ready", order });
+    } catch (e) {
+      setActionError(e instanceof ApiError ? e.message : GENERIC);
+      setConfirmingCancel(false);
+      // Si el servidor dice que ya no corresponde (plazo, vencimiento), se vuelve a leer la orden para mostrar lo vigente.
+      if (e instanceof ApiError && ["CANCELACION_FUERA_DE_PLAZO", "PROPUESTA_VENCIDA", "SIN_PROPUESTA", "ESTADO_INVALIDO"].includes(e.code)) setAttempt((n) => n + 1);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   if (state.kind === "loading")
     return (
@@ -62,23 +88,45 @@ export function OrderTracking({ code }: { code: string }) {
   const { order } = state;
   const appt = order.appointment;
   const when = appt ? appointmentText(appt.date, appt.start) : null;
-  const closedAppt = appt?.status === "Cancelled" || appt?.status === "Rejected";
+  const proposed = appt?.status === "Proposed";
+  const expired = appt?.status === "Expired";
+  const cancelled = appt?.status === "Cancelled";
+  const rejected = appt?.status === "Rejected";
+  const finished = order.status === "Evaluated" || order.status === "Closed";
 
-  const headline = !appt
-    ? { title: "Tu solicitud está pendiente", message: "Te escribiremos para coordinar la visita." }
-    : appt.status === "Approved"
-      ? { title: "Tu cita está aprobada", message: `${when} Te esperamos.` }
-      : closedAppt
-        ? { title: "Tu cita se canceló", message: "Si quieres otra hora, escríbenos y la coordinamos." }
-        : { title: "Tu cita está pendiente", message: `${when} Te avisamos por correo cuando la aprobemos.` };
+  const headline = order.status === "Closed"
+    ? { title: "Tu orden está cerrada", message: "Gracias por confiar en FLT Technologies." }
+    : order.status === "Evaluated"
+      ? { title: "Ya revisamos tu equipo", message: "Te contactaremos con los detalles." }
+      : !appt
+        ? { title: "Tu solicitud está pendiente", message: "Te escribiremos para coordinar la visita." }
+        : proposed
+          ? {
+              title: "Te proponemos otra hora",
+              message: appt.requestedDate && appt.requestedStart ? `No podemos llegar el ${requestedText(appt.requestedDate, appt.requestedStart)} ¿Te sirve esta?` : "No podemos llegar a la hora que pediste. ¿Te sirve esta?",
+            }
+          : expired
+            ? { title: "La hora propuesta venció", message: "Escríbenos por WhatsApp para coordinar otra." }
+            : rejected
+              ? { title: "No pudimos atender tu cita", message: "Te escribimos el motivo por correo." }
+              : cancelled
+                ? { title: "Tu cita se canceló", message: "Si quieres otra hora, escríbenos y la coordinamos." }
+                : appt.status === "Approved"
+                  ? { title: "Tu cita está aprobada", message: `${when} Te esperamos.` }
+                  : { title: "Tu cita está pendiente", message: `${when} Te avisamos por correo cuando la aprobemos.` };
 
   const appointmentStep = !appt
     ? { done: false, note: "Te escribiremos para coordinar" }
-    : appt.status === "Approved"
+    : appt.status === "Approved" || finished
       ? { done: true, note: "Aprobada" }
-      : closedAppt
-        ? { done: false, note: "La cita se canceló" }
-        : { done: false, note: "La estamos revisando" };
+      : proposed
+        ? { done: false, note: "Esperamos tu respuesta" }
+        : expired || cancelled || rejected
+          ? { done: false, note: expired ? "La hora propuesta venció" : "La cita se canceló" }
+          : { done: false, note: "La estamos revisando" };
+
+  const active = appt !== null && (appt.status === "Pending" || appt.status === "Approved");
+  const whatsAppHref = order.whatsApp ? `https://wa.me/${order.whatsApp.replace(/\D/g, "")}` : null;
 
   return (
     <div className="flex flex-col gap-6">
@@ -94,13 +142,31 @@ export function OrderTracking({ code }: { code: string }) {
         </p>
       </div>
 
+      {proposed && appt ? (
+        <section data-testid="orden-propuesta" className="rounded-xl border border-azul bg-white p-5">
+          <p data-testid="orden-propuesta-hora" className="font-titulo text-2xl font-bold text-azul-oscuro">
+            {appointmentText(appt.date, appt.start)}
+          </p>
+          <p className="mt-1 text-gris">Apartamos esta hora para ti durante 24 horas.</p>
+          {actionError ? <ErrorMessage testId="orden-accion-error">{actionError}</ErrorMessage> : null}
+          <div className="mt-4 flex flex-col gap-3">
+            <Button testId="orden-aceptar" loading={busy} onClick={() => void act(() => respondToProposal(code, true))}>
+              Aceptar esta hora
+            </Button>
+            <Button testId="orden-rechazar" variant="outline" disabled={busy} onClick={() => void act(() => respondToProposal(code, false))}>
+              No me sirve esa hora
+            </Button>
+          </div>
+        </section>
+      ) : null}
+
       <section className="rounded-xl border border-borde bg-white p-5">
         <h2 className="font-titulo text-lg font-semibold text-azul-oscuro">Avance</h2>
         <ol className="mt-4 flex flex-col">
           <Step id="recibida" done title="Solicitud recibida" note={momentText(order.createdAt)} />
           <Step id="cita" done={appointmentStep.done} title="Cita aprobada" note={appointmentStep.note} />
-          <Step id="visita" done={false} title="Visita de evaluación" note="El técnico revisa tu equipo" />
-          <Step id="cerrada" done={false} title="Orden cerrada" note="Pago registrado" last />
+          <Step id="visita" done={finished} title="Visita de evaluación" note="El técnico revisa tu equipo" />
+          <Step id="cerrada" done={order.status === "Closed"} title="Orden cerrada" note="Pago registrado" last />
         </ol>
       </section>
 
@@ -122,7 +188,65 @@ export function OrderTracking({ code }: { code: string }) {
           ) : null}
         </dl>
       </section>
+
+      {expired && whatsAppHref ? <WhatsAppLink href={whatsAppHref} /> : null}
+
+      {active && !finished ? (
+        <section className="flex flex-col items-start gap-2">
+          {order.canCancel ? (
+            <>
+              {actionError && !proposed ? <ErrorMessage testId="orden-accion-error">{actionError}</ErrorMessage> : null}
+              {confirmingCancel ? (
+                <div className="flex flex-col gap-3" role="alertdialog" aria-label="Confirmar la cancelación">
+                  <p className="font-semibold text-azul-oscuro">¿Seguro que quieres cancelar la cita?</p>
+                  <div className="flex flex-wrap gap-3">
+                    <Button testId="orden-cancelar-confirmar" loading={busy} onClick={() => void act(() => cancelAppointment(code))}>
+                      Sí, cancelar la cita
+                    </Button>
+                    <Button testId="orden-cancelar-volver" variant="outline" disabled={busy} onClick={() => setConfirmingCancel(false)}>
+                      No, mantenerla
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  data-testid="orden-cancelar"
+                  onClick={() => setConfirmingCancel(true)}
+                  className="min-h-11 py-1 text-lg font-semibold text-rojo underline focus-visible:outline-2 focus-visible:outline-azul"
+                >
+                  Cancelar la cita
+                </button>
+              )}
+              <p data-testid="orden-cancelar-ayuda" className="text-gris">
+                Puedes cancelar hasta 6 horas antes.
+              </p>
+            </>
+          ) : (
+            <>
+              <p data-testid="orden-cancelar-ayuda" className="text-gris">
+                Ya no puedes cancelar desde aquí: faltan menos de 6 horas. Escríbenos por WhatsApp.
+              </p>
+              {whatsAppHref ? <WhatsAppLink href={whatsAppHref} /> : null}
+            </>
+          )}
+        </section>
+      ) : null}
     </div>
+  );
+}
+
+function WhatsAppLink({ href }: { href: string }) {
+  return (
+    <a
+      data-testid="orden-whatsapp"
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="inline-flex min-h-11 items-center rounded-md border border-azul bg-white px-5 font-semibold text-azul hover:bg-azul-claro focus-visible:outline-2 focus-visible:outline-azul"
+    >
+      Escribir por WhatsApp
+    </a>
   );
 }
 

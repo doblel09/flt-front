@@ -1,6 +1,8 @@
 import type {
   UploadedFileDto,
   TrackingDto,
+  OrderDetailDto,
+  OrderListItemDto,
   PublicBrandDto,
   CreateRepairRequest,
   OrderCreatedDto,
@@ -233,3 +235,31 @@ export const createRepair = (body: CreateRepairRequest) => request<OrderCreatedD
 // --- seguimiento de la orden (013, enlace privado: sin sesión que renovar) ---
 
 export const getTracking = (code: string) => request<TrackingDto>(`/v1/tracking/${encodeURIComponent(code)}`, { refreshOn401: false });
+
+export const respondToProposal = (code: string, accept: boolean) =>
+  request<TrackingDto>(`/v1/tracking/${encodeURIComponent(code)}/response`, { method: "POST", body: { accept }, refreshOn401: false });
+
+export const cancelAppointment = (code: string) =>
+  request<TrackingDto>(`/v1/tracking/${encodeURIComponent(code)}/appointment`, { method: "DELETE", refreshOn401: false });
+
+// --- órdenes del panel (014) ---
+
+export const getOrders = (status?: string) => request<OrderListItemDto[]>(`/v1/panel/orders${status ? `?status=${status}` : ""}`);
+
+export const getOrder = (id: string) => request<OrderDetailDto>(`/v1/panel/orders/${id}`);
+
+const orderAction = (id: string, path: string, body: object = {}) => request<OrderDetailDto>(`/v1/panel/orders/${id}/${path}`, { method: "POST", body });
+
+export const approveAppointment = (id: string) => orderAction(id, "appointment/approve");
+
+export const rejectAppointment = (id: string, reason: string) => orderAction(id, "appointment/reject", { reason });
+
+export const proposeAppointment = (id: string, date: string, start: string) => orderAction(id, "appointment/propose", { date, start });
+
+export const addOrderNote = (id: string, text: string) => orderAction(id, "notes", { text });
+
+export const evaluateOrder = (id: string, note: string) => orderAction(id, "evaluate", { note });
+
+export const registerPayment = (id: string, amount: number) => orderAction(id, "payments", { amount, method: "Cash" });
+
+export const closeOrder = (id: string) => orderAction(id, "close");

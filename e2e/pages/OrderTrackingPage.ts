@@ -10,6 +10,14 @@ export class OrderTrackingPage {
   readonly address: Locator;
   readonly total: Locator;
   readonly notFound: Locator;
+  readonly proposalHour: Locator;
+  readonly accept: Locator;
+  readonly decline: Locator;
+  readonly cancel: Locator;
+  readonly confirmCancel: Locator;
+  readonly cancelHelp: Locator;
+  readonly whatsApp: Locator;
+  readonly actionError: Locator;
 
   constructor(private readonly page: Page) {
     this.number = page.getByTestId("orden-numero");
@@ -19,6 +27,14 @@ export class OrderTrackingPage {
     this.address = page.getByTestId("orden-direccion");
     this.total = page.getByTestId("orden-total");
     this.notFound = page.getByTestId("orden-no-encontrada");
+    this.proposalHour = page.getByTestId("orden-propuesta-hora");
+    this.accept = page.getByTestId("orden-aceptar");
+    this.decline = page.getByTestId("orden-rechazar");
+    this.cancel = page.getByTestId("orden-cancelar");
+    this.confirmCancel = page.getByTestId("orden-cancelar-confirmar");
+    this.cancelHelp = page.getByTestId("orden-cancelar-ayuda");
+    this.whatsApp = page.getByTestId("orden-whatsapp");
+    this.actionError = page.getByTestId("orden-accion-error");
   }
 
   step(id: "recibida" | "cita" | "visita" | "cerrada"): Locator {

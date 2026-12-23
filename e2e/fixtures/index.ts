@@ -9,6 +9,8 @@ import { EnrollmentPage } from "../pages/EnrollmentPage";
 import { FailedEmailsPage } from "../pages/FailedEmailsPage";
 import { LoginPage } from "../pages/LoginPage";
 import { MailboxPage } from "../pages/MailboxPage";
+import { OrdersApiPage } from "../pages/OrdersApiPage";
+import { OrdersPanelPage } from "../pages/OrdersPanelPage";
 import { OrderTrackingPage } from "../pages/OrderTrackingPage";
 import { PanelPage } from "../pages/PanelPage";
 import { RecoverPage } from "../pages/RecoverPage";
@@ -34,6 +36,8 @@ type Fixtures = {
   visitLocationPage: VisitLocationPage;
   appointmentPage: AppointmentPage;
   orderTrackingPage: OrderTrackingPage;
+  ordersPanelPage: OrdersPanelPage;
+  ordersApi: OrdersApiPage;
   repairEquipmentPage: RepairEquipmentPage;
   repairConfirmPage: RepairConfirmPage;
   /** El buzón de pruebas, ya vacío. */
@@ -59,6 +63,12 @@ export const test = base.extend<Fixtures>({
   visitLocationPage: async ({ page }, use) => use(new VisitLocationPage(page)),
   appointmentPage: async ({ page }, use) => use(new AppointmentPage(page)),
   orderTrackingPage: async ({ page }, use) => use(new OrderTrackingPage(page)),
+  ordersPanelPage: async ({ page }, use) => use(new OrdersPanelPage(page)),
+  ordersApi: async ({ playwright }, use) => {
+    const request = await playwright.request.newContext();
+    await use(new OrdersApiPage(request));
+    await request.dispose();
+  },
   repairEquipmentPage: async ({ page }, use) => use(new RepairEquipmentPage(page)),
   repairConfirmPage: async ({ page }, use) => use(new RepairConfirmPage(page)),
   mailbox: async ({}, use) => {

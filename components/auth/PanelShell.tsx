@@ -69,6 +69,15 @@ export function PanelShell({ children }: { children: ReactNode }) {
             {MENU[area].label}
           </Link>
         ))}
+        {canAccess(user.role, "intercom") ? (
+          <Link
+            href="/panel/ordenes"
+            data-testid="panel-menu-ordenes"
+            className="inline-flex min-h-11 items-center rounded-lg px-4 font-semibold text-azul-oscuro hover:bg-fondo focus-visible:outline-2 focus-visible:outline-azul"
+          >
+            Órdenes
+          </Link>
+        ) : null}
         {areasFor(user.role).length > 0 ? (
           <Link
             href="/panel/agenda"

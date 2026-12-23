@@ -1,0 +1,63 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "@/lib/api/client";
+import type { OrderListItemDto } from "@/lib/api/types";
+import { OrdersView } from "./OrdersView";
+
+const api = vi.hoisted(() => ({ getOrders: vi.fn() }));
+vi.mock("@/lib/api/client", async (original) => ({ ...(await original<typeof import("@/lib/api/client")>()), ...api }));
+
+const row = (change: Partial<OrderListItemDto> = {}): OrderListItemDto => ({
+  id: "o1", number: "0001", customer: "Ana Pérez", type: "Repair", status: "Pending", total: 1420,
+  appointmentStart: "2026-12-23T15:00:00Z", appointmentStatus: "Pending", ...change,
+});
+
+beforeEach(() => {
+  api.getOrders.mockReset();
+});
+
+describe("OrdersView", () => {
+  it("lists the orders with customer, appointment, total and status", async () => {
+    api.getOrders.mockResolvedValue([row(), row({ id: "o2", number: "0002", customer: "José Marte", status: "Confirmed", appointmentStart: null, total: null })]);
+    render(<OrdersView />);
+
+    expect(await screen.findByTestId("ordenes-fila-o1")).toHaveAttribute("href", "/panel/ordenes/o1");
+    expect(screen.getByTestId("ordenes-fila-o1")).toHaveTextContent("0001 · Ana Pérez");
+    expect(screen.getByTestId("ordenes-fila-o1")).toHaveTextContent("Miércoles 23, 11:00 a. m. · RD$1,420");
+    expect(screen.getByTestId("ordenes-estado-o1")).toHaveTextContent("Pendiente");
+    expect(screen.getByTestId("ordenes-fila-o2")).toHaveTextContent("Sin cita");
+    expect(screen.getByTestId("ordenes-estado-o2")).toHaveTextContent("Confirmada");
+    expect(api.getOrders).toHaveBeenCalledWith(undefined);
+  });
+
+  it("filters by status asking the server", async () => {
+    api.getOrders.mockResolvedValue([row()]);
+    render(<OrdersView />);
+    await screen.findByTestId("ordenes-fila-o1");
+
+    api.getOrders.mockResolvedValue([]);
+    await userEvent.click(screen.getByTestId("ordenes-filtro-closed"));
+
+    expect(api.getOrders).toHaveBeenLastCalledWith("Closed");
+    expect(await screen.findByTestId("ordenes-vacio")).toHaveTextContent("No hay órdenes con ese estado.");
+    expect(screen.getByTestId("ordenes-filtro-closed")).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("says when there are no orders at all", async () => {
+    api.getOrders.mockResolvedValue([]);
+    render(<OrdersView />);
+    expect(await screen.findByTestId("ordenes-vacio")).toHaveTextContent("No hay órdenes todavía.");
+  });
+
+  it("shows the loading state and then an error with retry", async () => {
+    api.getOrders.mockRejectedValueOnce(new ApiError("ERROR", "No hay conexión con el servicio.")).mockResolvedValue([row()]);
+    render(<OrdersView />);
+    expect(screen.getByTestId("ordenes-cargando")).toBeInTheDocument();
+
+    expect(await screen.findByTestId("ordenes-error")).toHaveTextContent("No hay conexión");
+    await userEvent.click(screen.getByTestId("ordenes-reintentar"));
+
+    expect(await screen.findByTestId("ordenes-fila-o1")).toBeInTheDocument();
+  });
+});

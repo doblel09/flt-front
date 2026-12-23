@@ -127,7 +127,7 @@ export type VisitQuoteDto = {
 
 // --- horas y apartados (010) ---
 
-export type AppointmentStatus = "Pending" | "Approved" | "Rejected" | "Cancelled";
+export type AppointmentStatus = "Pending" | "Approved" | "Rejected" | "Cancelled" | "Proposed";
 
 export type SlotDto = { start: string; end: string };
 export type SlotDayDto = { date: string; slots: SlotDto[] };
@@ -190,7 +190,16 @@ export type OrderCreatedDto = {
 
 // --- seguimiento de la orden (013) ---
 
-export type TrackingAppointmentDto = { date: string; start: string; end: string; status: AppointmentStatus };
+export type TrackingAppointmentDto = {
+  date: string;
+  start: string;
+  end: string;
+  /** En el seguimiento una propuesta vencida llega como Expired. */
+  status: AppointmentStatus | "Expired";
+  expiresAt?: string | null;
+  requestedDate?: string | null;
+  requestedStart?: string | null;
+};
 
 export type TrackingDto = {
   number: string;
@@ -203,4 +212,65 @@ export type TrackingDto = {
   paymentMethod: PaymentMethod;
   createdAt: string;
   appointment: TrackingAppointmentDto | null;
+  canCancel: boolean;
+  whatsApp: string | null;
+};
+
+// --- órdenes del panel (014) ---
+
+export type OrderStatus = "Pending" | "Confirmed" | "Evaluated" | "Closed" | "Cancelled";
+
+export type OrderListItemDto = {
+  id: string;
+  number: string;
+  customer: string;
+  type: string;
+  status: OrderStatus;
+  total: number | null;
+  appointmentStart: string | null;
+  appointmentStatus: AppointmentStatus | null;
+};
+
+export type PanelAppointmentDto = {
+  id: string;
+  date: string;
+  start: string;
+  end: string;
+  status: AppointmentStatus;
+  reason: string | null;
+  proposalExpiresAt: string | null;
+  requestedDate: string | null;
+  requestedStart: string | null;
+};
+
+export type NoteDto = { id: string; text: string; author: string; createdAt: string };
+
+export type PaymentDto = { id: string; amount: number; method: PaymentMethod; createdAt: string };
+
+export type OrderDetailDto = {
+  id: string;
+  number: string;
+  status: OrderStatus;
+  service: string;
+  brand: string;
+  model: string | null;
+  symptoms: RepairSymptom[];
+  description: string | null;
+  propertyType: PropertyType;
+  customer: { name: string; phone: string; email: string };
+  address: string;
+  city: string;
+  reference: string | null;
+  latitude: number;
+  longitude: number;
+  distanceKm: number | null;
+  baseFee: number | null;
+  distanceFee: number | null;
+  total: number | null;
+  paymentMethod: PaymentMethod;
+  appointment: PanelAppointmentDto | null;
+  photoUrls: string[];
+  notes: NoteDto[];
+  payments: PaymentDto[];
+  createdAt: string;
 };

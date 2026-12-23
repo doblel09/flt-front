@@ -11,7 +11,7 @@ import { areasFor } from "@/lib/auth/areas";
 import { useSession } from "@/lib/auth/SessionProvider";
 import { checkBlocks, dayLabel, daysInRange, describeBlocks, longDate, optionLabel, timeLabel, weekdayShort } from "@/lib/availability/blocks";
 
-const STATUS_LABEL: Record<AppointmentStatus, string> = { Pending: "Pendiente", Approved: "Aprobada", Rejected: "Rechazada", Cancelled: "Cancelada" };
+const STATUS_LABEL: Record<AppointmentStatus, string> = { Pending: "Pendiente", Approved: "Aprobada", Rejected: "Rechazada", Cancelled: "Cancelada", Proposed: "Otra hora propuesta" };
 const GENERIC = "Ocurrió un error inesperado. Intenta de nuevo.";
 const AREA_LABEL: Record<AvailabilityArea, string> = { intercom: "Intercomunicación", electronics: "Electrónicos" };
 const MONDAY_TO_SATURDAY = [1, 2, 3, 4, 5, 6];

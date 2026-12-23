@@ -78,6 +78,7 @@ services:
       # Todo el recorrido sale de una sola dirección: se suben los límites para que las pruebas no se bloqueen entre sí (006).
       RateLimits__Panel__PermitLimit: "100000"
       RateLimits__Public__PermitLimit: "100000"
+      RateLimits__Orders__PermitLimit: "100000"
       RateLimits__AuthAttempts__PermitLimit: "100000"
       RateLimits__PasswordLink__PermitLimit: "100000"
       # Un código de un solo uso no se reutiliza y el E2E no espera 30 s entre inicios de sesión: ventana ancha solo aquí.

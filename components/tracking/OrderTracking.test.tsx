@@ -5,17 +5,19 @@ import { ApiError } from "@/lib/api/client";
 import type { TrackingDto } from "@/lib/api/types";
 import { OrderTracking } from "./OrderTracking";
 
-const api = vi.hoisted(() => ({ getTracking: vi.fn() }));
+const api = vi.hoisted(() => ({ getTracking: vi.fn(), respondToProposal: vi.fn(), cancelAppointment: vi.fn() }));
 vi.mock("@/lib/api/client", async (original) => ({ ...(await original<typeof import("@/lib/api/client")>()), ...api }));
 
 const order = (change: Partial<TrackingDto> = {}): TrackingDto => ({
   number: "0001", status: "Pending", service: "Evaluación de intercomunicador", brand: "Kocom", address: "Calle Duarte 12", city: "Santo Domingo Este",
   total: 1420, paymentMethod: "Cash", createdAt: "2026-12-22T20:10:00Z",
-  appointment: { date: "2026-12-23", start: "11:00", end: "12:00", status: "Pending" }, ...change,
+  appointment: { date: "2026-12-23", start: "11:00", end: "12:00", status: "Pending" }, canCancel: true, whatsApp: "18095550100", ...change,
 });
 
 beforeEach(() => {
   api.getTracking.mockReset();
+  api.respondToProposal.mockReset();
+  api.cancelAppointment.mockReset();
 });
 
 describe("OrderTracking", () => {
@@ -83,5 +85,153 @@ describe("OrderTracking", () => {
     api.getTracking.mockReturnValue(new Promise(() => {}));
     render(<OrderTracking code="abc" />);
     expect(screen.getByTestId("orden-cargando")).toBeInTheDocument();
+  });
+
+  describe("otra hora propuesta (CIT-08)", () => {
+    const proposed = (change: Partial<TrackingDto> = {}) =>
+      order({
+        appointment: {
+          date: "2026-12-24", start: "14:00", end: "15:00", status: "Proposed", expiresAt: "2026-12-24T15:00:00Z", requestedDate: "2026-12-23", requestedStart: "11:00",
+        },
+        canCancel: false, whatsApp: null, ...change,
+      });
+
+    it("shows the proposed hour, the one that was asked and the two answers", async () => {
+      api.getTracking.mockResolvedValue(proposed());
+      render(<OrderTracking code="abc" />);
+
+      expect(await screen.findByTestId("orden-titulo")).toHaveTextContent("Te proponemos otra hora");
+      expect(screen.getByTestId("orden-mensaje")).toHaveTextContent("No podemos llegar el miércoles 23 a las 11:00 a. m. ¿Te sirve esta?");
+      expect(screen.getByTestId("orden-propuesta-hora")).toHaveTextContent("Jueves 24, 2:00 p. m.");
+      expect(screen.getByTestId("orden-propuesta")).toHaveTextContent("Apartamos esta hora para ti durante 24 horas.");
+      expect(screen.getByTestId("orden-paso-cita")).toHaveTextContent("Esperamos tu respuesta");
+      expect(screen.queryByTestId("orden-cancelar")).not.toBeInTheDocument();
+    });
+
+    it("accepting shows the approved appointment", async () => {
+      api.getTracking.mockResolvedValue(proposed());
+      api.respondToProposal.mockResolvedValue(order({ status: "Confirmed", appointment: { date: "2026-12-24", start: "14:00", end: "15:00", status: "Approved" } }));
+      render(<OrderTracking code="abc" />);
+
+      await userEvent.click(await screen.findByTestId("orden-aceptar"));
+
+      expect(api.respondToProposal).toHaveBeenCalledWith("abc", true);
+      expect(await screen.findByTestId("orden-titulo")).toHaveTextContent("Tu cita está aprobada");
+      expect(screen.queryByTestId("orden-propuesta")).not.toBeInTheDocument();
+    });
+
+    it("declining asks the server and shows the cancelled appointment", async () => {
+      api.getTracking.mockResolvedValue(proposed());
+      api.respondToProposal.mockResolvedValue(order({ status: "Cancelled", appointment: { date: "2026-12-24", start: "14:00", end: "15:00", status: "Cancelled" }, canCancel: false }));
+      render(<OrderTracking code="abc" />);
+
+      await userEvent.click(await screen.findByTestId("orden-rechazar"));
+
+      expect(api.respondToProposal).toHaveBeenCalledWith("abc", false);
+      expect(await screen.findByTestId("orden-titulo")).toHaveTextContent("Tu cita se canceló");
+    });
+
+    it("an error answering is shown and the choice stays", async () => {
+      api.getTracking.mockResolvedValue(proposed());
+      api.respondToProposal.mockRejectedValue(new ApiError("PROPUESTA_VENCIDA", "La hora propuesta ya venció."));
+      render(<OrderTracking code="abc" />);
+
+      await userEvent.click(await screen.findByTestId("orden-aceptar"));
+
+      expect(await screen.findByTestId("orden-accion-error")).toHaveTextContent("La hora propuesta ya venció.");
+      expect(screen.getByTestId("orden-aceptar")).toBeEnabled();
+    });
+
+    it("an expired proposal says so and offers WhatsApp", async () => {
+      api.getTracking.mockResolvedValue(
+        order({ appointment: { date: "2026-12-24", start: "14:00", end: "15:00", status: "Expired" }, canCancel: false, whatsApp: "18095550100" }),
+      );
+      render(<OrderTracking code="abc" />);
+
+      expect(await screen.findByTestId("orden-titulo")).toHaveTextContent("La hora propuesta venció");
+      expect(screen.getByTestId("orden-whatsapp")).toHaveAttribute("href", "https://wa.me/18095550100");
+      expect(screen.queryByTestId("orden-aceptar")).not.toBeInTheDocument();
+    });
+  });
+
+  describe("cancelar la cita (CIT-09)", () => {
+    it("offers to cancel up to 6 hours before and asks to confirm", async () => {
+      api.getTracking.mockResolvedValue(order());
+      api.cancelAppointment.mockResolvedValue(order({ status: "Cancelled", appointment: { date: "2026-12-23", start: "11:00", end: "12:00", status: "Cancelled" }, canCancel: false }));
+      render(<OrderTracking code="abc" />);
+
+      expect(await screen.findByTestId("orden-cancelar-ayuda")).toHaveTextContent("Puedes cancelar hasta 6 horas antes.");
+      await userEvent.click(screen.getByTestId("orden-cancelar"));
+      expect(api.cancelAppointment).not.toHaveBeenCalled();
+      await userEvent.click(screen.getByTestId("orden-cancelar-confirmar"));
+
+      expect(api.cancelAppointment).toHaveBeenCalledWith("abc");
+      expect(await screen.findByTestId("orden-titulo")).toHaveTextContent("Tu cita se canceló");
+    });
+
+    it("backing out of the confirmation keeps the appointment", async () => {
+      api.getTracking.mockResolvedValue(order());
+      render(<OrderTracking code="abc" />);
+
+      await userEvent.click(await screen.findByTestId("orden-cancelar"));
+      await userEvent.click(screen.getByTestId("orden-cancelar-volver"));
+
+      expect(screen.queryByTestId("orden-cancelar-confirmar")).not.toBeInTheDocument();
+      expect(api.cancelAppointment).not.toHaveBeenCalled();
+    });
+
+    it("with less than 6 hours it cannot be cancelled and shows WhatsApp", async () => {
+      api.getTracking.mockResolvedValue(order({ canCancel: false, whatsApp: "18095550100" }));
+      render(<OrderTracking code="abc" />);
+
+      expect(await screen.findByTestId("orden-cancelar-ayuda")).toHaveTextContent("Ya no puedes cancelar desde aquí");
+      expect(screen.queryByTestId("orden-cancelar")).not.toBeInTheDocument();
+      expect(screen.getByTestId("orden-whatsapp")).toHaveAttribute("href", "https://wa.me/18095550100");
+    });
+
+    it("without a business WhatsApp it only explains", async () => {
+      api.getTracking.mockResolvedValue(order({ canCancel: false, whatsApp: null }));
+      render(<OrderTracking code="abc" />);
+
+      expect(await screen.findByTestId("orden-cancelar-ayuda")).toBeInTheDocument();
+      expect(screen.queryByTestId("orden-whatsapp")).not.toBeInTheDocument();
+    });
+
+    it("a late-cancel answer from the server reloads the screen with WhatsApp", async () => {
+      api.getTracking.mockResolvedValueOnce(order()).mockResolvedValue(order({ canCancel: false, whatsApp: "18095550100" }));
+      api.cancelAppointment.mockRejectedValue(new ApiError("CANCELACION_FUERA_DE_PLAZO", "Ya no puedes cancelar desde aquí: faltan menos de 6 horas.", undefined, { whatsApp: "18095550100" }));
+      render(<OrderTracking code="abc" />);
+
+      await userEvent.click(await screen.findByTestId("orden-cancelar"));
+      await userEvent.click(screen.getByTestId("orden-cancelar-confirmar"));
+
+      expect(await screen.findByTestId("orden-whatsapp")).toBeInTheDocument();
+      expect(screen.queryByTestId("orden-cancelar")).not.toBeInTheDocument();
+    });
+
+    it("a cancelled order has nothing left to cancel", async () => {
+      api.getTracking.mockResolvedValue(order({ status: "Cancelled", appointment: { date: "2026-12-23", start: "11:00", end: "12:00", status: "Cancelled" }, canCancel: false, whatsApp: "1809" }));
+      render(<OrderTracking code="abc" />);
+
+      expect(await screen.findByTestId("orden-titulo")).toHaveTextContent("Tu cita se canceló");
+      expect(screen.queryByTestId("orden-cancelar-ayuda")).not.toBeInTheDocument();
+    });
+  });
+
+  describe("después de la visita", () => {
+    it("an evaluated order and a closed one show their progress", async () => {
+      api.getTracking.mockResolvedValue(order({ status: "Evaluated", canCancel: false, appointment: { date: "2026-12-23", start: "11:00", end: "12:00", status: "Approved" } }));
+      const { unmount } = render(<OrderTracking code="abc" />);
+      expect(await screen.findByTestId("orden-titulo")).toHaveTextContent("Ya revisamos tu equipo");
+      expect(screen.getByTestId("orden-paso-visita")).toHaveAttribute("data-done", "true");
+      expect(screen.getByTestId("orden-paso-cerrada")).toHaveAttribute("data-done", "false");
+      unmount();
+
+      api.getTracking.mockResolvedValue(order({ status: "Closed", canCancel: false, appointment: { date: "2026-12-23", start: "11:00", end: "12:00", status: "Approved" } }));
+      render(<OrderTracking code="abc" />);
+      expect(await screen.findByTestId("orden-titulo")).toHaveTextContent("Tu orden está cerrada");
+      expect(screen.getByTestId("orden-paso-cerrada")).toHaveAttribute("data-done", "true");
+      expect(screen.queryByTestId("orden-cancelar-ayuda")).not.toBeInTheDocument();
+    });
   });
 });
