@@ -86,3 +86,36 @@ describe("AccessFlow", () => {
     expect(screen.getByTestId("acceso-correo")).toBeInTheDocument();
   });
 });
+
+describe("AccessFlow: títulos del diseño", () => {
+  it("each step has its own title", async () => {
+    login.mockResolvedValue({ step: "VerifySecondStep" });
+    render(<AccessFlow />);
+    expect(screen.getByTestId("acceso-titulo")).toHaveTextContent("Entra al panel");
+
+    await signInWithPassword();
+    expect(await screen.findByTestId("segundo-paso-codigo")).toBeInTheDocument();
+    expect(screen.getByTestId("acceso-titulo")).toHaveTextContent("Escribe tu código");
+  });
+
+  it("the enrollment step is titled «Protege tu cuenta»", async () => {
+    login.mockResolvedValue({ step: "EnrollSecondStep" });
+    startEnrollment.mockResolvedValue({ secretKey: "JBSWY3DPEHPK3PXP", authenticatorUri: "otpauth://totp/x?secret=JBSWY3DPEHPK3PXP" });
+    render(<AccessFlow />);
+
+    await signInWithPassword();
+
+    expect(await screen.findByTestId("alta-qr")).toBeInTheDocument();
+    expect(screen.getByTestId("acceso-titulo")).toHaveTextContent("Protege tu cuenta");
+  });
+
+  it("does not offer the recovery routes the design shows but this requirement does not build", async () => {
+    login.mockResolvedValue({ step: "VerifySecondStep" });
+    render(<AccessFlow />);
+    expect(screen.queryByText(/olvidé mi contraseña/i)).not.toBeInTheDocument();
+
+    await signInWithPassword();
+    await screen.findByTestId("segundo-paso-codigo");
+    expect(screen.queryByText(/código de recuperación/i)).not.toBeInTheDocument();
+  });
+});

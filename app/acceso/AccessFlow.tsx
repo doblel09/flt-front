@@ -2,13 +2,20 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import { AuthCard } from "@/components/auth/AuthCard";
 import { EnrollmentForm } from "@/components/auth/EnrollmentForm";
 import { LoginForm } from "@/components/auth/LoginForm";
 import { SecondStepForm } from "@/components/auth/SecondStepForm";
-import { Button } from "@/components/ui/Button";
+import { LinkButton } from "@/components/ui/LinkButton";
 import type { LoginStep } from "@/lib/api/types";
 
 type Step = "credentials" | LoginStep;
+
+const TITLES: Record<Step, string> = {
+  credentials: "Entra al panel",
+  VerifySecondStep: "Escribe tu código",
+  EnrollSecondStep: "Protege tu cuenta",
+};
 
 /** Los pasos del acceso: contraseña → (alta de la app autenticadora | código) → panel. */
 export function AccessFlow() {
@@ -37,7 +44,7 @@ export function AccessFlow() {
   const done = useCallback(() => router.replace("/panel"), [router]);
 
   return (
-    <div className="flex flex-col gap-4">
+    <AuthCard title={TITLES[step]}>
       {notice && step === "credentials" ? (
         <p data-testid="acceso-aviso" role="status" className="rounded-lg border border-ocre bg-white px-4 py-3 text-ocre">
           {notice}
@@ -57,20 +64,20 @@ export function AccessFlow() {
       {step === "VerifySecondStep" ? (
         <>
           <SecondStepForm key={attempt} onSuccess={done} onExpired={expired} />
-          <Button testId="segundo-paso-volver" onClick={restart} className="bg-white text-azul-oscuro ring-1 ring-borde hover:bg-fondo">
+          <LinkButton testId="segundo-paso-volver" onClick={restart}>
             Volver
-          </Button>
+          </LinkButton>
         </>
       ) : null}
 
       {step === "EnrollSecondStep" ? (
         <>
           <EnrollmentForm key={attempt} onSuccess={done} onExpired={expired} />
-          <Button testId="alta-volver" onClick={restart} className="bg-white text-azul-oscuro ring-1 ring-borde hover:bg-fondo">
+          <LinkButton testId="alta-volver" onClick={restart}>
             Volver
-          </Button>
+          </LinkButton>
         </>
       ) : null}
-    </div>
+    </AuthCard>
   );
 }

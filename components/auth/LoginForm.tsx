@@ -34,8 +34,8 @@ export function LoginForm({ onStep }: { onStep: (step: LoginStep) => void }) {
   }
 
   return (
-    <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-      <Field testId="acceso-correo" label="Correo" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
+    <form onSubmit={submit} noValidate className="flex flex-col gap-5">
+      <Field testId="acceso-correo" label="Correo" type="email" autoComplete="username" placeholder="nombre@correo.com" value={email} onChange={(e) => setEmail(e.target.value)} />
       <Field
         testId="acceso-contrasena"
         label="Contraseña"
@@ -46,8 +46,9 @@ export function LoginForm({ onStep }: { onStep: (step: LoginStep) => void }) {
       />
       {error ? <ErrorMessage testId="acceso-error">{error}</ErrorMessage> : null}
       <Button testId="acceso-entrar" type="submit" loading={loading}>
-        Entrar
+        Continuar
       </Button>
+      <p className="text-[15px] text-gris">Después te pediremos el código de tu aplicación.</p>
     </form>
   );
 }

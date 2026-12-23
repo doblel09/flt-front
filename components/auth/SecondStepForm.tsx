@@ -43,11 +43,13 @@ export function SecondStepForm({ onSuccess, onExpired }: Props) {
   }
 
   return (
-    <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-      <p className="text-gris">Abre tu app autenticadora y escribe el código de FLT Technologies.</p>
+    <form onSubmit={submit} noValidate className="flex flex-col gap-5">
+      <p className="text-gris">Abre tu aplicación de códigos y busca FLT Technologies.</p>
       <Field
         testId="segundo-paso-codigo"
         label="Código de 6 dígitos"
+        code
+        placeholder="000000"
         inputMode="numeric"
         autoComplete="one-time-code"
         maxLength={7}

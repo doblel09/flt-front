@@ -22,7 +22,7 @@ describe("LoginForm", () => {
     render(<LoginForm onStep={vi.fn()} />);
     expect(screen.getByLabelText("Correo")).toHaveAttribute("type", "email");
     expect(screen.getByLabelText("Contraseña")).toHaveAttribute("type", "password");
-    expect(screen.getByTestId("acceso-entrar")).toHaveTextContent("Entrar");
+    expect(screen.getByTestId("acceso-entrar")).toHaveTextContent("Continuar");
     expect(screen.queryByText(/regístrate|crear cuenta|registro/i)).not.toBeInTheDocument();
   });
 

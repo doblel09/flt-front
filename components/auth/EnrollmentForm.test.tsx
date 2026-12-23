@@ -95,3 +95,48 @@ describe("EnrollmentForm", () => {
     expect(screen.getByTestId("alta-error")).toHaveTextContent("Escribe los 6 dígitos del código.");
   });
 });
+
+describe("EnrollmentForm: elementos del diseño", () => {
+  it("offers the otpauth link to open the app from the phone", async () => {
+    startEnrollment.mockResolvedValue(enrollment);
+    render(<EnrollmentForm onSuccess={vi.fn()} onExpired={vi.fn()} />);
+
+    expect(await screen.findByTestId("alta-abrir-app")).toHaveAttribute("href", enrollment.authenticatorUri);
+  });
+
+  it("copies the key (without the grouping spaces) and says so", async () => {
+    startEnrollment.mockResolvedValue(enrollment);
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    render(<EnrollmentForm onSuccess={vi.fn()} onExpired={vi.fn()} />);
+
+    await userEvent.click(await screen.findByTestId("alta-copiar"));
+
+    expect(writeText).toHaveBeenCalledWith("JBSWY3DPEHPK3PXP");
+    expect(await screen.findByText("Clave copiada")).toBeInTheDocument();
+  });
+
+  it("keeps working if the clipboard is not available", async () => {
+    startEnrollment.mockResolvedValue(enrollment);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: vi.fn().mockRejectedValue(new Error("denied")) }, configurable: true });
+    render(<EnrollmentForm onSuccess={vi.fn()} onExpired={vi.fn()} />);
+
+    await userEvent.click(await screen.findByTestId("alta-copiar"));
+
+    expect(screen.getByTestId("alta-copiar")).toHaveTextContent("Copiar clave");
+    expect(screen.getByTestId("alta-clave")).toBeVisible();
+  });
+
+  it("follows the three numbered steps of the design", async () => {
+    startEnrollment.mockResolvedValue(enrollment);
+    render(<EnrollmentForm onSuccess={vi.fn()} onExpired={vi.fn()} />);
+
+    await screen.findByTestId("alta-qr");
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
+      "1. Instala una aplicación de códigos",
+      "2. Escanea este código",
+      "3. Escribe el código que aparece",
+    ]);
+    expect(screen.getByTestId("alta-confirmar")).toHaveTextContent("Activar y continuar");
+  });
+});

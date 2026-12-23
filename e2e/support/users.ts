@@ -16,8 +16,10 @@ function fromEnv(name: string): string {
   if (process.env[name]) return process.env[name]!;
   const file = path.resolve(__dirname, "../../.env");
   if (existsSync(file)) {
-    const line = readFileSync(file, "utf8").split(/\r?\n/).find((l) => l.startsWith(`${name}=`));
-    if (line) return line.slice(name.length + 1).trim();
+    // Igual que Docker Compose: si la variable se repite, vale la última, y las comillas no cuentan.
+    const lines = readFileSync(file, "utf8").split(/\r?\n/).filter((l) => l.startsWith(`${name}=`));
+    const line = lines[lines.length - 1];
+    if (line) return line.slice(name.length + 1).trim().replace(/^(["'])(.*)\1$/, "$2");
   }
   throw new Error(`Falta ${name}: defínelo en el entorno o en .env (ver .env.example).`);
 }

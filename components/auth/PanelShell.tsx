@@ -53,7 +53,7 @@ export function PanelShell({ children }: { children: ReactNode }) {
             {" · "}
             <span data-testid="panel-rol">{roleLabel[user.role]}</span>
           </p>
-          <Button testId="panel-salir" onClick={() => void signOut()} className="min-h-9 bg-white px-3 py-1 text-azul-oscuro ring-1 ring-borde hover:bg-fondo">
+          <Button testId="panel-salir" variant="outline" compact onClick={() => void signOut()}>
             Salir
           </Button>
         </div>
