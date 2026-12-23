@@ -1,23 +1,33 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiError, getHealth } from "./client";
+import { ApiError, getHealth, getSession, login, logout, refreshSession, verifySecondStep } from "./client";
 
-function respond(status: number, body: unknown) {
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json" },
-  })));
+const session = { user: { id: "1", name: "Técnico", email: "t@flt.example", role: "Technician", isActive: true }, expiresAt: "2026-03-10T11:15:00Z" };
+
+function json(status: number, body: unknown) {
+  return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 }
+
+function stubFetch(...responses: Response[]) {
+  const fetchMock = vi.fn();
+  for (const response of responses) fetchMock.mockResolvedValueOnce(response);
+  vi.stubGlobal("fetch", fetchMock);
+  return fetchMock;
+}
+
+const callsTo = (fetchMock: ReturnType<typeof vi.fn>, path: string) =>
+  fetchMock.mock.calls.filter(([url]) => String(url).endsWith(path));
 
 afterEach(() => vi.unstubAllGlobals());
 
 describe("getHealth", () => {
-  it("returns the HealthDto on 200", async () => {
-    respond(200, { status: "ok", santoDomingoTime: "2026-03-10T11:00:00-04:00" });
+  it("returns the HealthDto from /v1/health on 200", async () => {
+    const fetchMock = stubFetch(json(200, { status: "ok", santoDomingoTime: "2026-03-10T11:00:00-04:00" }));
     await expect(getHealth()).resolves.toEqual({ status: "ok", santoDomingoTime: "2026-03-10T11:00:00-04:00" });
+    expect(String(fetchMock.mock.calls[0][0])).toMatch(/\/v1\/health$/);
   });
 
   it("throws ApiError with the API's code and message on 503", async () => {
-    respond(503, { code: "BASE_DATOS_NO_DISPONIBLE", message: "El servicio no está disponible por ahora." });
+    stubFetch(json(503, { code: "BASE_DATOS_NO_DISPONIBLE", message: "El servicio no está disponible por ahora." }));
     await expect(getHealth()).rejects.toMatchObject({
       name: "ApiError",
       code: "BASE_DATOS_NO_DISPONIBLE",
@@ -31,5 +41,95 @@ describe("getHealth", () => {
     expect(error).toBeInstanceOf(ApiError);
     expect(error.code).toBe("SIN_CONEXION");
     expect(error.message).toMatch(/conexión/i);
+  });
+});
+
+describe("authentication calls", () => {
+  it("always sends the cookies, since the session lives in HttpOnly cookies", async () => {
+    const fetchMock = stubFetch(json(200, { step: "VerifySecondStep" }));
+    await login("t@flt.example", "Clave-Larga-91!");
+    expect(fetchMock.mock.calls[0][1]).toMatchObject({ credentials: "include", method: "POST" });
+  });
+
+  it("login posts the credentials as JSON and returns the next step", async () => {
+    const fetchMock = stubFetch(json(200, { step: "EnrollSecondStep" }));
+    await expect(login("t@flt.example", "Clave-Larga-91!")).resolves.toEqual({ step: "EnrollSecondStep" });
+    expect(String(fetchMock.mock.calls[0][0])).toMatch(/\/v1\/auth\/login$/);
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ email: "t@flt.example", password: "Clave-Larga-91!" });
+  });
+
+  it("surfaces the fixed code and the Spanish message, with no refresh attempt, when the login fails", async () => {
+    const fetchMock = stubFetch(json(401, { code: "CREDENCIALES_INVALIDAS", message: "El correo o la contraseña son incorrectos." }));
+    await expect(login("t@flt.example", "mala")).rejects.toMatchObject({
+      code: "CREDENCIALES_INVALIDAS",
+      message: "El correo o la contraseña son incorrectos.",
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not try to refresh when the second step fails", async () => {
+    const fetchMock = stubFetch(json(401, { code: "CODIGO_INVALIDO", message: "El código no es válido." }));
+    await expect(verifySecondStep("123456")).rejects.toMatchObject({ code: "CODIGO_INVALIDO" });
+    expect(callsTo(fetchMock, "/v1/auth/refresh")).toHaveLength(0);
+  });
+
+  it("logout returns nothing on 204", async () => {
+    stubFetch(new Response(null, { status: 204 }));
+    await expect(logout()).resolves.toBeUndefined();
+  });
+});
+
+describe("renewing the session", () => {
+  it("on a 401 it refreshes once and repeats the request", async () => {
+    const fetchMock = stubFetch(
+      json(401, { code: "NO_AUTENTICADO", message: "Debes iniciar sesión para continuar." }),
+      json(200, session),
+      json(200, session),
+    );
+    await expect(getSession()).resolves.toEqual(session);
+    expect(fetchMock.mock.calls.map(([url]) => String(url).replace(/^.*\/v1/, "/v1"))).toEqual([
+      "/v1/auth/session",
+      "/v1/auth/refresh",
+      "/v1/auth/session",
+    ]);
+  });
+
+  it("if the refresh fails it gives back the original 401 and does not loop", async () => {
+    const fetchMock = stubFetch(
+      json(401, { code: "NO_AUTENTICADO", message: "Debes iniciar sesión para continuar." }),
+      json(401, { code: "SESION_INVALIDA", message: "Tu sesión no es válida o expiró." }),
+    );
+    await expect(getSession()).rejects.toMatchObject({ code: "NO_AUTENTICADO" });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("if the retry is also a 401 it stops there", async () => {
+    const fetchMock = stubFetch(
+      json(401, { code: "NO_AUTENTICADO", message: "x" }),
+      json(200, session),
+      json(401, { code: "NO_AUTENTICADO", message: "x" }),
+    );
+    await expect(getSession()).rejects.toMatchObject({ code: "NO_AUTENTICADO" });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it("two requests that fail at once share a single refresh", async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      if (String(url).endsWith("/v1/auth/refresh")) return json(200, session);
+      return fetchMock.mock.calls.filter(([u]) => String(u).endsWith("/v1/auth/session")).length <= 2
+        ? json(401, { code: "NO_AUTENTICADO", message: "x" })
+        : json(200, session);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await Promise.all([getSession(), getSession()]);
+
+    expect(callsTo(fetchMock, "/v1/auth/refresh")).toHaveLength(1);
+  });
+
+  it("refreshSession calls the refresh route and returns the session", async () => {
+    const fetchMock = stubFetch(json(200, session));
+    await expect(refreshSession()).resolves.toEqual(session);
+    expect(String(fetchMock.mock.calls[0][0])).toMatch(/\/v1\/auth\/refresh$/);
   });
 });

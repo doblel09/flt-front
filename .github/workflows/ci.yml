@@ -53,11 +53,12 @@ jobs:
             echo "INITIAL_TECHNICIAN_EMAIL=tecnico@flt.example"
             echo "INITIAL_SALESPERSON_EMAIL=ventas@flt.example"
             echo "INITIAL_DEFAULT_PASSWORD=Ci-$(openssl rand -hex 12)-Aa1!"
+            echo "JWT_SIGNING_KEY=ci-$(openssl rand -hex 32)"
           } >> .env
       - name: Levantar web, API y PostgreSQL
         run: docker compose --env-file .env -f e2e/docker-compose.yml up -d --build --wait --wait-timeout 180
       - name: Esperar a la API (migra la base al iniciar)
-        run: curl --retry 30 --retry-delay 2 --retry-all-errors --fail --silent http://localhost:5080/v1/salud
+        run: curl --retry 30 --retry-delay 2 --retry-all-errors --fail --silent http://localhost:5080/v1/health
       - run: npm ci
         working-directory: e2e
       - run: npx playwright install --with-deps chromium
