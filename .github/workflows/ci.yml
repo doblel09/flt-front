@@ -48,6 +48,12 @@ jobs:
         run: |
           echo "API_IMAGE=$API_IMAGE" > .env
           echo "POSTGRES_PASSWORD=ci-$(openssl rand -hex 8)" >> .env
+          {
+            echo "INITIAL_ADMIN_EMAIL=admin@flt.example"
+            echo "INITIAL_TECHNICIAN_EMAIL=tecnico@flt.example"
+            echo "INITIAL_SALESPERSON_EMAIL=ventas@flt.example"
+            echo "INITIAL_DEFAULT_PASSWORD=Ci-$(openssl rand -hex 12)-Aa1!"
+          } >> .env
       - name: Levantar web, API y PostgreSQL
         run: docker compose --env-file .env -f e2e/docker-compose.yml up -d --build --wait --wait-timeout 180
       - name: Esperar a la API (migra la base al iniciar)
