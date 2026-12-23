@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
@@ -49,6 +50,9 @@ export function LoginForm({ onStep }: { onStep: (step: LoginStep) => void }) {
         Continuar
       </Button>
       <p className="text-[15px] text-gris">Después te pediremos el código de tu aplicación.</p>
+      <Link href="/acceso/recuperar" data-testid="acceso-olvide" className="self-start py-1 font-medium text-azul underline hover:text-azul-oscuro">
+        Olvidé mi contraseña
+      </Link>
     </form>
   );
 }

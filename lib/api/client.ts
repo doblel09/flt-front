@@ -1,4 +1,4 @@
-import type { EnrollmentDto, ErrorDto, FailedEmailDto, HealthDto, LoginResultDto, SessionDto } from "./types";
+import type { EnrollmentDto, ErrorDto, FailedEmailDto, HealthDto, LoginResultDto, SessionDto, UserListItemDto } from "./types";
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5080";
 
@@ -14,7 +14,7 @@ export class ApiError extends Error {
 }
 
 type Options = {
-  method?: "GET" | "POST" | "DELETE";
+  method?: "GET" | "POST" | "PUT" | "DELETE";
   body?: unknown;
   /** Si la API responde 401, renueva la sesión una vez y repite la petición. */
   refreshOn401?: boolean;
@@ -62,8 +62,9 @@ async function request<T>(path: string, options: Options = {}): Promise<T> {
   }
 
   if (!response.ok) throw await toError(response);
-  if (response.status === 204) return undefined as T;
-  return (await response.json()) as T;
+  // 204 y 202 no traen cuerpo.
+  const text = await response.text();
+  return (text ? JSON.parse(text) : undefined) as T;
 }
 
 export const getHealth = () => request<HealthDto>("/v1/health");
@@ -91,3 +92,18 @@ export const logout = () => request<void>("/v1/auth/session", { method: "DELETE"
 // --- correos (solo administrador) ---
 
 export const getFailedEmails = () => request<FailedEmailDto[]>("/v1/panel/emails/failed");
+
+// --- cambio de contraseña por enlace (público: no hay sesión que renovar) ---
+
+export const requestPasswordLink = (email: string) =>
+  request<void>("/v1/auth/password/link", { method: "POST", body: { email }, refreshOn401: false });
+
+export const setPassword = (token: string, newPassword: string, confirmPassword: string) =>
+  request<void>("/v1/auth/password", { method: "PUT", body: { token, newPassword, confirmPassword }, refreshOn401: false });
+
+// --- usuarios (solo administrador) ---
+
+export const getUsers = () => request<UserListItemDto[]>("/v1/panel/users");
+
+export const setUserStatus = (id: string, isActive: boolean) =>
+  request<UserListItemDto>(`/v1/panel/users/${id}/status`, { method: "PUT", body: { isActive } });

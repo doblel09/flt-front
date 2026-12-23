@@ -55,3 +55,14 @@ export type FailedEmailDto = {
   /** ISO 8601, en UTC. */
   lastAttemptAt: string;
 };
+
+/** Una fila de la lista de usuarios de Ajustes (GET /v1/panel/users). */
+export type UserListItemDto = {
+  id: string;
+  name: string;
+  email: string;
+  role: Role;
+  isActive: boolean;
+  /** Es la persona que tiene la sesión abierta. */
+  isCurrent: boolean;
+};

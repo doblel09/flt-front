@@ -69,6 +69,15 @@ export function PanelShell({ children }: { children: ReactNode }) {
             {MENU[area].label}
           </Link>
         ))}
+        {user.role === "Administrator" ? (
+          <Link
+            href="/panel/ajustes"
+            data-testid="panel-menu-ajustes"
+            className="inline-flex min-h-11 items-center rounded-lg px-4 font-semibold text-azul-oscuro hover:bg-fondo focus-visible:outline-2 focus-visible:outline-azul"
+          >
+            Ajustes
+          </Link>
+        ) : null}
       </nav>
       <main className="mx-auto w-full max-w-3xl flex-1 p-4">{children}</main>
     </div>

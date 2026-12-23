@@ -9,16 +9,20 @@ export class LoginPage {
   readonly password: Locator;
   readonly submit: Locator;
   readonly notice: Locator;
+  readonly passwordSaved: Locator;
+  readonly forgotPassword: Locator;
   readonly error: ErrorMessageComponent;
   /** Cualquier texto o enlace que invite a registrarse: no debe existir (USR-05). */
   readonly registerOption: Locator;
 
   constructor(private readonly page: Page) {
-    this.title = page.getByTestId("acceso-titulo");
+    this.title = page.getByTestId("acceso-titulo").filter({ visible: true }); // Next conserva oculta la ruta anterior (cacheComponents)
     this.email = page.getByTestId("acceso-correo");
     this.password = page.getByTestId("acceso-contrasena");
     this.submit = page.getByTestId("acceso-entrar");
     this.notice = page.getByTestId("acceso-aviso");
+    this.passwordSaved = page.getByTestId("acceso-contrasena-guardada");
+    this.forgotPassword = page.getByTestId("acceso-olvide");
     this.error = new ErrorMessageComponent(page, "acceso-error");
     this.registerOption = page.getByText(/reg[ií]strate|crear (una )?cuenta|registro/i);
   }
@@ -37,7 +41,7 @@ export class LoginPage {
   /** Abrir una página del panel sin sesión debe terminar aquí. */
   async expectOpen() {
     await expect(this.title).toBeVisible();
-    await expect(this.page).toHaveURL(/\/acceso$/);
+    await expect(this.page).toHaveURL(/\/acceso(\?aviso=contrasena)?$/); // con el aviso de «contraseña guardada», si viene del enlace
   }
 
   async overflowsHorizontally() {

@@ -8,6 +8,7 @@ import { LoginForm } from "@/components/auth/LoginForm";
 import { SecondStepForm } from "@/components/auth/SecondStepForm";
 import { LinkButton } from "@/components/ui/LinkButton";
 import type { LoginStep } from "@/lib/api/types";
+import { useQueryParam } from "@/lib/browser/location";
 
 type Step = "credentials" | LoginStep;
 
@@ -24,6 +25,8 @@ export function AccessFlow() {
   const [notice, setNotice] = useState<string | null>(null);
   // Cuántas veces se reinició: cambia la `key` de los formularios para vaciar lo escrito (sobre todo la contraseña).
   const [attempt, setAttempt] = useState(0);
+  // Viene de /acceso/contrasena después de guardar la contraseña nueva.
+  const savedPassword = useQueryParam("aviso") === "contrasena";
 
   // Next conserva el estado de las rutas que se ocultan (cacheComponents). Al salir de /acceso se reinicia todo,
   // para no volver a ver un paso viejo, un código escrito ni una contraseña.
@@ -45,6 +48,12 @@ export function AccessFlow() {
 
   return (
     <AuthCard title={TITLES[step]}>
+      {savedPassword && step === "credentials" ? (
+        <p data-testid="acceso-contrasena-guardada" role="status" className="rounded-lg border border-verde bg-white px-4 py-3 font-semibold text-verde">
+          Contraseña guardada. Entra con la nueva.
+        </p>
+      ) : null}
+
       {notice && step === "credentials" ? (
         <p data-testid="acceso-aviso" role="status" className="rounded-lg border border-ocre bg-white px-4 py-3 text-ocre">
           {notice}

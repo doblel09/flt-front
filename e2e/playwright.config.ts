@@ -1,6 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
 
 const SPECS_AFTER_FIRST_ACCESS = /primer-acceso\.spec\.ts/;
+// Los que cambian datos (la contraseña del vendedor, desactivar al técnico) corren al final, cuando nada más los necesita.
+const CLOSING_SPECS = /cierre-.*\.spec\.ts/;
 
 // Las pruebas esperan la aplicación ya levantada (docker compose up). No arrancan servidores.
 export default defineConfig({
@@ -25,14 +27,27 @@ export default defineConfig({
     },
     {
       name: "movil-360",
-      testIgnore: SPECS_AFTER_FIRST_ACCESS,
+      testIgnore: [SPECS_AFTER_FIRST_ACCESS, CLOSING_SPECS],
       dependencies: ["primer-acceso"],
       use: { ...devices["Pixel 5"], viewport: { width: 360, height: 740 } },
     },
     {
       name: "escritorio",
-      testIgnore: SPECS_AFTER_FIRST_ACCESS,
+      testIgnore: [SPECS_AFTER_FIRST_ACCESS, CLOSING_SPECS],
       dependencies: ["primer-acceso"],
+      use: { ...devices["Desktop Chrome"] },
+    },
+    // Cierre: primero en celular (todo), después en escritorio (solo lo que se puede repetir sin consecuencias).
+    {
+      name: "cierre-movil",
+      testMatch: CLOSING_SPECS,
+      dependencies: ["movil-360", "escritorio"],
+      use: { ...devices["Pixel 5"], viewport: { width: 360, height: 740 } },
+    },
+    {
+      name: "cierre-escritorio",
+      testMatch: /cierre-usuarios\.spec\.ts/,
+      dependencies: ["cierre-movil"],
       use: { ...devices["Desktop Chrome"] },
     },
   ],

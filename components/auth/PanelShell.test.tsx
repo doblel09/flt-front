@@ -38,6 +38,23 @@ function renderShell() {
   );
 }
 
+describe("PanelShell menu", () => {
+  it("gives only the administrator a «Ajustes» entry", async () => {
+    getSession.mockResolvedValue(sessionOf("Administrator"));
+    renderShell();
+
+    expect(await screen.findByTestId("panel-menu-ajustes")).toHaveAttribute("href", "/panel/ajustes");
+  });
+
+  it.each(["Technician", "Salesperson"])("does not show «Ajustes» to %s", async (role) => {
+    getSession.mockResolvedValue(sessionOf(role));
+    renderShell();
+
+    await screen.findByTestId("contenido");
+    expect(screen.queryByTestId("panel-menu-ajustes")).not.toBeInTheDocument();
+  });
+});
+
 describe("PanelShell", () => {
   it("shows loading while it checks the session and hides the content", () => {
     getSession.mockReturnValue(new Promise(() => {}));

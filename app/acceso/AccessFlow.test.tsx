@@ -30,6 +30,21 @@ async function signInWithPassword() {
 }
 
 describe("AccessFlow", () => {
+  afterEach(() => window.history.replaceState(null, "", "/"));
+
+  it("confirms the saved password when it arrives from the password link", () => {
+    window.history.replaceState(null, "", "/acceso?aviso=contrasena");
+    render(<AccessFlow />);
+
+    expect(screen.getByTestId("acceso-contrasena-guardada")).toHaveTextContent("Contraseña guardada. Entra con la nueva.");
+  });
+
+  it("shows no such notice on a normal visit", () => {
+    render(<AccessFlow />);
+
+    expect(screen.queryByTestId("acceso-contrasena-guardada")).not.toBeInTheDocument();
+  });
+
   it("starts at the password step", () => {
     render(<AccessFlow />);
     expect(screen.getByTestId("acceso-correo")).toBeInTheDocument();
@@ -109,13 +124,14 @@ describe("AccessFlow: títulos del diseño", () => {
     expect(screen.getByTestId("acceso-titulo")).toHaveTextContent("Protege tu cuenta");
   });
 
-  it("does not offer the recovery routes the design shows but this requirement does not build", async () => {
+  it("offers «Olvidé mi contraseña» (005) only at the password step, and still no recovery codes", async () => {
     login.mockResolvedValue({ step: "VerifySecondStep" });
     render(<AccessFlow />);
-    expect(screen.queryByText(/olvidé mi contraseña/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/olvidé mi contraseña/i)).toBeInTheDocument();
 
     await signInWithPassword();
     await screen.findByTestId("segundo-paso-codigo");
+    expect(screen.queryByText(/olvidé mi contraseña/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/código de recuperación/i)).not.toBeInTheDocument();
   });
 });

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiError, getFailedEmails, getHealth, getSession, login, logout, refreshSession, verifySecondStep } from "./client";
+import { ApiError, getFailedEmails, getHealth, getUsers, requestPasswordLink, setPassword, setUserStatus, getSession, login, logout, refreshSession, verifySecondStep } from "./client";
 
 const session = { user: { id: "1", name: "Técnico", email: "t@flt.example", role: "Technician", isActive: true }, expiresAt: "2026-03-10T11:15:00Z" };
 
@@ -159,5 +159,69 @@ describe("getFailedEmails", () => {
     stubFetch(json(403, { code: "ACCESO_DENEGADO", message: "No tienes permiso para esta acción." }));
 
     await expect(getFailedEmails()).rejects.toMatchObject({ code: "ACCESO_DENEGADO" });
+  });
+});
+
+describe("password link", () => {
+  it("asks for the link with POST /v1/auth/password/link and accepts the empty 202", async () => {
+    const fetchMock = stubFetch(new Response(null, { status: 202 }));
+
+    await expect(requestPasswordLink("t@flt.example")).resolves.toBeUndefined();
+
+    expect(String(fetchMock.mock.calls[0][0])).toMatch(/\/v1\/auth\/password\/link$/);
+    expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: "POST", credentials: "include", body: JSON.stringify({ email: "t@flt.example" }) });
+  });
+
+  it("does not try to renew a session on 401 (there is none)", async () => {
+    const fetchMock = stubFetch(json(401, { code: "NO_AUTENTICADO", message: "x" }));
+
+    await expect(requestPasswordLink("t@flt.example")).rejects.toMatchObject({ code: "NO_AUTENTICADO" });
+
+    expect(callsTo(fetchMock, "/v1/auth/refresh")).toHaveLength(0);
+  });
+
+  it("saves the password with PUT /v1/auth/password and the three fields", async () => {
+    const fetchMock = stubFetch(new Response(null, { status: 204 }));
+
+    await expect(setPassword("tok", "Clave-Larga-91!", "Clave-Larga-91!")).resolves.toBeUndefined();
+
+    expect(String(fetchMock.mock.calls[0][0])).toMatch(/\/v1\/auth\/password$/);
+    expect(fetchMock.mock.calls[0][1]).toMatchObject({
+      method: "PUT",
+      body: JSON.stringify({ token: "tok", newPassword: "Clave-Larga-91!", confirmPassword: "Clave-Larga-91!" }),
+    });
+  });
+
+  it("throws the API's code and message when the link is no good", async () => {
+    stubFetch(json(400, { code: "ENLACE_INVALIDO", message: "El enlace venció o ya se usó. Pide otro." }));
+
+    await expect(setPassword("tok", "x", "x")).rejects.toMatchObject({ code: "ENLACE_INVALIDO", message: "El enlace venció o ya se usó. Pide otro." });
+  });
+});
+
+describe("users", () => {
+  const list = [{ id: "a1", name: "Rosa", email: "r@flt.example", role: "Administrator", isActive: true, isCurrent: true }];
+
+  it("lists users with GET /v1/panel/users", async () => {
+    const fetchMock = stubFetch(json(200, list));
+
+    await expect(getUsers()).resolves.toEqual(list);
+
+    expect(String(fetchMock.mock.calls[0][0])).toMatch(/\/v1\/panel\/users$/);
+  });
+
+  it("changes the state with PUT /v1/panel/users/{id}/status and returns the updated user", async () => {
+    const fetchMock = stubFetch(json(200, { ...list[0], isActive: false }));
+
+    await expect(setUserStatus("a1", false)).resolves.toMatchObject({ isActive: false });
+
+    expect(String(fetchMock.mock.calls[0][0])).toMatch(/\/v1\/panel\/users\/a1\/status$/);
+    expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: "PUT", body: JSON.stringify({ isActive: false }) });
+  });
+
+  it("throws the API error when the administrator is deactivated", async () => {
+    stubFetch(json(409, { code: "ADMINISTRADOR_NO_DESACTIVABLE", message: "El administrador no se puede desactivar." }));
+
+    await expect(setUserStatus("a1", false)).rejects.toMatchObject({ code: "ADMINISTRADOR_NO_DESACTIVABLE" });
   });
 });

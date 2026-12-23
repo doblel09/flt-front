@@ -26,6 +26,13 @@ describe("LoginForm", () => {
     expect(screen.queryByText(/regístrate|crear cuenta|registro/i)).not.toBeInTheDocument();
   });
 
+  it("offers «Olvidé mi contraseña», which leads to asking for a link", () => {
+    render(<LoginForm onStep={vi.fn()} />);
+
+    expect(screen.getByTestId("acceso-olvide")).toHaveTextContent("Olvidé mi contraseña");
+    expect(screen.getByTestId("acceso-olvide")).toHaveAttribute("href", "/acceso/recuperar");
+  });
+
   it("sends the credentials and passes on the next step", async () => {
     login.mockResolvedValue({ step: "VerifySecondStep" });
     const onStep = vi.fn();

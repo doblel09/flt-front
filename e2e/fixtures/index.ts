@@ -2,8 +2,12 @@ import { test as base } from "@playwright/test";
 import { EnrollmentPage } from "../pages/EnrollmentPage";
 import { FailedEmailsPage } from "../pages/FailedEmailsPage";
 import { LoginPage } from "../pages/LoginPage";
+import { MailboxPage } from "../pages/MailboxPage";
 import { PanelPage } from "../pages/PanelPage";
+import { RecoverPage } from "../pages/RecoverPage";
 import { SecondStepPage } from "../pages/SecondStepPage";
+import { SetPasswordPage } from "../pages/SetPasswordPage";
+import { SettingsPage } from "../pages/SettingsPage";
 import { StatusPage } from "../pages/StatusPage";
 import { TotpCodes, credentialsOf } from "../support/users";
 import type { Credentials, RoleKey } from "../support/users";
@@ -15,6 +19,11 @@ type Fixtures = {
   enrollmentPage: EnrollmentPage;
   panelPage: PanelPage;
   failedEmailsPage: FailedEmailsPage;
+  recoverPage: RecoverPage;
+  setPasswordPage: SetPasswordPage;
+  settingsPage: SettingsPage;
+  /** El buzón de pruebas, ya vacío. */
+  mailbox: MailboxPage;
   codes: TotpCodes;
   credentials: (role: RoleKey) => Credentials;
   /** Inicio de sesión completo por las pantallas: contraseña y código. Termina dentro del panel. */
@@ -28,6 +37,15 @@ export const test = base.extend<Fixtures>({
   enrollmentPage: async ({ page }, use) => use(new EnrollmentPage(page)),
   panelPage: async ({ page }, use) => use(new PanelPage(page)),
   failedEmailsPage: async ({ page }, use) => use(new FailedEmailsPage(page)),
+  recoverPage: async ({ page }, use) => use(new RecoverPage(page)),
+  setPasswordPage: async ({ page }, use) => use(new SetPasswordPage(page)),
+  settingsPage: async ({ page }, use) => use(new SettingsPage(page)),
+  mailbox: async ({}, use) => {
+    const mailbox = await MailboxPage.open();
+    await mailbox.clear();
+    await use(mailbox);
+    await mailbox.dispose();
+  },
   codes: async ({}, use) => use(new TotpCodes()),
   credentials: async ({}, use) => use(credentialsOf),
   signInAs: async ({ loginPage, secondStepPage, panelPage, codes }, use) =>
