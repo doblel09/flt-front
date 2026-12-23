@@ -274,3 +274,81 @@ export type OrderDetailDto = {
   payments: PaymentDto[];
   createdAt: string;
 };
+
+// --- facturas y garantías (015) ---
+
+export type InvoiceType = "Repair" | "NewEquipment" | "Electronics";
+export type InvoiceStatus = "Draft" | "Issued" | "PartiallyPaid" | "Paid" | "Voided";
+
+export type InvoiceLineRequest = { description: string | null; quantity: number | null; unitPrice: number | null };
+
+export type CreateInvoiceRequest = {
+  type: InvoiceType | null;
+  orderId: string | null;
+  customerName: string | null;
+  customerEmail: string | null;
+  customerPhone: string | null;
+  lines: InvoiceLineRequest[];
+  discount: number | null;
+  travelFee: number | null;
+  includeWarranty: boolean | null;
+};
+
+export type UpdateInvoiceRequest = Omit<CreateInvoiceRequest, "type" | "orderId">;
+
+export type InvoiceLineDto = { id: string; description: string; quantity: number; unitPrice: number; total: number };
+export type InvoicePaymentDto = { id: string; amount: number; method: PaymentMethod; createdAt: string };
+export type InvoiceWarrantyDto = { included: boolean; title: string; text: string | null; isConfigured: boolean };
+
+export type InvoiceDto = {
+  id: string;
+  /** «0001»; vacío mientras es borrador. */
+  number: string | null;
+  type: InvoiceType;
+  status: InvoiceStatus;
+  orderId: string | null;
+  orderNumber: string | null;
+  customerName: string | null;
+  customerEmail: string | null;
+  customerPhone: string | null;
+  lines: InvoiceLineDto[];
+  subtotal: number;
+  travelFee: number;
+  discount: number;
+  evaluationDiscount: number;
+  total: number;
+  paid: number;
+  balance: number;
+  warranty: InvoiceWarrantyDto;
+  payments: InvoicePaymentDto[];
+  voidReason: string | null;
+  createdAt: string;
+  issuedAt: string | null;
+  voidedAt: string | null;
+};
+
+export type InvoiceListItemDto = {
+  id: string;
+  number: string | null;
+  date: string;
+  customerName: string | null;
+  type: InvoiceType;
+  total: number;
+  balance: number;
+  status: InvoiceStatus;
+};
+
+export type InvoiceSummaryDto = { month: string; billed: number; collected: number; pending: number };
+export type InvoiceListDto = { items: InvoiceListItemDto[]; summary: InvoiceSummaryDto };
+
+export type WarrantyDto = {
+  type: InvoiceType;
+  title: string;
+  days: number | null;
+  usedDays: number | null;
+  coverage: string | null;
+  exclusions: string | null;
+  isConfigured: boolean;
+};
+
+export type UpdateWarrantyRequest = { type: InvoiceType; days: number | null; usedDays: number | null; coverage: string | null; exclusions: string | null };

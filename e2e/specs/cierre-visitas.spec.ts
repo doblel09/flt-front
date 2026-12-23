@@ -31,22 +31,24 @@ test.describe("Horas disponibles y apartados (E2E-10)", () => {
       const a = new AppointmentPage(await first.newPage());
       const b = new AppointmentPage(await second.newPage());
 
-      // Los dos ven las mismas horas; el primero aparta las 8:00.
+      // Los dos ven las mismas horas; el primero aparta la primera hora libre.
       await b.open();
       await a.open();
-      await expect(a.hour("08:00")).toBeVisible();
-      await expect(b.hour("08:00")).toBeVisible();
+      await expect(a.hours.first()).toBeVisible();
+      const taken = (await a.hourTimes())[0];
+      await expect(a.hour(taken)).toBeVisible();
+      await expect(b.hour(taken)).toBeVisible();
       await expect(a.total).toContainText("RD$");
       expect(await a.overflowsHorizontally()).toBe(false);
-      await a.hour("08:00").click();
-      await expect(a.hour("08:00")).toHaveAttribute("aria-pressed", "true");
+      await a.hour(taken).click();
+      await expect(a.hour(taken)).toHaveAttribute("aria-pressed", "true");
       await expect(a.continueButton).toBeEnabled();
 
       // El segundo pide la misma hora: se le dice y se le muestran las que quedan, en el mismo paso y con su cobro.
       const totalBefore = (await b.total.textContent()) ?? "";
-      await b.hour("08:00").click();
+      await b.hour(taken).click();
       await expect(b.error).toContainText("Esa hora ya no está disponible");
-      await expect(b.hour("08:00")).toHaveCount(0);
+      await expect(b.hour(taken)).toHaveCount(0);
       await expect(b.hours.first()).toBeVisible();
       await expect(b.total).toHaveText(totalBefore);
       await expect(b.continueButton).toBeDisabled();

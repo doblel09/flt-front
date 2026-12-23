@@ -182,6 +182,18 @@ describe("OrderDetail", () => {
     expect(screen.queryByTestId("detalle-cerrar")).not.toBeInTheDocument();
   });
 
+  it("FAC-01: an evaluated order offers «Crear factura» with its id; a pending one does not", async () => {
+    api.getOrder.mockResolvedValue(detail({ status: "Evaluated" }));
+    const { unmount } = render(<OrderDetail id="o1" />);
+    expect(await screen.findByTestId("detalle-crear-factura")).toHaveAttribute("href", "/panel/facturas/nueva?orderId=o1");
+    unmount();
+
+    api.getOrder.mockResolvedValue(detail());
+    render(<OrderDetail id="o1" />);
+    await screen.findByTestId("detalle-numero");
+    expect(screen.queryByTestId("detalle-crear-factura")).not.toBeInTheDocument();
+  });
+
   it("an invalid payment amount is not sent", async () => {
     api.getOrder.mockResolvedValue(approved());
     render(<OrderDetail id="o1" />);

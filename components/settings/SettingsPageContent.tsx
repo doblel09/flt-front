@@ -1,5 +1,6 @@
 "use client";
 
+import { WarrantiesSection } from "@/components/invoices/WarrantiesSection";
 import { UsersView } from "@/components/users/UsersView";
 import { useSession } from "@/lib/auth/SessionProvider";
 import { SettingsView } from "./SettingsView";
@@ -13,6 +14,7 @@ export function SettingsPageContent() {
         Ajustes
       </h1>
       <SettingsView />
+      <WarrantiesSection />
       {user?.role === "Administrator" ? (
         <div className="border-t border-borde pt-7">
           <UsersView />

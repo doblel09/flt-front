@@ -341,6 +341,19 @@ export function OrderDetail({ id }: { id: string }) {
         </Card>
       ) : null}
 
+      {order.status === "Evaluated" || order.status === "Closed" ? (
+        <Card title="Factura">
+          <p className="text-gris">Factura la reparación con la mano de obra y los repuestos. Si la visita está pagada, se descuenta completa.</p>
+          <Link
+            data-testid="detalle-crear-factura"
+            href={`/panel/facturas/nueva?orderId=${order.id}`}
+            className="mt-3 inline-flex min-h-[52px] w-fit items-center rounded-md border border-azul bg-white px-5 font-semibold text-azul hover:bg-azul-claro focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-azul"
+          >
+            Crear factura
+          </Link>
+        </Card>
+      ) : null}
+
       {order.status === "Evaluated" ? (
         <Card title="Cerrar la orden">
           <p className="text-gris">Para cerrarla, antes registra el pago recibido.</p>

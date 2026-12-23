@@ -27,6 +27,8 @@ export class OrdersPanelPage {
   readonly registerPayment: Locator;
   readonly close: Locator;
   readonly error: Locator;
+  readonly visitTotal: Locator;
+  readonly createInvoice: Locator;
 
   constructor(private readonly page: Page) {
     this.menuEntry = page.getByTestId("panel-menu-ordenes");
@@ -52,6 +54,8 @@ export class OrdersPanelPage {
     this.registerPayment = page.getByTestId("detalle-pago-registrar");
     this.close = page.getByTestId("detalle-cerrar");
     this.error = page.getByTestId("detalle-error");
+    this.visitTotal = page.getByTestId("detalle-cobro-total");
+    this.createInvoice = page.getByTestId("detalle-crear-factura");
   }
 
   filter(key: "all" | "pending" | "confirmed" | "evaluated" | "closed" | "cancelled"): Locator {

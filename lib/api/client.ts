@@ -27,6 +27,12 @@ import type {
   VisitQuoteDto,
   UpdateRatesRequest,
   UserListItemDto,
+  CreateInvoiceRequest,
+  InvoiceDto,
+  InvoiceListDto,
+  UpdateInvoiceRequest,
+  UpdateWarrantyRequest,
+  WarrantyDto,
 } from "./types";
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5080";
@@ -263,3 +269,48 @@ export const evaluateOrder = (id: string, note: string) => orderAction(id, "eval
 export const registerPayment = (id: string, amount: number) => orderAction(id, "payments", { amount, method: "Cash" });
 
 export const closeOrder = (id: string) => orderAction(id, "close");
+
+// --- facturas y garantías (015) ---
+
+export const getInvoices = (status?: string, search?: string) => {
+  const query = new URLSearchParams();
+  if (status) query.set("status", status);
+  if (search) query.set("search", search);
+  const text = query.toString();
+  return request<InvoiceListDto>(`/v1/panel/invoices${text ? `?${text}` : ""}`);
+};
+
+export const getInvoice = (id: string) => request<InvoiceDto>(`/v1/panel/invoices/${id}`);
+
+export const createInvoice = (body: CreateInvoiceRequest) => request<InvoiceDto>("/v1/panel/invoices", { method: "POST", body });
+
+export const updateInvoice = (id: string, body: UpdateInvoiceRequest) => request<InvoiceDto>(`/v1/panel/invoices/${id}`, { method: "PUT", body });
+
+export const issueInvoice = (id: string) => request<InvoiceDto>(`/v1/panel/invoices/${id}/issue`, { method: "POST", body: {} });
+
+export const registerInvoicePayment = (id: string, amount: number, method: "Cash" | "Transfer") =>
+  request<InvoiceDto>(`/v1/panel/invoices/${id}/payments`, { method: "POST", body: { amount, method } });
+
+export const voidInvoice = (id: string, reason: string) => request<InvoiceDto>(`/v1/panel/invoices/${id}/void`, { method: "POST", body: { reason } });
+
+export const sendInvoice = (id: string) => request<InvoiceDto>(`/v1/panel/invoices/${id}/send`, { method: "POST", body: {} });
+
+/** El PDF solo se descarga con la sesión del panel: se pide con las cookies y se entrega como un archivo en memoria. */
+export async function downloadInvoicePdf(id: string): Promise<Blob> {
+  const url = `${BASE_URL}/v1/panel/invoices/${id}/pdf`;
+  const get = () => fetch(url, { credentials: "include", cache: "no-store" });
+  let response: Response;
+  try {
+    response = await get();
+    if (response.status === 401 && (await refreshOnce())) response = await get();
+  } catch {
+    throw new ApiError("SIN_CONEXION", "No hay conexión con el servicio. Revisa tu internet e intenta de nuevo.");
+  }
+  if (!response.ok) throw await toError(response);
+  return response.blob();
+}
+
+export const getWarranties = () => request<WarrantyDto[]>("/v1/panel/warranties");
+
+export const updateWarranties = (warranties: UpdateWarrantyRequest[]) =>
+  request<WarrantyDto[]>("/v1/panel/warranties", { method: "PUT", body: { warranties } });

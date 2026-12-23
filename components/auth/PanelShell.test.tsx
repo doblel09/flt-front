@@ -64,6 +64,15 @@ describe("PanelShell menu", () => {
     else expect(screen.queryByTestId("panel-menu-ordenes")).not.toBeInTheDocument();
   });
 
+  it.each([["Administrator", true], ["Technician", true], ["Salesperson", false]])("gives %s the «Facturas» entry: %s", async (role, expected) => {
+    getSession.mockResolvedValue(sessionOf(role as string));
+    renderShell();
+
+    await screen.findByTestId("panel-usuario");
+    if (expected) expect(screen.getByTestId("panel-menu-facturas")).toHaveAttribute("href", "/panel/facturas");
+    else expect(screen.queryByTestId("panel-menu-facturas")).not.toBeInTheDocument();
+  });
+
   it.each(["Administrator", "Technician", "Salesperson"])("gives %s an «Agenda» entry", async (role) => {
     getSession.mockResolvedValue(sessionOf(role));
     renderShell();
