@@ -108,7 +108,8 @@ export type KeptAppointmentDto = { id: string; date: string; start: string; end:
 
 export type AvailabilityDto = { from: string; to: string; days: AvailabilityDayDto[]; keptAppointments: KeptAppointmentDto[] };
 
-export type ApplyRangeRequest = { from: string; to: string; weekdays: number[]; blocks: TimeBlockDto[]; confirmReplace?: boolean };
+/** Las horas a varias fechas elegidas (DIS-06). Solo `dates`: la API rechaza mezclarlas con from, to y weekdays. */
+export type ApplyRangeRequest = { dates: string[]; blocks: TimeBlockDto[]; confirmReplace?: boolean };
 
 export type RangeResultDto = { daysChanged: number; availability: AvailabilityDto };
 

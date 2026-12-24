@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkBlocks, clock12, dayLabel, dayName, daysInRange, describeBlocks, longDate, monthsLabel, optionLabel, timeLabel } from "./blocks";
+import { cellLabel, checkBlocks, clock12, dayLabel, dayName, daysInRange, describeBlocks, longDate, monthsLabel, optionLabel, timeLabel } from "./blocks";
 
 const b = (start: string, end: string) => ({ start, end });
 
@@ -46,6 +46,8 @@ describe("formatting", () => {
     expect(dayLabel("2027-01-03")).toBe("Dom 3");
     expect(longDate("2026-12-22")).toBe("22 de diciembre");
     expect(optionLabel("2027-01-04")).toBe("Lun 4 de ene.");
+    expect(cellLabel("2026-12-22")).toBe("Mar 22");
+    expect(cellLabel("2027-01-01")).toBe("Vie 1 ene"); // el día 1 lleva el mes, como el diseño
   });
 
   it("finds the days of a range that fall on the chosen weekdays", () => {

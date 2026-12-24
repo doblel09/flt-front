@@ -7,10 +7,13 @@ export class AvailabilityPage {
   readonly title: Locator;
   readonly calendar: Locator;
   readonly days: Locator;
-  readonly rangeMode: Locator;
-  readonly dayMode: Locator;
-  readonly from: Locator;
-  readonly to: Locator;
+  readonly chosenDays: Locator;
+  readonly rangeBox: Locator;
+  readonly chosen: Locator;
+  readonly clear: Locator;
+  readonly modeHelp: Locator;
+  readonly weekdays: Locator;
+  readonly rangeStatus: Locator;
   readonly addHours: Locator;
   readonly markClosed: Locator;
   readonly apply: Locator;
@@ -26,10 +29,13 @@ export class AvailabilityPage {
     this.title = page.getByTestId("disponibilidad-titulo");
     this.calendar = page.getByTestId("disponibilidad-calendario");
     this.days = page.locator('[data-testid^="disponibilidad-dia-"]');
-    this.rangeMode = page.getByTestId("disponibilidad-modo-rango");
-    this.dayMode = page.getByTestId("disponibilidad-modo-dia");
-    this.from = page.getByTestId("disponibilidad-del");
-    this.to = page.getByTestId("disponibilidad-al");
+    this.chosenDays = page.locator('[data-testid^="disponibilidad-dia-"][aria-pressed="true"]');
+    this.rangeBox = page.getByTestId("disponibilidad-casilla-rango");
+    this.chosen = page.getByTestId("disponibilidad-elegidos");
+    this.clear = page.getByTestId("disponibilidad-limpiar");
+    this.modeHelp = page.getByTestId("disponibilidad-modo-ayuda");
+    this.weekdays = page.getByTestId("disponibilidad-semanas");
+    this.rangeStatus = page.getByTestId("disponibilidad-rango-estado");
     this.addHours = page.getByTestId("disponibilidad-agregar");
     this.markClosed = page.getByTestId("disponibilidad-cerrado");
     this.apply = page.getByTestId("disponibilidad-aplicar");
@@ -89,18 +95,42 @@ export class AvailabilityPage {
     return this.days.nth(index);
   }
 
-  async chooseDay(index: number) {
-    await this.day(index).click();
-    await this.dayMode.waitFor();
+  /** Deja la selección vacía («Limpiar»). */
+  async clearSelection() {
+    if (await this.clear.isEnabled()) await this.clear.click();
+    await expect(this.chosen).toHaveText("Ningún día elegido");
   }
 
-  /** Cambia a «Un rango de días» y elige desde qué día hasta qué día, con todos los días de la semana. */
+  /** Elige solo ese día (con «Rango» apagada): quita lo que hubiera elegido antes. */
+  async chooseDay(index: number) {
+    await this.chooseDays([index]);
+  }
+
+  /** Elige esos días, tocando cada cuadro, con «Rango» apagada (pueden ser salteados). */
+  async chooseDays(indexes: number[]) {
+    await this.rangeBox.uncheck();
+    await this.clearSelection();
+    for (const index of indexes) await this.day(index).click();
+    await expect(this.chosen).toHaveText(indexes.length === 1 ? "1 día elegido" : `${indexes.length} días elegidos`);
+  }
+
+  /** Enciende «Rango» y toca el primer y el último día, con todos los días de la semana (o sin el domingo). */
   async chooseRange(fromIndex: number, toIndex: number, { sunday = true } = {}) {
-    await this.rangeMode.click();
-    await this.from.selectOption({ index: fromIndex });
-    await this.to.selectOption({ index: toIndex });
+    await this.rangeBox.check();
     const sundayButton = this.page.getByTestId("disponibilidad-semana-0");
-    if (sunday && (await sundayButton.getAttribute("aria-pressed")) !== "true") await sundayButton.click();
+    if ((await sundayButton.getAttribute("aria-pressed")) !== (sunday ? "true" : "false")) await sundayButton.click();
+    await this.clearSelection();
+    await this.day(fromIndex).click();
+    await this.day(toIndex).click();
+  }
+
+  /** Deja cerrados los días elegidos; si ya tenían horas, confirma el reemplazo. */
+  async closeChosenDays() {
+    await this.markClosed.click();
+    await this.apply.click();
+    await expect(this.notice.or(this.confirmation)).toBeVisible();
+    if (await this.confirmation.isVisible()) await this.replace.click();
+    await expect(this.notice).toBeVisible();
   }
 
   block(index: number): { from: Locator; to: Locator } {

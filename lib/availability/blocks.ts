@@ -44,6 +44,12 @@ export function dayLabel(iso: string): string {
   return `${WEEKDAYS[weekday]} ${day}`;
 }
 
+/** «Mar 22»; el día 1 lleva el mes, «Vie 1 ene» (los cuadros del calendario). */
+export function cellLabel(iso: string): string {
+  const { day, month } = parseIsoDate(iso);
+  return day === 1 ? `${dayLabel(iso)} ${MONTHS[month - 1].slice(0, 3)}` : dayLabel(iso);
+}
+
 /** «22 de diciembre». */
 export function longDate(iso: string): string {
   const { day, month } = parseIsoDate(iso);

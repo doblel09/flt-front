@@ -50,6 +50,15 @@ afterEach(() => vi.restoreAllMocks());
 
 const ready = () => screen.findByTestId("disponibilidad-calendario");
 const day = (date: string) => screen.getByTestId(`disponibilidad-dia-${date}`);
+const tap = (date: string) => userEvent.click(day(date));
+const chosen = () => screen.getByTestId("disponibilidad-elegidos");
+
+/** Enciende «Rango» y toca el primer y el último día. */
+async function pickRange(first: string, last: string) {
+  await userEvent.click(screen.getByTestId("disponibilidad-casilla-rango"));
+  await tap(first);
+  await tap(last);
+}
 
 describe("AvailabilityView — the calendar", () => {
   it("shows the 14 days, each with its hours or «Cerrado», and the dates it covers", async () => {
@@ -139,6 +148,7 @@ describe("AvailabilityView — the calendar", () => {
     renderAs("Salesperson");
     await ready();
 
+    await userEvent.click(day("2026-12-22"));
     await userEvent.click(screen.getByTestId("disponibilidad-aplicar"));
 
     expect(api.setPickupAvailabilityDay).toHaveBeenCalledWith("p1", "2026-12-22", FULL);
@@ -293,9 +303,7 @@ describe("AvailabilityView — appointments left outside the new hours (DIS-05)"
     });
     renderAs("Technician");
     await ready();
-    await userEvent.click(screen.getByTestId("disponibilidad-modo-rango"));
-    await userEvent.selectOptions(screen.getByTestId("disponibilidad-del"), "2026-12-28");
-    await userEvent.selectOptions(screen.getByTestId("disponibilidad-al"), "2027-01-04");
+    await pickRange("2026-12-28", "2027-01-04");
 
     await userEvent.click(screen.getByTestId("disponibilidad-aplicar"));
 
@@ -304,107 +312,132 @@ describe("AvailabilityView — appointments left outside the new hours (DIS-05)"
 });
 
 describe("AvailabilityView — a range of days (DIS-04)", () => {
-  async function openRange(from = "2026-12-28", to = "2027-01-04") {
-    await userEvent.click(screen.getByTestId("disponibilidad-modo-rango"));
-    await userEvent.selectOptions(screen.getByTestId("disponibilidad-del"), from);
-    await userEvent.selectOptions(screen.getByTestId("disponibilidad-al"), to);
-  }
-
   it("counts how many days change: Monday 28 to Monday 4 without Sundays is 7", async () => {
     renderAs("Technician");
     await ready();
 
-    await openRange();
+    await pickRange("2026-12-28", "2027-01-04");
+
     expect(screen.getByTestId("disponibilidad-semana-0")).toHaveAttribute("aria-pressed", "false"); // el domingo empieza apagado
+    expect(chosen()).toHaveTextContent("7 días elegidos");
     expect(screen.getByTestId("disponibilidad-aplicar")).toHaveTextContent("Aplicar a 7 días");
-    expect(screen.getByTestId("disponibilidad-del")).toHaveValue("2026-12-28");
   });
 
-  it("starts with Monday to Saturday chosen and the Sunday off", async () => {
+  it("«Solo estos días» starts with Monday to Saturday chosen and the Sunday off, and only shows with «Rango» on", async () => {
     renderAs("Technician");
     await ready();
-    await userEvent.click(screen.getByTestId("disponibilidad-modo-rango"));
+    expect(screen.queryByTestId("disponibilidad-semanas")).not.toBeInTheDocument();
 
+    await userEvent.click(screen.getByTestId("disponibilidad-casilla-rango"));
+
+    expect(screen.getByTestId("disponibilidad-semanas")).toHaveTextContent("Solo estos días");
     for (const weekday of [1, 2, 3, 4, 5, 6]) expect(screen.getByTestId(`disponibilidad-semana-${weekday}`)).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByTestId("disponibilidad-semana-0")).toHaveAttribute("aria-pressed", "false");
   });
 
-  it("marks the days it will change in the calendar", async () => {
+  it("marks only the days that fall on the chosen weekdays and leaves the others unmarked", async () => {
     renderAs("Technician");
     await ready();
 
-    await openRange();
+    await pickRange("2026-12-28", "2027-01-04");
 
     expect(day("2026-12-28")).toHaveAttribute("aria-pressed", "true");
     expect(day("2027-01-03")).toHaveAttribute("aria-pressed", "false"); // domingo
     expect(day("2026-12-22")).toHaveAttribute("aria-pressed", "false");
   });
 
-  it("applies the hours of the editor to the range and shows the new calendar", async () => {
+  it("turning a weekday on or off before choosing the range changes which days are marked", async () => {
+    renderAs("Technician");
+    await ready();
+    await userEvent.click(screen.getByTestId("disponibilidad-casilla-rango"));
+    await userEvent.click(screen.getByTestId("disponibilidad-semana-0")); // domingo encendido
+    await userEvent.click(screen.getByTestId("disponibilidad-semana-6")); // sábado apagado
+    await tap("2026-12-24");
+    await tap("2026-12-29");
+
+    expect(day("2026-12-26")).toHaveAttribute("aria-pressed", "false"); // sábado
+    expect(day("2026-12-27")).toHaveAttribute("aria-pressed", "true"); // domingo
+    expect(chosen()).toHaveTextContent("5 días elegidos"); // jue 24, vie 25, dom 27, lun 28, mar 29
+  });
+
+  it("applies the hours of the editor to the range, sends the chosen dates and shows the new calendar", async () => {
     api.applyAvailabilityRange.mockResolvedValue({ daysChanged: 7, availability: calendar({ "2026-12-28": [{ start: "08:00", end: "12:00" }] }) });
     renderAs("Technician");
     await ready();
-    await openRange();
+    await pickRange("2026-12-28", "2027-01-04");
     await userEvent.clear(screen.getByTestId("disponibilidad-hasta-0"));
     await userEvent.type(screen.getByTestId("disponibilidad-hasta-0"), "12:00");
 
     await userEvent.click(screen.getByTestId("disponibilidad-aplicar"));
 
     expect(api.applyAvailabilityRange).toHaveBeenCalledWith("intercom", {
-      from: "2026-12-28",
-      to: "2027-01-04",
-      weekdays: [1, 2, 3, 4, 5, 6],
+      dates: ["2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02", "2027-01-04"],
       blocks: [{ start: "08:00", end: "12:00" }],
     });
-    expect(await screen.findByTestId("disponibilidad-aviso")).toHaveTextContent("7 días");
+    expect(await screen.findByTestId("disponibilidad-aviso")).toHaveTextContent("Horas aplicadas a 7 días.");
     expect(day("2026-12-28")).toHaveTextContent("8:00 a 12:00");
   });
 
-  it("when it would replace hours it asks to confirm, and «Reemplazar» sends it again confirmed", async () => {
+  it("when it would replace hours it asks to confirm, and «Reemplazar horas existentes» sends it again confirmed", async () => {
     api.applyAvailabilityRange
       .mockRejectedValueOnce(new ApiError("CONFIRMACION_REQUERIDA", "Esto reemplaza las horas de 5 días. Confirma para continuar.", undefined, { daysChanged: 7, daysWithHours: 5 }))
       .mockResolvedValueOnce({ daysChanged: 7, availability: calendar() });
     renderAs("Technician");
     await ready();
-    await openRange();
+    await pickRange("2026-12-28", "2027-01-04");
 
     await userEvent.click(screen.getByTestId("disponibilidad-aplicar"));
     const confirmation = await screen.findByTestId("disponibilidad-confirmacion");
-    expect(confirmation).toHaveTextContent("reemplaza las horas de 5 días");
+    expect(confirmation).toHaveTextContent("5 de los 7 días elegidos ya tienen horas. Si sigues, se reemplazan por las nuevas.");
+    expect(within(confirmation).getByTestId("disponibilidad-reemplazar")).toHaveTextContent("Reemplazar horas existentes");
     expect(api.applyAvailabilityRange).toHaveBeenCalledTimes(1);
 
     await userEvent.click(within(confirmation).getByTestId("disponibilidad-reemplazar"));
 
-    expect(api.applyAvailabilityRange).toHaveBeenLastCalledWith("intercom", expect.objectContaining({ confirmReplace: true }));
+    expect(api.applyAvailabilityRange).toHaveBeenLastCalledWith("intercom", expect.objectContaining({ confirmReplace: true, dates: expect.arrayContaining(["2026-12-28"]) }));
     expect(screen.queryByTestId("disponibilidad-confirmacion")).not.toBeInTheDocument();
   });
 
-  it("«Cancelar» in the confirmation changes nothing", async () => {
+  it("says «Los N días elegidos ya tienen horas» when every day has them", async () => {
+    api.applyAvailabilityRange.mockRejectedValue(new ApiError("CONFIRMACION_REQUERIDA", "Confirma.", undefined, { daysChanged: 3, daysWithHours: 3 }));
+    renderAs("Technician");
+    await ready();
+    await tap("2026-12-22");
+    await tap("2026-12-24");
+    await tap("2026-12-26");
+
+    await userEvent.click(screen.getByTestId("disponibilidad-aplicar"));
+
+    expect(await screen.findByTestId("disponibilidad-confirmacion")).toHaveTextContent("Los 3 días elegidos ya tienen horas. Si sigues, se reemplazan por las nuevas.");
+  });
+
+  it("«Cancelar» in the confirmation changes nothing and keeps the selection", async () => {
     api.applyAvailabilityRange.mockRejectedValue(new ApiError("CONFIRMACION_REQUERIDA", "Esto reemplaza las horas de 2 días.", undefined, { daysChanged: 7, daysWithHours: 2 }));
     renderAs("Technician");
     await ready();
-    await openRange();
+    await pickRange("2026-12-28", "2027-01-04");
     await userEvent.click(screen.getByTestId("disponibilidad-aplicar"));
 
     await userEvent.click(await screen.findByTestId("disponibilidad-cancelar-reemplazo"));
 
     expect(screen.queryByTestId("disponibilidad-confirmacion")).not.toBeInTheDocument();
     expect(api.applyAvailabilityRange).toHaveBeenCalledTimes(1);
+    expect(chosen()).toHaveTextContent("7 días elegidos");
   });
 
-  it("a range that runs backwards, or with no weekday, is explained and not sent", async () => {
+  it("choosing the last day first gives the same range, and with no weekday on nothing is chosen and nothing is sent", async () => {
     renderAs("Technician");
     await ready();
-    await openRange("2027-01-04", "2026-12-28");
+    await pickRange("2027-01-04", "2026-12-28");
+    expect(chosen()).toHaveTextContent("7 días elegidos");
 
-    await userEvent.click(screen.getByTestId("disponibilidad-aplicar"));
-    expect(screen.getByTestId("disponibilidad-error")).toHaveTextContent("final");
-
-    await userEvent.selectOptions(screen.getByTestId("disponibilidad-del"), "2026-12-28");
-    await userEvent.selectOptions(screen.getByTestId("disponibilidad-al"), "2027-01-04");
+    await userEvent.click(screen.getByTestId("disponibilidad-limpiar"));
     for (const weekday of [1, 2, 3, 4, 5, 6]) await userEvent.click(screen.getByTestId(`disponibilidad-semana-${weekday}`));
-    await userEvent.click(screen.getByTestId("disponibilidad-aplicar"));
-    expect(screen.getByTestId("disponibilidad-error")).toHaveTextContent("día de la semana");
+    await tap("2026-12-28");
+    await tap("2027-01-04");
+
+    expect(chosen()).toHaveTextContent("Ningún día elegido");
+    expect(screen.getByTestId("disponibilidad-aplicar")).toBeDisabled();
     expect(api.applyAvailabilityRange).not.toHaveBeenCalled();
   });
 
@@ -412,7 +445,7 @@ describe("AvailabilityView — a range of days (DIS-04)", () => {
     api.applyAvailabilityRange.mockResolvedValue({ daysChanged: 7, availability: calendar() });
     renderAs("Technician");
     await ready();
-    await openRange();
+    await pickRange("2026-12-28", "2027-01-04");
 
     await userEvent.click(screen.getByTestId("disponibilidad-cerrado"));
     await userEvent.click(screen.getByTestId("disponibilidad-aplicar"));
@@ -420,16 +453,241 @@ describe("AvailabilityView — a range of days (DIS-04)", () => {
     expect(api.applyAvailabilityRange).toHaveBeenCalledWith("intercom", expect.objectContaining({ blocks: [] }));
   });
 
-  it("a 429 shows the wait and keeps the range and the hours", async () => {
+  it("a 429 shows the wait and keeps the selection and the hours", async () => {
     api.applyAvailabilityRange.mockRejectedValue(new ApiError("DEMASIADAS_SOLICITUDES", "Hiciste muchas solicitudes. Espera 30 segundos e intenta de nuevo.", 30));
     renderAs("Technician");
     await ready();
-    await openRange();
+    await pickRange("2026-12-28", "2027-01-04");
 
     await userEvent.click(screen.getByTestId("disponibilidad-aplicar"));
 
     expect(await screen.findByTestId("disponibilidad-error")).toHaveTextContent("Espera 30 segundos");
-    expect(screen.getByTestId("disponibilidad-del")).toHaveValue("2026-12-28");
+    expect(chosen()).toHaveTextContent("7 días elegidos");
     expect(screen.getByTestId("disponibilidad-desde-0")).toHaveValue("08:00");
+  });
+});
+
+describe("AvailabilityView — choosing several days in the calendar (DIS-06)", () => {
+  it("starts with nothing chosen: help text, disabled editor and a disabled «Aplicar a los días elegidos»", async () => {
+    renderAs("Technician");
+    await ready();
+
+    expect(chosen()).toHaveTextContent("Ningún día elegido");
+    expect(screen.getByTestId("disponibilidad-casilla-rango")).not.toBeChecked();
+    expect(screen.getByTestId("disponibilidad-modo-ayuda")).toHaveTextContent("Toca cada día que quieras cambiar. Puedes elegir días salteados.");
+    expect(screen.getByTestId("disponibilidad-ayuda")).toHaveTextContent("Elige al menos un día del calendario para cambiar sus horas.");
+    expect(screen.getByTestId("disponibilidad-limpiar")).toBeDisabled();
+    expect(screen.getByTestId("disponibilidad-aplicar")).toBeDisabled();
+    expect(screen.getByTestId("disponibilidad-aplicar")).toHaveTextContent("Aplicar a los días elegidos");
+    expect(screen.getByTestId("disponibilidad-desde-0")).toBeDisabled();
+    expect(screen.getByTestId("disponibilidad-agregar")).toBeDisabled();
+    expect(screen.getByTestId("disponibilidad-cerrado")).toBeDisabled();
+    expect(screen.queryByTestId("disponibilidad-semanas")).not.toBeInTheDocument();
+    for (const el of screen.getAllByTestId(/^disponibilidad-dia-/)) expect(el).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("touching three alternate cells marks them, says «3 días elegidos» and «Aplicar a 3 días» sends those three dates", async () => {
+    api.applyAvailabilityRange.mockResolvedValue({ daysChanged: 3, availability: calendar() });
+    renderAs("Technician");
+    await ready();
+
+    await tap("2026-12-22");
+    await tap("2026-12-24");
+    await tap("2026-12-26");
+
+    expect(chosen()).toHaveTextContent("3 días elegidos");
+    expect(day("2026-12-23")).toHaveAttribute("aria-pressed", "false");
+    expect(day("2026-12-24")).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByTestId("disponibilidad-fecha-elegida")).toHaveTextContent("Las mismas horas para los 3 días elegidos.");
+    expect(screen.getByTestId("disponibilidad-aplicar")).toHaveTextContent("Aplicar a 3 días");
+
+    await userEvent.click(screen.getByTestId("disponibilidad-aplicar"));
+
+    expect(api.applyAvailabilityRange).toHaveBeenCalledWith("intercom", { dates: ["2026-12-22", "2026-12-24", "2026-12-26"], blocks: FULL });
+    expect(api.setAvailabilityDay).not.toHaveBeenCalled();
+  });
+
+  it("after applying, the selection stays and the success notice shows", async () => {
+    api.applyAvailabilityRange.mockResolvedValue({ daysChanged: 3, availability: calendar({ "2026-12-22": [{ start: "09:00", end: "16:00" }] }) });
+    renderAs("Technician");
+    await ready();
+    await tap("2026-12-22");
+    await tap("2026-12-24");
+    await tap("2026-12-26");
+
+    await userEvent.click(screen.getByTestId("disponibilidad-aplicar"));
+
+    expect(await screen.findByTestId("disponibilidad-aviso")).toHaveTextContent("Horas aplicadas a 3 días.");
+    expect(chosen()).toHaveTextContent("3 días elegidos");
+    expect(day("2026-12-22")).toHaveAttribute("aria-pressed", "true");
+    expect(day("2026-12-22")).toHaveTextContent("9:00 a 4:00");
+  });
+
+  it("each cell has an accessible name that says whether it is chosen, and a visible mark when it is", async () => {
+    renderAs("Technician");
+    await ready();
+    expect(screen.getByRole("button", { name: /^Mié 23, sin elegir/ })).toBeInTheDocument();
+
+    await tap("2026-12-23");
+
+    expect(screen.getByRole("button", { name: /^Mié 23, elegido/ })).toBeInTheDocument();
+    expect(within(day("2026-12-23")).getByTestId("disponibilidad-marca-2026-12-23")).toBeInTheDocument();
+    expect(within(day("2026-12-24")).queryByTestId("disponibilidad-marca-2026-12-24")).not.toBeInTheDocument();
+  });
+
+  it("touching a chosen cell unchooses it, and «Limpiar» unchooses all", async () => {
+    renderAs("Technician");
+    await ready();
+    await tap("2026-12-22");
+    await tap("2026-12-24");
+    await tap("2026-12-26");
+
+    await tap("2026-12-24");
+    expect(day("2026-12-24")).toHaveAttribute("aria-pressed", "false");
+    expect(chosen()).toHaveTextContent("2 días elegidos");
+
+    await userEvent.click(screen.getByTestId("disponibilidad-limpiar"));
+    expect(chosen()).toHaveTextContent("Ningún día elegido");
+    for (const el of screen.getAllByTestId(/^disponibilidad-dia-/)) expect(el).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByTestId("disponibilidad-aplicar")).toBeDisabled();
+  });
+
+  it("one day chosen says «1 día elegido», edits that day and saves it with «Guardar este día»", async () => {
+    api.getAvailability.mockResolvedValue(calendar({ "2026-12-23": [{ start: "10:00", end: "13:00" }] }));
+    api.setAvailabilityDay.mockResolvedValue(calendar());
+    renderAs("Technician");
+    await ready();
+
+    await tap("2026-12-23");
+
+    expect(chosen()).toHaveTextContent("1 día elegido");
+    expect(screen.getByTestId("disponibilidad-fecha-elegida")).toHaveTextContent("Horas de este día.");
+    expect(screen.getByTestId("disponibilidad-desde-0")).toHaveValue("10:00");
+    expect(screen.getByTestId("disponibilidad-aplicar")).toHaveTextContent("Guardar este día");
+
+    await userEvent.click(screen.getByTestId("disponibilidad-aplicar"));
+    expect(api.setAvailabilityDay).toHaveBeenCalledWith("intercom", "2026-12-23", [{ start: "10:00", end: "13:00" }]);
+  });
+
+  it("with «Rango» on, touching the first and the last day marks all of them in between (Sunday on)", async () => {
+    renderAs("Technician");
+    await ready();
+    await userEvent.click(screen.getByTestId("disponibilidad-casilla-rango"));
+    await userEvent.click(screen.getByTestId("disponibilidad-semana-0"));
+    expect(screen.getByTestId("disponibilidad-modo-ayuda")).toHaveTextContent("Rango encendido: toca el primer y el último día.");
+
+    await tap("2026-12-24");
+    expect(chosen()).toHaveTextContent("1 día elegido");
+    expect(screen.getByTestId("disponibilidad-rango-estado")).toHaveTextContent("Elegiste el Jue 24. Toca el último día del rango.");
+
+    await tap("2026-12-28");
+
+    expect(chosen()).toHaveTextContent("5 días elegidos");
+    for (const date of ["2026-12-24", "2026-12-25", "2026-12-26", "2026-12-27", "2026-12-28"]) expect(day(date)).toHaveAttribute("aria-pressed", "true");
+    expect(day("2026-12-23")).toHaveAttribute("aria-pressed", "false");
+    expect(day("2026-12-29")).toHaveAttribute("aria-pressed", "false");
+    expect(screen.queryByTestId("disponibilidad-rango-estado")).not.toBeInTheDocument();
+  });
+
+  it("a third touch with «Rango» on starts a new range", async () => {
+    renderAs("Technician");
+    await ready();
+    await pickRange("2026-12-24", "2026-12-28");
+
+    await tap("2026-12-30");
+
+    expect(chosen()).toHaveTextContent("1 día elegido");
+    expect(day("2026-12-30")).toHaveAttribute("aria-pressed", "true");
+    expect(day("2026-12-24")).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByTestId("disponibilidad-rango-estado")).toHaveTextContent("Elegiste el Mié 30");
+  });
+
+  it("turning «Rango» off keeps the selection, goes back to one by one and lets you remove a day", async () => {
+    renderAs("Technician");
+    await ready();
+    await pickRange("2026-12-22", "2026-12-26"); // lunes a sábado: 22 al 26 son 5 días
+
+    await userEvent.click(screen.getByTestId("disponibilidad-casilla-rango"));
+
+    expect(screen.getByTestId("disponibilidad-casilla-rango")).not.toBeChecked();
+    expect(chosen()).toHaveTextContent("5 días elegidos");
+    expect(screen.queryByTestId("disponibilidad-semanas")).not.toBeInTheDocument();
+    expect(screen.getByTestId("disponibilidad-modo-ayuda")).toHaveTextContent("Toca cada día que quieras cambiar");
+
+    await tap("2026-12-24");
+    expect(day("2026-12-24")).toHaveAttribute("aria-pressed", "false");
+    await tap("2026-12-30");
+    expect(chosen()).toHaveTextContent("5 días elegidos"); // quitó uno, agregó otro
+    expect(day("2026-12-30")).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("«Limpiar» also cancels a range that was started", async () => {
+    renderAs("Technician");
+    await ready();
+    await userEvent.click(screen.getByTestId("disponibilidad-casilla-rango"));
+    await tap("2026-12-24");
+
+    await userEvent.click(screen.getByTestId("disponibilidad-limpiar"));
+
+    expect(chosen()).toHaveTextContent("Ningún día elegido");
+    expect(screen.queryByTestId("disponibilidad-rango-estado")).not.toBeInTheDocument();
+  });
+
+  it("several days with blocks that overlap are explained and nothing is sent", async () => {
+    renderAs("Technician");
+    await ready();
+    await tap("2026-12-22");
+    await tap("2026-12-24");
+    await userEvent.click(screen.getByTestId("disponibilidad-agregar"));
+    await userEvent.clear(screen.getByTestId("disponibilidad-desde-1"));
+    await userEvent.type(screen.getByTestId("disponibilidad-desde-1"), "16:00");
+    await userEvent.clear(screen.getByTestId("disponibilidad-hasta-1"));
+    await userEvent.type(screen.getByTestId("disponibilidad-hasta-1"), "18:00");
+
+    await userEvent.click(screen.getByTestId("disponibilidad-aplicar"));
+
+    expect(screen.getByTestId("disponibilidad-error")).toHaveTextContent("se cruzan");
+    expect(api.applyAvailabilityRange).not.toHaveBeenCalled();
+  });
+
+  it("the date outside the 14 days that the API refuses shows its message and keeps the selection", async () => {
+    api.applyAvailabilityRange.mockRejectedValue(new ApiError("FECHA_FUERA_DE_RANGO", "Solo se pueden publicar horas de hoy a los próximos 13 días."));
+    renderAs("Technician");
+    await ready();
+    await tap("2026-12-22");
+    await tap("2026-12-24");
+
+    await userEvent.click(screen.getByTestId("disponibilidad-aplicar"));
+
+    expect(await screen.findByTestId("disponibilidad-error")).toHaveTextContent("próximos 13 días");
+    expect(chosen()).toHaveTextContent("2 días elegidos");
+  });
+
+  it("for a pickup point it uses the point's own range endpoint with the chosen dates", async () => {
+    api.getPickupPoints.mockResolvedValue([POINT_A]);
+    api.getPickupAvailability.mockResolvedValue(calendar());
+    api.applyPickupAvailabilityRange.mockResolvedValue({ daysChanged: 2, availability: calendar() });
+    renderAs("Salesperson");
+    await ready();
+    await tap("2026-12-22");
+    await tap("2026-12-29");
+
+    await userEvent.click(screen.getByTestId("disponibilidad-aplicar"));
+
+    expect(api.applyPickupAvailabilityRange).toHaveBeenCalledWith("p1", { dates: ["2026-12-22", "2026-12-29"], blocks: FULL });
+    expect(api.applyAvailabilityRange).not.toHaveBeenCalled();
+  });
+
+  it("switching the point starts with nothing chosen", async () => {
+    api.getPickupPoints.mockResolvedValue([POINT_A, POINT_B]);
+    api.getPickupAvailability.mockResolvedValue(calendar());
+    renderAs("Salesperson");
+    await ready();
+    await tap("2026-12-22");
+
+    await userEvent.click(screen.getByTestId("disponibilidad-punto-p2"));
+    await ready();
+
+    expect(chosen()).toHaveTextContent("Ningún día elegido");
   });
 });
