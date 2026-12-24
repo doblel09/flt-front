@@ -265,7 +265,7 @@ export function ProductDetailView({ id, kind = "equipment" }: { id: string; kind
               </Row>
             ) : null}
             {product.warranty ? (
-              <Row testId={`${p}-garantia`} label="Garantía">
+              <Row testId={`${p}-garantia`} label={product.warrantyLabel ?? "Garantía"}>
                 {product.warranty}
               </Row>
             ) : null}

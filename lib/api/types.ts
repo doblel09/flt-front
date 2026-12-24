@@ -551,6 +551,8 @@ export type ProductDetailDto = {
   description: string | null;
   includes: string | null;
   warranty: string | null;
+  /** «Garantía» o «Condiciones» (usado sin días); null si no hay texto. */
+  warrantyLabel?: string | null;
   images: ProductImageDto[];
   usage?: ProductUsage | null;
   /** Solo en electrónicos usados. */

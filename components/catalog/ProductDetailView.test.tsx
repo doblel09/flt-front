@@ -41,6 +41,28 @@ describe("ProductDetailView", () => {
     expect(screen.getByTestId("equipo-volver")).toHaveAttribute("href", "/equipos");
   });
 
+  it("GAR-03 labels the row with the label from the API", async () => {
+    api.getProduct.mockResolvedValue(detail({ warranty: "Cubre fallas. No cubre golpes.", warrantyLabel: "Condiciones" }));
+    const { unmount } = render(<ProductDetailView id="p1" />);
+    await screen.findByTestId("equipo-nombre");
+    expect(screen.getByTestId("equipo-garantia").previousElementSibling).toHaveTextContent("Condiciones");
+    expect(screen.getByTestId("equipo-garantia")).toHaveTextContent("Cubre fallas. No cubre golpes.");
+    expect(screen.queryByText("Garantía")).not.toBeInTheDocument();
+    unmount();
+
+    api.getProduct.mockResolvedValue(detail({ warrantyLabel: "Garantía" }));
+    render(<ProductDetailView id="p1" />);
+    await screen.findByTestId("equipo-nombre");
+    expect(screen.getByTestId("equipo-garantia").previousElementSibling).toHaveTextContent("Garantía");
+  });
+
+  it("GAR-03 falls back to «Garantía» when the API sends no label", async () => {
+    api.getProduct.mockResolvedValue(detail());
+    render(<ProductDetailView id="p1" />);
+    await screen.findByTestId("equipo-nombre");
+    expect(screen.getByTestId("equipo-garantia").previousElementSibling).toHaveTextContent("Garantía");
+  });
+
   it("does not invent the warranty nor show «0 min» when they are not defined", async () => {
     api.getProduct.mockResolvedValue(detail({ warranty: null, installMinutes: 0, includes: null, description: null }));
     render(<ProductDetailView id="p1" />);
