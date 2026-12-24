@@ -17,6 +17,10 @@ export type VisitLocation = { address: string; city: string; references: string;
 
 const GENERIC = "Ocurrió un error inesperado. Intenta de nuevo.";
 const GEO_FAILED = "No pudimos obtener tu ubicación. Mueve el mapa hasta tu puerta.";
+const GEO_DENIED = "Tu navegador no nos dejó usar tu ubicación. Actívala en los permisos del sitio o mueve el mapa hasta tu puerta.";
+const GEO_UNAVAILABLE = "No pudimos detectar dónde estás. Revisa que la ubicación del teléfono esté encendida o mueve el mapa hasta tu puerta.";
+const GEO_TIMEOUT = "Tardamos demasiado en obtener tu ubicación. Intenta de nuevo o mueve el mapa hasta tu puerta.";
+const GEO_INSECURE = "Tu navegador solo permite usar la ubicación en una conexión segura (https). Mueve el mapa hasta tu puerta.";
 
 type Point = { latitude: number; longitude: number };
 
@@ -46,10 +50,11 @@ export function LocationStep({ onContinue, initial, purpose }: { onContinue: (lo
 
   const useMyLocation = () => {
     setGeoError(null);
-    if (typeof navigator === "undefined" || !navigator.geolocation) return setGeoError(GEO_FAILED);
+    if (typeof navigator === "undefined" || !navigator.geolocation) return setGeoError(window.isSecureContext === false ? GEO_INSECURE : GEO_FAILED);
     navigator.geolocation.getCurrentPosition(
       (position) => movePoint(position.coords.latitude, position.coords.longitude),
-      () => setGeoError(GEO_FAILED),
+      (error) => setGeoError(error?.code === 1 ? GEO_DENIED : error?.code === 2 ? GEO_UNAVAILABLE : error?.code === 3 ? GEO_TIMEOUT : GEO_FAILED),
+      { timeout: 15000, maximumAge: 60000 },
     );
   };
 

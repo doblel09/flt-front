@@ -392,6 +392,20 @@ describe("LocationStep — «Usar mi ubicación actual»", () => {
     expect(api.quoteVisit).not.toHaveBeenCalled();
   });
 
+  it.each([
+    [1, "permisos del sitio"],
+    [2, "ubicación del teléfono esté encendida"],
+    [3, "Tardamos demasiado"],
+  ])("says why when the browser fails with code %i", async (code, text) => {
+    geolocation.getCurrentPosition.mockImplementation((_ok: unknown, fail: (e: { code: number }) => void) => fail({ code }));
+    render(<LocationStep onContinue={onContinue} />);
+
+    await userEvent.click(screen.getByTestId("ubicacion-mi-ubicacion"));
+
+    expect(screen.getByTestId("ubicacion-mi-ubicacion-error")).toHaveTextContent(text);
+    expect(screen.getByTestId("ubicacion-mi-ubicacion-error")).toHaveTextContent(/mueve el mapa/i);
+  });
+
   it("without geolocation in the browser it says the same", async () => {
     Object.defineProperty(navigator, "geolocation", { value: undefined, configurable: true });
     render(<LocationStep onContinue={onContinue} />);
