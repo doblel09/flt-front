@@ -20,3 +20,20 @@ body {
   color: var(--color-azul-oscuro);
   font-family: var(--font-sans);
 }
+
+/* Botón de opción propio: el nativo no siempre muestra el relleno al marcarse (visto en el teléfono). */
+@utility radio-flt {
+  appearance: none;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  border: 2px solid #7c88a1;
+  background: #fff;
+  &:checked {
+    border-color: var(--color-azul);
+    background: radial-gradient(circle, var(--color-azul) 0 45%, #fff 50%);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--color-azul);
+    outline-offset: 2px;
+  }
+}

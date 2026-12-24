@@ -180,7 +180,7 @@ export function EquipmentStep({ onContinue }: { onContinue: () => void }) {
                 data-testid={`reparar-inmueble-${p.value}`}
                 checked={draft.propertyType === p.value}
                 onChange={() => { update({ propertyType: p.value }); clearError("propertyType"); }}
-                className="size-5 accent-azul"
+                className="size-5 radio-flt"
               />
               {p.label}
             </label>
