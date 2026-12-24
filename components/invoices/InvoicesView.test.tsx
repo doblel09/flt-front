@@ -1,8 +1,9 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api/client";
 import type { InvoiceListDto } from "@/lib/api/types";
+import { setViewport } from "@/test-utils/viewport";
 import { InvoicesView } from "./InvoicesView";
 
 const api = vi.hoisted(() => ({ getInvoices: vi.fn() }));
@@ -65,5 +66,37 @@ describe("InvoicesView", () => {
     api.getInvoices.mockResolvedValue(list());
     render(<InvoicesView />);
     expect(await screen.findByTestId("facturas-crear")).toHaveAttribute("href", "/panel/facturas/nueva");
+  });
+});
+
+// 026.5: de 768 px en adelante la lista es una tabla con los mismos datos.
+describe("InvoicesView — table on wide screens (026.5, RSP-03)", () => {
+  it("shows the same invoices as table rows with number, customer, date, type, total, balance and status", async () => {
+    setViewport(1280);
+    api.getInvoices.mockResolvedValue(list());
+    render(<InvoicesView />);
+
+    const table = await screen.findByRole("table", { name: "Facturas" });
+    expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Factura", "Cliente", "Fecha", "Tipo", "Total", "Saldo", "Estado"]);
+    expect(within(table).getAllByRole("row")).toHaveLength(3);
+    expect(screen.getByTestId("facturas-numero-f1")).toHaveTextContent("0001");
+    expect(screen.getByTestId("facturas-fila-f1")).toHaveTextContent("Ana Pérez");
+    expect(screen.getByTestId("facturas-fecha-f1")).toHaveTextContent("23 dic.");
+    expect(screen.getByTestId("facturas-tipo-f1")).toHaveTextContent("Reparación");
+    expect(screen.getByTestId("facturas-total-f1")).toHaveTextContent("RD$3,580");
+    expect(screen.getByTestId("facturas-saldo-f1")).toHaveTextContent("RD$1,580");
+    expect(screen.getByTestId("facturas-estado-f1")).toHaveTextContent("Pago parcial");
+    expect(screen.getByTestId("facturas-fila-f2")).toHaveTextContent("Sin número");
+    expect(screen.queryByTestId("facturas-saldo-f2")).not.toBeInTheDocument();
+    expect(within(screen.getByTestId("facturas-fila-f1")).getByRole("link")).toHaveAttribute("href", "/panel/facturas/f1");
+  });
+
+  it("on a phone the same invoices are cards", async () => {
+    setViewport(360);
+    api.getInvoices.mockResolvedValue(list());
+    render(<InvoicesView />);
+
+    expect(await screen.findByTestId("facturas-fila-f1")).toHaveAttribute("href", "/panel/facturas/f1");
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });
 });

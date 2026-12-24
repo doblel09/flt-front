@@ -1,3 +1,4 @@
+import { PanelMenuComponent } from "../components/PanelMenuComponent";
 import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
@@ -39,6 +40,11 @@ export class PickupPointsPage {
     this.addressError = page.getByTestId("puntos-direccion-error");
     this.capacityError = page.getByTestId("puntos-cupo-campo-error");
     this.noPermission = page.getByTestId("panel-sin-permiso");
+  }
+
+  /** En celular abre el menú de áreas; con la barra lateral no hace nada. */
+  async openMenu() {
+    await new PanelMenuComponent(this.page).open();
   }
 
   async open() {

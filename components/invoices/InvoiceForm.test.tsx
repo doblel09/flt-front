@@ -58,6 +58,15 @@ async function fillLines(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe("InvoiceForm", () => {
+  it("026.5: keeps «Guardar borrador» and «Emitir factura» in a bar fixed to the bottom on a phone", async () => {
+    renderForm();
+    const bar = await screen.findByTestId("crear-acciones");
+
+    expect(bar).toHaveClass("fixed", "bottom-0", "lg:static");
+    expect(bar).toContainElement(screen.getByTestId("crear-emitir"));
+    expect(bar).toContainElement(screen.getByTestId("crear-guardar"));
+  });
+
   it("previews the subtotal of the blank lines", async () => {
     const user = userEvent.setup();
     renderForm();

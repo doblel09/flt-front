@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setViewport } from "@/test-utils/viewport";
 import { FailedEmailsView } from "./FailedEmailsView";
 import { ApiError } from "@/lib/api/client";
 import type { FailedEmailDto } from "@/lib/api/types";
@@ -17,6 +18,7 @@ const failures: FailedEmailDto[] = [
 ];
 
 beforeEach(() => {
+  setViewport(1280); // tabla; las pruebas de celular fijan 360
   getFailedEmails.mockReset();
   vi.useFakeTimers({ toFake: ["Date"], now: NOW });
 });
@@ -61,7 +63,8 @@ describe("FailedEmailsView", () => {
     expect(headers).toEqual(["Correo", "Para", "Motivo", "Intentos", "Último intento"]);
   });
 
-  it("also renders one card per failure for the phone, with the same data", async () => {
+  it("on a phone renders one card per failure, with the same data, and no table", async () => {
+    setViewport(360);
     getFailedEmails.mockResolvedValue(failures);
     render(<FailedEmailsView />);
 
@@ -71,6 +74,7 @@ describe("FailedEmailsView", () => {
     expect(card.getByText("El servidor de correo no respondió")).toHaveClass("text-rojo");
     expect(card.getByText("6 intentos. Hoy, 4:32 p. m.")).toBeInTheDocument();
     expect(screen.getByTestId("correos-tarjeta-b2")).toBeInTheDocument();
+    expect(screen.queryByTestId("correos-tabla")).not.toBeInTheDocument();
   });
 
   it("says the list is limited to the 50 most recent and that only the administrator sees it", async () => {

@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { setViewport } from "@/test-utils/viewport";
 import { UsersView } from "./UsersView";
 import { ApiError } from "@/lib/api/client";
 import type { UserListItemDto } from "@/lib/api/types";
@@ -17,9 +18,11 @@ beforeEach(() => {
   setUserStatus.mockReset();
 });
 
-async function open() {
+/** Desde 768 px la lista es una tabla; en celular, tarjetas (026.5). */
+async function open(width = 1280) {
+  setViewport(width);
   render(<UsersView />);
-  await screen.findByTestId("usuarios-tabla");
+  await screen.findByTestId(width >= 768 ? "usuarios-tabla" : "usuarios-tarjeta-b2");
 }
 
 describe("UsersView", () => {
@@ -75,8 +78,11 @@ describe("UsersView", () => {
     expect(within(screen.getByTestId("usuarios-fila-c3")).getByRole("button", { name: "Activar a Carla Núñez" })).toHaveTextContent("Activar");
   });
 
-  it("also renders one card per user for the phone", async () => {
-    await open();
+  it("on a phone renders one card per user, with the same data and actions, and no table", async () => {
+    await open(360);
+    expect(screen.queryByTestId("usuarios-tabla")).not.toBeInTheDocument();
+    expect(screen.getByTestId("usuarios-tarjeta-desactivar-b2")).toHaveTextContent("Desactivar");
+    expect(screen.getByTestId("usuarios-tarjeta-activar-c3")).toHaveTextContent("Activar");
 
     const card = within(screen.getByTestId("usuarios-tarjeta-b2"));
     expect(card.getByText("Pedro Santana")).toBeInTheDocument();
@@ -188,6 +194,7 @@ describe("UsersView", () => {
 
   it("shows the API's message and lets the person retry when the list fails", async () => {
     getUsers.mockRejectedValueOnce(new ApiError("SIN_CONEXION", "No hay conexión con el servicio.")).mockResolvedValueOnce([admin]);
+    setViewport(1280);
     render(<UsersView />);
 
     expect(await screen.findByTestId("usuarios-error")).toHaveTextContent("No hay conexión con el servicio.");

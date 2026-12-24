@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
+import { ResponsiveList } from "@/components/panel/ResponsiveList";
 import { Button } from "@/components/ui/Button";
 import { ErrorMessage } from "@/components/ui/ErrorMessage";
 import { Field } from "@/components/ui/Field";
@@ -85,6 +86,8 @@ export function PickupPointsView() {
     setFormError(null);
     setNotice(null);
   };
+
+  const edit = (point: PickupPointDto) => open({ id: point.id, name: point.name, address: point.address, capacity: String(point.hourlyCapacity), isActive: point.isActive });
 
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -188,13 +191,48 @@ export function PickupPointsView() {
       ) : null}
 
       {state.kind === "ready" && state.points.length > 0 ? (
-        <ul className="grid gap-6 md:grid-cols-2">
-          {state.points.map((point) => (
-            <li key={point.id}>
-              <PointCard point={point} onEdit={() => open({ id: point.id, name: point.name, address: point.address, capacity: String(point.hourlyCapacity), isActive: point.isActive })} />
-            </li>
-          ))}
-        </ul>
+        <ResponsiveList
+          label="Puntos de recogida"
+          items={state.points}
+          getKey={(point) => point.id}
+          rowTestId={(point) => `puntos-punto-${point.id}`}
+          columns={[
+            {
+              key: "point",
+              header: "Punto",
+              cell: (point) => (
+                <>
+                  {point.name}
+                  <div className="font-normal text-gris">{point.address}</div>
+                </>
+              ),
+            },
+            { key: "state", header: "Estado", cell: (point) => <PointState point={point} /> },
+            { key: "hours", header: "Próximas horas", cell: (point) => <PointHours id={point.id} /> },
+            { key: "capacity", header: "Cupo por hora", cell: (point) => <PointCapacity point={point} /> },
+            { key: "actions", header: "Acciones", cell: (point) => <PointActions point={point} onEdit={() => edit(point)} /> },
+          ]}
+          card={(point) => (
+            <div>
+              <div className="flex justify-between gap-3">
+                <h2 className="text-lg font-semibold text-azul-oscuro">{point.name}</h2>
+                <PointState point={point} />
+              </div>
+              <p className="mb-4 mt-1.5 text-gris">{point.address}</p>
+              <dl className="border-t border-borde">
+                <div className="flex flex-wrap justify-between gap-x-5 gap-y-0.5 border-b border-borde py-3">
+                  <dt className="text-gris">Próximas horas</dt>
+                  <dd className="m-0 text-right"><PointHours id={point.id} /></dd>
+                </div>
+                <div className="flex flex-wrap justify-between gap-x-5 gap-y-0.5 border-b border-borde py-3">
+                  <dt className="text-gris">Cupo por hora</dt>
+                  <dd className="m-0 text-right"><PointCapacity point={point} /></dd>
+                </div>
+              </dl>
+              <div className="mt-[18px]"><PointActions point={point} onEdit={() => edit(point)} stacked /></div>
+            </div>
+          )}
+        />
       ) : null}
     </div>
   );
@@ -202,12 +240,12 @@ export function PickupPointsView() {
 
 type Hours = { kind: "loading" } | { kind: "error" } | { kind: "ready"; text: string };
 
-function PointCard({ point, onEdit }: { point: PickupPointDto; onEdit: () => void }) {
+function PointHours({ id }: { id: string }) {
   const [hours, setHours] = useState<Hours>({ kind: "loading" });
 
   useEffect(() => {
     let cancelled = false;
-    getPickupAvailability(point.id).then(
+    getPickupAvailability(id).then(
       (calendar) => {
         const next = calendar.days.find((d) => d.blocks.length > 0);
         if (!cancelled) setHours({ kind: "ready", text: next ? `${dayLabel(next.date)}, ${describeBlocks(next.blocks)}` : "Sin horas publicadas" });
@@ -217,45 +255,40 @@ function PointCard({ point, onEdit }: { point: PickupPointDto; onEdit: () => voi
     return () => {
       cancelled = true;
     };
-  }, [point.id]);
+  }, [id]);
 
-  const id = point.id;
-  const hoursText = hours.kind === "loading" ? "Cargando…" : hours.kind === "error" ? "No se pudieron cargar las horas." : hours.text;
+  return <span data-testid={`puntos-horas-${id}`}>{hours.kind === "loading" ? "Cargando…" : hours.kind === "error" ? "No se pudieron cargar las horas." : hours.text}</span>;
+}
+
+function PointState({ point }: { point: PickupPointDto }) {
   return (
-    <article data-testid={`puntos-punto-${id}`} className="rounded-[10px] border border-borde bg-white p-[22px]">
-      <div className="flex justify-between gap-3">
-        <h2 className="text-lg font-semibold text-azul-oscuro">{point.name}</h2>
-        <span data-testid={`puntos-estado-${id}`} className={`font-semibold ${point.isActive ? "text-verde" : "text-gris"}`}>
-          {point.isActive ? "Activo" : "Inactivo"}
-        </span>
-      </div>
-      <p className="mb-4 mt-1.5 text-gris">{point.address}</p>
-      <dl className="border-t border-borde">
-        <div className="flex flex-wrap gap-x-5 gap-y-0.5 border-b border-borde py-3">
-          <dt className="flex-[1_1_140px] text-gris">Próximas horas</dt>
-          <dd data-testid={`puntos-horas-${id}`} className="m-0 flex-[3_1_200px]">
-            {hoursText}
-          </dd>
-        </div>
-        <div className="flex flex-wrap gap-x-5 gap-y-0.5 border-b border-borde py-3">
-          <dt className="flex-[1_1_140px] text-gris">Cupo por hora</dt>
-          <dd data-testid={`puntos-cupo-${id}`} className="m-0 flex-[3_1_200px]">
-            {point.hourlyCapacity} {point.hourlyCapacity === 1 ? "orden" : "órdenes"}
-          </dd>
-        </div>
-      </dl>
-      <div className="mt-[18px] flex flex-wrap gap-2">
-        <Button testId={`puntos-editar-${id}`} variant="outline" onClick={onEdit}>
-          Editar punto
-        </Button>
-        <Link
-          href={`/panel/disponibilidad?punto=${id}`}
-          data-testid={`puntos-publicar-${id}`}
-          className="inline-flex min-h-[52px] items-center justify-center rounded-md border border-azul bg-white px-5 py-2 font-semibold text-azul hover:bg-azul-claro focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-azul"
-        >
-          Publicar horas
-        </Link>
-      </div>
-    </article>
+    <span data-testid={`puntos-estado-${point.id}`} className={`font-semibold ${point.isActive ? "text-verde" : "text-gris"}`}>
+      {point.isActive ? "Activo" : "Inactivo"}
+    </span>
+  );
+}
+
+function PointCapacity({ point }: { point: PickupPointDto }) {
+  return (
+    <span data-testid={`puntos-cupo-${point.id}`}>
+      {point.hourlyCapacity} {point.hourlyCapacity === 1 ? "orden" : "órdenes"}
+    </span>
+  );
+}
+
+function PointActions({ point, onEdit, stacked = false }: { point: PickupPointDto; onEdit: () => void; stacked?: boolean }) {
+  return (
+    <div className={`flex gap-2 ${stacked ? "flex-col min-[480px]:flex-row" : "flex-wrap"}`}>
+      <Link
+        href={`/panel/disponibilidad?punto=${point.id}`}
+        data-testid={`puntos-publicar-${point.id}`}
+        className="inline-flex min-h-[52px] items-center justify-center rounded-md border border-azul bg-white px-5 py-2 font-semibold text-azul hover:bg-azul-claro focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-azul"
+      >
+        Publicar horas
+      </Link>
+      <Button testId={`puntos-editar-${point.id}`} variant="outline" onClick={onEdit}>
+        Editar punto
+      </Button>
+    </div>
   );
 }

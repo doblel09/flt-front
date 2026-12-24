@@ -16,6 +16,7 @@ test.describe("Puntos de recogida (TIE-01, DIS-03)", () => {
     signInAs, pickupPoints: points, pickupApi,
   }) => {
     await signInAs("administrator");
+    await points.openMenu();
     await expect(points.menuEntry).toBeVisible();
     await points.menuEntry.click();
     await points.expectLoaded();
@@ -68,12 +69,14 @@ test.describe("Puntos de recogida (TIE-01, DIS-03)", () => {
     await signInAs("salesperson");
 
     // No ve la entrada de Puntos de recogida ni entra por la dirección.
+    await points.openMenu();
     await expect(points.menuEntry).toHaveCount(0);
     await points.open();
     await expect(points.noPermission).toBeVisible();
     await expect(points.add).toHaveCount(0);
 
     // Disponibilidad: solo Electrónicos, por punto.
+    await availability.openMenu();
     await availability.menuEntry.click();
     await expect(availability.areaButton("intercom")).toHaveCount(0);
     await availability.pointButton(POINT).waitFor();
@@ -115,6 +118,7 @@ test.describe("Puntos de recogida (TIE-01, DIS-03)", () => {
     signInAs, pickupPoints: points, availabilityPage: availability,
   }) => {
     await signInAs("administrator");
+    await points.openMenu();
     await points.menuEntry.click();
     await points.expectLoaded();
     await expect(points.nextHours(POINT)).toContainText("8:00 a 12:00");
@@ -131,6 +135,7 @@ test.describe("Puntos de recogida (TIE-01, DIS-03)", () => {
     signInAs, availabilityPage: availability, pickupPoints: points, pickupApi,
   }) => {
     await signInAs("technician");
+    await points.openMenu();
     await expect(points.menuEntry).toHaveCount(0);
     await points.open();
     await expect(points.noPermission).toBeVisible();

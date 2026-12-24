@@ -17,6 +17,7 @@ test.describe("Catálogo de electrónicos (TIE-06)", () => {
     await signInAs("salesperson");
 
     // El vendedor ve «Catálogo» solo con la pestaña de electrónicos.
+    await catalogPanel.openMenu();
     await expect(catalogPanel.menuEntry).toBeVisible();
     await catalogPanel.menuEntry.click();
     await expect(catalogPanel.title).toBeVisible();

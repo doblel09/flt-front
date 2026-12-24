@@ -1,3 +1,4 @@
+import { PanelMenuComponent } from "../components/PanelMenuComponent";
 import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
@@ -168,11 +169,22 @@ export class InvoicesPage {
     return this.page.getByTestId(`crear-linea-descripcion-${index}`);
   }
 
+  /** En celular abre el menú de áreas; con la barra lateral no hace nada. */
+  async openMenu() {
+    await new PanelMenuComponent(this.page).open();
+  }
+
   /** Abre el listado por el menú y espera a que termine de cargar. */
   async openList() {
+    await this.openMenu();
     await this.menuEntry.click();
     await expect(this.create).toBeVisible();
     await expect(this.page.getByTestId("facturas-cargando")).toHaveCount(0);
+  }
+
+  /** Abre el detalle de la primera factura de la lista. */
+  async openFirst() {
+    await this.page.locator("[data-testid^='facturas-fila-']").first().click();
   }
 
   /** Abre Crear factura, con la orden elegida si se da su id. */

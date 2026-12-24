@@ -22,7 +22,7 @@ export function Button({ testId, loading = false, variant = "primary", compact =
       data-testid={testId}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
-      className={`inline-flex items-center justify-center rounded-md border font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-azul disabled:cursor-not-allowed disabled:opacity-60 ${compact ? "min-h-9 px-3 py-1" : "min-h-[52px] px-5 py-2"} ${VARIANTS[variant]} ${className}`}
+      className={`inline-flex items-center justify-center rounded-md border font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-azul disabled:cursor-not-allowed disabled:opacity-60 ${compact ? "min-h-11 px-3 py-1 min-[768px]:min-h-9" : "min-h-[52px] px-5 py-2"} ${VARIANTS[variant]} ${className}`}
     >
       {children}
     </button>

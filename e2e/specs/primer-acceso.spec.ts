@@ -30,6 +30,7 @@ test.describe("Primer acceso (E2E-21)", () => {
     await enrollmentPage.enterCode(codeForStep(secret, step));
 
     await panelPage.expectOpen();
+    await panelPage.openMenu();
     await expect(panelPage.role).toHaveText("Administrador");
   });
 });

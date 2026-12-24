@@ -9,6 +9,7 @@ test.describe("Disponibilidad de intercomunicación (E2E-11)", () => {
     availabilityPage: availability,
   }) => {
     await signInAs("technician");
+    await availability.openMenu();
     await expect(availability.menuEntry).toBeVisible();
     await availability.menuEntry.click();
     await availability.expectLoaded();

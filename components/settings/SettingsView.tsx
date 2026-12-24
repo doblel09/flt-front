@@ -233,8 +233,9 @@ function Form({ initial, isAdmin }: { initial: Loaded; isAdmin: boolean }) {
   }
 
   return (
-    <div className="flex flex-col">
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
+    // «contents»: las secciones se reparten en las dos columnas de la página de Ajustes (desde 1024 px).
+    <div className="contents">
+      <div className="mb-6 flex break-inside-avoid flex-wrap items-center justify-between gap-3">
         <p className="text-gris">Los cambios se aplican al guardar.</p>
         <Button testId="ajustes-guardar" loading={saving} onClick={() => void save()}>
           Guardar cambios
@@ -242,7 +243,7 @@ function Form({ initial, isAdmin }: { initial: Loaded; isAdmin: boolean }) {
       </div>
 
       {notice ? (
-        <p data-testid="ajustes-guardado" role="status" className="mb-2 rounded-[10px] border border-verde bg-white px-5 py-3.5 font-semibold text-verde">
+        <p data-testid="ajustes-guardado" role="status" className="mb-6 rounded-[10px] border border-verde bg-white px-5 py-3.5 font-semibold text-verde">
           Cambios guardados.
         </p>
       ) : null}

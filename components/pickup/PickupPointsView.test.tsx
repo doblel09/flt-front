@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api/client";
 import type { AvailabilityDto, PickupPointDto, Role } from "@/lib/api/types";
 import { SessionContext } from "@/lib/auth/SessionProvider";
+import { setViewport } from "@/test-utils/viewport";
 import { PickupPointsView } from "./PickupPointsView";
 
 const api = vi.hoisted(() => ({ getPickupPoints: vi.fn(), createPickupPoint: vi.fn(), updatePickupPoint: vi.fn(), getPickupAvailability: vi.fn() }));
@@ -35,6 +36,30 @@ beforeEach(() => {
   api.getPickupAvailability.mockImplementation(async (id: string) => (id === "p1" ? calendar({ "2026-12-23": [{ start: "14:00", end: "18:00" }] }) : calendar()));
 });
 afterEach(() => vi.restoreAllMocks());
+
+describe("PickupPointsView — table on wide screens (026.5, RSP-03)", () => {
+  it("shows the same data and actions as table rows, and cards on a phone", async () => {
+    setViewport(1280);
+    const { unmount } = renderAs("Administrator");
+
+    const table = await screen.findByRole("table", { name: "Puntos de recogida" });
+    expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Punto", "Estado", "Próximas horas", "Cupo por hora", "Acciones"]);
+    const row = within(screen.getByTestId("puntos-punto-p1"));
+    expect(row.getByText("Punto Uno")).toBeInTheDocument();
+    expect(row.getByText("Calle Ficticia 1")).toBeInTheDocument();
+    expect(screen.getByTestId("puntos-estado-p2")).toHaveTextContent("Inactivo");
+    await waitFor(() => expect(screen.getByTestId("puntos-horas-p1")).toHaveTextContent("Mié 23, 2:00 a 6:00"));
+    expect(screen.getByTestId("puntos-cupo-p1")).toHaveTextContent("3 órdenes");
+    expect(screen.getByTestId("puntos-editar-p1")).toHaveTextContent("Editar punto");
+    expect(screen.getByTestId("puntos-publicar-p1")).toHaveAttribute("href", "/panel/disponibilidad?punto=p1");
+    unmount();
+
+    setViewport(360);
+    renderAs("Administrator");
+    expect(await screen.findByTestId("puntos-punto-p1")).toBeInTheDocument();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  });
+});
 
 describe("PickupPointsView — the list", () => {
   it("shows each point with its state, address, next hours and capacity, and the two actions", async () => {

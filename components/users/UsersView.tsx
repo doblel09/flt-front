@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+import { Dialog } from "@/components/panel/Dialog";
+import { ResponsiveList } from "@/components/panel/ResponsiveList";
 import { Button } from "@/components/ui/Button";
 import { ErrorMessage } from "@/components/ui/ErrorMessage";
 import { ApiError, getUsers, setUserStatus } from "@/lib/api/client";
@@ -10,7 +12,6 @@ import { roleLabel } from "@/lib/auth/areas";
 
 type State = { kind: "loading" } | { kind: "error"; message: string } | { kind: "ready"; users: UserListItemDto[] };
 
-const HEADERS = ["Usuario", "Rol", "Estado", "Acceso"];
 const ONLY_ADMIN = "Es el único administrador activo. No se puede desactivar.";
 const GENERIC = "Ocurrió un error inesperado. Intenta de nuevo.";
 
@@ -121,58 +122,44 @@ function Body({ state, busyId, retry, onDeactivate, onActivate }: BodyProps) {
   }
 
   return (
-    <>
-      {/* Computadora: tabla. */}
-      <div className="hidden overflow-x-auto rounded-xl border border-borde bg-white md:block">
-        <table data-testid="usuarios-tabla" className="w-full text-left">
-          <thead>
-            <tr className="border-b border-borde text-gris">
-              {HEADERS.map((header) => (
-                <th key={header} scope="col" className="px-6 py-4 font-medium">
-                  {header}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {state.users.map((user) => (
-              <tr key={user.id} data-testid={`usuarios-fila-${user.id}`} className="border-b border-borde last:border-b-0">
-                <th scope="row" className="px-6 py-4 text-left font-semibold text-azul-oscuro">
-                  {user.name}
-                  {user.isCurrent ? <span className="ml-1 font-normal text-gris">(tú)</span> : null}
-                  <div className="font-normal text-gris">{user.email}</div>
-                </th>
-                <td className="px-6 py-4 text-azul-oscuro">{roleLabel[user.role]}</td>
-                <td className="px-6 py-4">
-                  <StatusLabel active={user.isActive} />
-                </td>
-                <td className="px-6 py-4">
-                  <Action user={user} busy={busyId === user.id} onDeactivate={onDeactivate} onActivate={onActivate} prefix="usuarios" />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      {/* Celular: una tarjeta por usuario. */}
-      <ul className="flex flex-col gap-3 md:hidden">
-        {state.users.map((user) => (
-          <li key={user.id} data-testid={`usuarios-tarjeta-${user.id}`} className="flex flex-col gap-2 rounded-xl border border-borde bg-white p-5">
-            <div className="flex items-start justify-between gap-3">
-              <span className="font-semibold text-azul-oscuro">
-                {user.name}
-                {user.isCurrent ? <span className="ml-1 font-normal text-gris">(tú)</span> : null}
-              </span>
-              <StatusLabel active={user.isActive} />
-            </div>
-            <div className="break-all text-gris">{user.email}</div>
-            <div className="text-azul-oscuro">{roleLabel[user.role]}</div>
-            <Action user={user} busy={busyId === user.id} onDeactivate={onDeactivate} onActivate={onActivate} prefix="usuarios-tarjeta" />
-          </li>
-        ))}
-      </ul>
-    </>
+    <ResponsiveList
+      label="Usuarios"
+      items={state.users}
+      getKey={(u) => u.id}
+      rowTestId={(u) => `usuarios-fila-${u.id}`}
+      cardTestId={(u) => `usuarios-tarjeta-${u.id}`}
+      tableTestId="usuarios-tabla"
+      columns={[
+        {
+          key: "user",
+          header: "Usuario",
+          cell: (u) => (
+            <>
+              {u.name}
+              {u.isCurrent ? <span className="ml-1 font-normal text-gris">(tú)</span> : null}
+              <div className="font-normal text-gris">{u.email}</div>
+            </>
+          ),
+        },
+        { key: "role", header: "Rol", cell: (u) => roleLabel[u.role] },
+        { key: "status", header: "Estado", cell: (u) => <StatusLabel active={u.isActive} /> },
+        { key: "access", header: "Acceso", cell: (u) => <Action user={u} busy={busyId === u.id} onDeactivate={onDeactivate} onActivate={onActivate} prefix="usuarios" /> },
+      ]}
+      card={(u) => (
+        <div className="flex flex-col gap-2">
+          <div className="flex items-start justify-between gap-3">
+            <span className="font-semibold text-azul-oscuro">
+              {u.name}
+              {u.isCurrent ? <span className="ml-1 font-normal text-gris">(tú)</span> : null}
+            </span>
+            <StatusLabel active={u.isActive} />
+          </div>
+          <div className="break-all text-gris">{u.email}</div>
+          <div className="text-azul-oscuro">{roleLabel[u.role]}</div>
+          <Action user={u} busy={busyId === u.id} onDeactivate={onDeactivate} onActivate={onActivate} prefix="usuarios-tarjeta" />
+        </div>
+      )}
+    />
   );
 }
 
@@ -185,7 +172,7 @@ type ActionProps = {
   busy: boolean;
   onDeactivate: (user: UserListItemDto) => void;
   onActivate: (user: UserListItemDto) => void;
-  /** La tabla y las tarjetas se dibujan las dos (una se oculta según el ancho): cada una con su prefijo de data-testid. */
+  /** La tabla y las tarjetas llevan cada una su prefijo de data-testid. */
   prefix: string;
 };
 
@@ -220,46 +207,30 @@ function Action({ user, busy, onDeactivate, onActivate, prefix }: ActionProps) {
 }
 
 function ConfirmDeactivate({ user, onCancel, onConfirm }: { user: UserListItemDto; onCancel: () => void; onConfirm: () => void }) {
-  const cancelRef = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    // El foco empieza en «Cancelar»: una pulsación de Enter sin querer no desactiva a nadie.
-    cancelRef.current?.focus();
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onCancel();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onCancel]);
-
+  // El foco empieza en «Cancelar» (data-autofocus): una pulsación de Enter sin querer no desactiva a nadie.
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-azul-oscuro/55 p-4">
-      <div role="dialog" aria-modal="true" aria-labelledby="usuarios-dialogo-titulo" className="w-full max-w-[440px] rounded-[10px] bg-white p-7">
-        <h2 id="usuarios-dialogo-titulo" className="font-titulo text-xl font-bold text-azul-oscuro">
-          ¿Desactivar a {user.name}?
-        </h2>
-        <p className="mt-3">Su sesión se cerrará de inmediato y no podrá entrar al panel.</p>
-        <p className="mt-2 text-gris">No se borra nada de lo que registró. Puedes activarlo otra vez cuando quieras.</p>
-        <div className="mt-6 flex flex-wrap gap-3">
-          <button
-            type="button"
-            data-testid="usuarios-confirmar"
-            onClick={onConfirm}
-            className="min-h-12 flex-[1_1_150px] rounded-md border border-rojo bg-rojo font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-azul"
-          >
-            Desactivar
-          </button>
-          <button
-            ref={cancelRef}
-            type="button"
-            data-testid="usuarios-cancelar"
-            onClick={onCancel}
-            className="min-h-12 flex-[1_1_150px] rounded-md border border-azul bg-white font-semibold text-azul hover:bg-azul-claro focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-azul"
-          >
-            Cancelar
-          </button>
-        </div>
+    <Dialog testId="usuarios-dialogo" title={`¿Desactivar a ${user.name}?`} onClose={onCancel}>
+      <p>Su sesión se cerrará de inmediato y no podrá entrar al panel.</p>
+      <p className="text-gris">No se borra nada de lo que registró. Puedes activarlo otra vez cuando quieras.</p>
+      <div className="mt-auto flex flex-wrap gap-3 min-[768px]:mt-2">
+        <button
+          type="button"
+          data-testid="usuarios-confirmar"
+          onClick={onConfirm}
+          className="min-h-12 flex-[1_1_150px] rounded-md border border-rojo bg-rojo font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-azul"
+        >
+          Desactivar
+        </button>
+        <button
+          type="button"
+          data-autofocus
+          data-testid="usuarios-cancelar"
+          onClick={onCancel}
+          className="min-h-12 flex-[1_1_150px] rounded-md border border-azul bg-white font-semibold text-azul hover:bg-azul-claro focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-azul"
+        >
+          Cancelar
+        </button>
       </div>
-    </div>
+    </Dialog>
   );
 }

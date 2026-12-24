@@ -163,6 +163,9 @@ export function InvoiceDetail({ id }: { id: string }) {
         </p>
       ) : null}
 
+      {/* Una columna en celular y tableta; dos desde 1024 px: datos a la izquierda, acciones a la derecha (RSP-04). */}
+      <div data-testid="factura-columnas" className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
+      <div className="flex flex-col gap-6">
       <Card title="Cliente">
         <Row testId="factura-cliente" label="Nombre" value={invoice.customerName ?? "Sin nombre"} />
         {invoice.customerPhone ? <Row testId="factura-cliente-celular" label="Celular" value={invoice.customerPhone} /> : null}
@@ -216,6 +219,8 @@ export function InvoiceDetail({ id }: { id: string }) {
       </Card>
       </div>
 
+      </div>
+      <div className="flex flex-col gap-6">
       {canPay ? (
         <Card title="Registrar pago">
           <div className="flex flex-col gap-3">
@@ -288,6 +293,8 @@ export function InvoiceDetail({ id }: { id: string }) {
           </div>
         </Card>
       ) : null}
+      </div>
+      </div>
     </div>
   );
 }

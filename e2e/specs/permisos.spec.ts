@@ -4,6 +4,7 @@ test.describe("Permisos por rol (E2E-15)", () => {
   test("el técnico solo ve intercomunicación", async ({ signInAs, panelPage }) => {
     await signInAs("technician");
 
+    await panelPage.openMenu();
     await expect(panelPage.menuIntercom).toBeVisible();
     await expect(panelPage.menuElectronics).toHaveCount(0);
     expect(await panelPage.overflowsHorizontally()).toBe(false);
@@ -20,6 +21,7 @@ test.describe("Permisos por rol (E2E-15)", () => {
   test("el vendedor solo ve electrónicos", async ({ signInAs, panelPage }) => {
     await signInAs("salesperson");
 
+    await panelPage.openMenu();
     await expect(panelPage.menuElectronics).toBeVisible();
     await expect(panelPage.menuIntercom).toHaveCount(0);
 
@@ -34,6 +36,7 @@ test.describe("Permisos por rol (E2E-15)", () => {
   test("el administrador ve las dos áreas", async ({ signInAs, panelPage }) => {
     await signInAs("administrator");
 
+    await panelPage.openMenu();
     await expect(panelPage.menuIntercom).toBeVisible();
     await expect(panelPage.menuElectronics).toBeVisible();
     expect(await panelPage.overflowsHorizontally()).toBe(false);

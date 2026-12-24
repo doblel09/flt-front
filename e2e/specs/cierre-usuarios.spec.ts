@@ -10,6 +10,7 @@ test.describe("Usuarios en Ajustes (E2E-23)", () => {
     signInAs, panelPage, settingsPage, recoverPage,
   }) => {
     await signInAs("administrator");
+    await settingsPage.openMenu();
     await expect(settingsPage.menuEntry).toBeVisible();
     await settingsPage.menuEntry.click();
 
@@ -87,6 +88,7 @@ test.describe("Usuarios en Ajustes (E2E-23)", () => {
   // cierre-contrasena (que corre antes en esta misma corrida); que no tiene permiso lo prueban las pruebas de componentes y la API.
   test("el técnico no ve Usuarios en Ajustes", async ({ signInAs, settingsPage }) => {
     await signInAs("technician");
+    await settingsPage.openMenu();
     await expect(settingsPage.menuEntry).toBeVisible();
 
     await settingsPage.open();

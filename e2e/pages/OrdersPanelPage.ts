@@ -1,3 +1,4 @@
+import { PanelMenuComponent } from "../components/PanelMenuComponent";
 import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
@@ -222,8 +223,40 @@ export class OrdersPanelPage {
     return this.page.getByTestId(`detalle-propuesta-hora-${start}`);
   }
 
+  /** En celular abre el menú de áreas; con la barra lateral no hace nada. */
+  async openMenu() {
+    await new PanelMenuComponent(this.page).open();
+  }
+
   /** Entra por el menú del panel y espera la lista. */
+  /** La lista de órdenes en pantalla ancha: una tabla. */
+  table(): Locator {
+    return this.page.getByRole("table", { name: "Órdenes" });
+  }
+
+  /** La lista de órdenes en celular: tarjetas. */
+  cards(): Locator {
+    return this.page.getByRole("list", { name: "Órdenes" });
+  }
+
+  /** Lo que muestra cada orden de la lista (número, tipo y estado), en el orden en que salen; igual en tarjetas y en tabla. */
+  async listedOrders() {
+    const rows = this.page.locator("[data-testid^='ordenes-fila-']");
+    const ids = (await rows.evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")!.replace("ordenes-fila-", ""))));
+    const result: { id: string; number: string; type: string; status: string }[] = [];
+    for (const id of ids) {
+      result.push({
+        id,
+        number: (await this.page.getByTestId(`ordenes-numero-${id}`).textContent())!.trim(),
+        type: (await this.page.getByTestId(`ordenes-tipo-${id}`).textContent())!.trim(),
+        status: (await this.page.getByTestId(`ordenes-estado-${id}`).textContent())!.trim(),
+      });
+    }
+    return result;
+  }
+
   async openList() {
+    await this.openMenu();
     await this.menuEntry.click();
     await expect(this.page.getByTestId("ordenes-filtro-all")).toBeVisible();
     await expect(this.loading).toHaveCount(0);

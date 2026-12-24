@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { ResponsiveList } from "@/components/panel/ResponsiveList";
 import { Button } from "@/components/ui/Button";
 import { ErrorMessage } from "@/components/ui/ErrorMessage";
 import { ApiError, getFailedEmails } from "@/lib/api/client";
@@ -17,8 +18,6 @@ async function fetchState(): Promise<State> {
     return { kind: "error", message: e instanceof ApiError ? e.message : "Ocurrió un error inesperado. Intenta de nuevo." };
   }
 }
-
-const HEADERS = ["Correo", "Para", "Motivo", "Intentos", "Último intento"];
 
 /** «Correos no enviados» (diseño panel-correos-no-enviados): los que ya no se volverán a intentar. */
 export function FailedEmailsView() {
@@ -88,45 +87,31 @@ function Body({ state, retry }: { state: State; retry: () => void }) {
         Ya no se volverán a intentar. Avisa a cada persona por otro medio o repite la acción que los generó.
       </p>
 
-      {/* Computadora: tabla. */}
-      <div className="hidden overflow-x-auto rounded-xl border border-borde bg-white md:block">
-        <table data-testid="correos-tabla" className="w-full text-left">
-          <thead>
-            <tr className="border-b border-borde text-gris">
-              {HEADERS.map((header) => (
-                <th key={header} scope="col" className="px-6 py-4 font-medium">
-                  {header}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {state.emails.map((email) => (
-              <tr key={email.id} data-testid={`correos-fila-${email.id}`} className="border-b border-borde last:border-b-0">
-                <td className="px-6 py-4 font-semibold text-azul-oscuro">{templateLabel(email.template)}</td>
-                <td className="px-6 py-4 text-azul-oscuro">{email.recipient}</td>
-                <td className="px-6 py-4 text-rojo">{email.reason}</td>
-                <td className="px-6 py-4 text-azul-oscuro">{email.attempts}</td>
-                <td className="px-6 py-4 whitespace-nowrap text-azul-oscuro">{formatLastAttempt(email.lastAttemptAt, now)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      {/* Celular: una tarjeta por correo. */}
-      <ul data-testid="correos-tarjetas" className="flex flex-col gap-3 md:hidden">
-        {state.emails.map((email) => (
-          <li key={email.id} data-testid={`correos-tarjeta-${email.id}`} className="rounded-xl border border-borde bg-white p-5">
-            <p className="font-semibold text-azul-oscuro">{templateLabel(email.template)}</p>
-            <p className="break-all text-azul-oscuro">{email.recipient}</p>
-            <p className="mt-3 text-rojo">{email.reason}</p>
+      <ResponsiveList
+        label="Correos no enviados"
+        items={state.emails}
+        getKey={(e) => e.id}
+        rowTestId={(e) => `correos-fila-${e.id}`}
+        cardTestId={(e) => `correos-tarjeta-${e.id}`}
+        tableTestId="correos-tabla"
+        columns={[
+          { key: "template", header: "Correo", cell: (e) => templateLabel(e.template) },
+          { key: "recipient", header: "Para", cell: (e) => e.recipient },
+          { key: "reason", header: "Motivo", cell: (e) => <span className="text-rojo">{e.reason}</span> },
+          { key: "attempts", header: "Intentos", cell: (e) => e.attempts },
+          { key: "last", header: "Último intento", cell: (e) => <span className="whitespace-nowrap">{formatLastAttempt(e.lastAttemptAt, now)}</span> },
+        ]}
+        card={(e) => (
+          <>
+            <p className="font-semibold text-azul-oscuro">{templateLabel(e.template)}</p>
+            <p className="break-all text-azul-oscuro">{e.recipient}</p>
+            <p className="mt-3 text-rojo">{e.reason}</p>
             <p className="text-gris">
-              {attemptsLabel(email.attempts)}. {formatLastAttempt(email.lastAttemptAt, now)}
+              {attemptsLabel(e.attempts)}. {formatLastAttempt(e.lastAttemptAt, now)}
             </p>
-          </li>
-        ))}
-      </ul>
+          </>
+        )}
+      />
 
       <p data-testid="correos-pie" className="text-gris">
         Se muestran los 50 más recientes.<span className="hidden md:inline"> Solo el administrador ve esta página.</span>

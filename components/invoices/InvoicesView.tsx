@@ -2,10 +2,12 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { ResponsiveList } from "@/components/panel/ResponsiveList";
+import type { ListColumn } from "@/components/panel/ResponsiveList";
 import { Button } from "@/components/ui/Button";
 import { ErrorMessage } from "@/components/ui/ErrorMessage";
 import { ApiError, getInvoices } from "@/lib/api/client";
-import type { InvoiceListDto } from "@/lib/api/types";
+import type { InvoiceListDto, InvoiceListItemDto } from "@/lib/api/types";
 import { pesos } from "@/lib/visits/money";
 import { shortDate, STATUS_LABEL, STATUS_STYLE, TYPE_LABEL } from "./labels";
 
@@ -25,6 +27,37 @@ const monthText = (month: string) => {
   const [year, number] = month.split("-");
   return `${MONTHS[Number(number) - 1] ?? month} de ${year}`;
 };
+
+type Item = InvoiceListItemDto;
+
+const hasBalance = (i: Item) => i.status !== "Draft" && i.status !== "Voided";
+
+function NumberText({ item: i }: { item: Item }) {
+  return (
+    <span data-testid={`facturas-numero-${i.id}`} className={i.number ? "text-azul underline" : "text-gris"}>
+      {i.number ?? "Sin número"}
+    </span>
+  );
+}
+
+function StatusText({ item: i }: { item: Item }) {
+  return (
+    <span data-testid={`facturas-estado-${i.id}`} className={`font-semibold ${STATUS_STYLE[i.status]}`}>
+      {STATUS_LABEL[i.status]}
+    </span>
+  );
+}
+
+/** Las columnas de la tabla (desde 768 px): los mismos datos de la tarjeta. */
+const COLUMNS: ListColumn<Item>[] = [
+  { key: "number", header: "Factura", cell: (i) => <NumberText item={i} /> },
+  { key: "customer", header: "Cliente", cell: (i) => i.customerName ?? "Sin cliente" },
+  { key: "date", header: "Fecha", cell: (i) => <span data-testid={`facturas-fecha-${i.id}`}>{shortDate(i.date)}</span> },
+  { key: "type", header: "Tipo", cell: (i) => <span data-testid={`facturas-tipo-${i.id}`}>{TYPE_LABEL[i.type]}</span> },
+  { key: "total", header: "Total", align: "right", cell: (i) => <span data-testid={`facturas-total-${i.id}`}>{pesos(i.total)}</span> },
+  { key: "balance", header: "Saldo", align: "right", cell: (i) => (hasBalance(i) ? <span data-testid={`facturas-saldo-${i.id}`}>{pesos(i.balance)}</span> : "—") },
+  { key: "status", header: "Estado", cell: (i) => <StatusText item={i} /> },
+];
 
 type Load = { kind: "loading" } | { kind: "error"; message: string } | { kind: "ready"; data: InvoiceListDto };
 
@@ -128,39 +161,34 @@ export function InvoicesView() {
           No hay facturas {filter === "all" && !search ? "todavía" : "con ese filtro"}.
         </p>
       ) : (
-        <ul className="flex flex-col gap-3">
-          {state.data.items.map((i) => (
-            <li key={i.id}>
-              <Link
-                href={`/panel/facturas/${i.id}`}
-                data-testid={`facturas-fila-${i.id}`}
-                className="block rounded-xl border border-borde bg-white p-4 hover:border-azul focus-visible:outline-2 focus-visible:outline-azul"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="font-titulo text-lg font-bold text-azul-oscuro">
-                    <span data-testid={`facturas-numero-${i.id}`} className={i.number ? "text-azul underline" : "text-gris"}>
-                      {i.number ?? "Sin número"}
-                    </span>{" "}
-                    · {i.customerName ?? "Sin cliente"}
-                  </p>
-                  <span data-testid={`facturas-estado-${i.id}`} className={`font-semibold ${STATUS_STYLE[i.status]}`}>
-                    {STATUS_LABEL[i.status]}
-                  </span>
-                </div>
-                <p className="mt-1 text-gris">
-                  <span data-testid={`facturas-fecha-${i.id}`}>{shortDate(i.date)}</span> ·{" "}
-                  <span data-testid={`facturas-tipo-${i.id}`}>{TYPE_LABEL[i.type]}</span> · Total{" "}
-                  <span data-testid={`facturas-total-${i.id}`}>{pesos(i.total)}</span>
-                  {i.status !== "Draft" && i.status !== "Voided" ? (
-                    <>
-                      {" "}· Saldo <span data-testid={`facturas-saldo-${i.id}`}>{pesos(i.balance)}</span>
-                    </>
-                  ) : null}
+        <ResponsiveList
+          label="Facturas"
+          items={state.data.items}
+          getKey={(i) => i.id}
+          href={(i) => `/panel/facturas/${i.id}`}
+          rowTestId={(i) => `facturas-fila-${i.id}`}
+          columns={COLUMNS}
+          card={(i) => (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-titulo text-lg font-bold text-azul-oscuro">
+                  <NumberText item={i} /> · {i.customerName ?? "Sin cliente"}
                 </p>
-              </Link>
-            </li>
-          ))}
-        </ul>
+                <StatusText item={i} />
+              </div>
+              <p className="mt-1 text-gris">
+                <span data-testid={`facturas-fecha-${i.id}`}>{shortDate(i.date)}</span> ·{" "}
+                <span data-testid={`facturas-tipo-${i.id}`}>{TYPE_LABEL[i.type]}</span> · Total{" "}
+                <span data-testid={`facturas-total-${i.id}`}>{pesos(i.total)}</span>
+                {hasBalance(i) ? (
+                  <>
+                    {" "}· Saldo <span data-testid={`facturas-saldo-${i.id}`}>{pesos(i.balance)}</span>
+                  </>
+                ) : null}
+              </p>
+            </>
+          )}
+        />
       )}
     </div>
   );

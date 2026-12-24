@@ -83,6 +83,7 @@ test.describe("Ajustes del negocio (E2E-24)", () => {
     settingsPage,
   }) => {
     await signInAs("technician");
+    await settingsPage.openMenu();
     await expect(settingsPage.menuEntry).toBeVisible();
     await settingsPage.open();
     await settingsPage.expectLoaded();

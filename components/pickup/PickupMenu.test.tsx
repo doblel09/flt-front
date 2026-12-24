@@ -1,13 +1,15 @@
 import { render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SessionProvider } from "@/lib/auth/SessionProvider";
 import { PanelShell } from "@/components/auth/PanelShell";
+import { setViewport } from "@/test-utils/viewport";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn() }), usePathname: () => "/panel" }));
 
 const getSession = vi.fn();
 vi.mock("@/lib/api/client", async (original) => ({ ...(await original<typeof import("@/lib/api/client")>()), getSession: () => getSession() }));
 
+beforeEach(() => setViewport(1280));
 afterEach(() => getSession.mockReset());
 
 const sessionOf = (role: string) => ({

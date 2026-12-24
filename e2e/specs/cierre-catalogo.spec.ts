@@ -18,6 +18,7 @@ test.describe("Catálogo de equipos (EQU-01, EQU-08)", () => {
     await signInAs("technician");
 
     // El técnico ve «Catálogo» en el menú y crea el producto con una imagen generada en el momento.
+    await catalogPanel.openMenu();
     await expect(catalogPanel.menuEntry).toBeVisible();
     await catalogPanel.menuEntry.click();
     await expect(catalogPanel.title).toBeVisible();
@@ -106,6 +107,7 @@ test.describe("Catálogo de equipos (EQU-01, EQU-08)", () => {
   test("el vendedor no ve la pestaña de intercomunicación ni puede crear un equipo", async ({ signInAs, panelPage, catalogPanel }) => {
     await signInAs("salesperson");
     await panelPage.expectOpen();
+    await catalogPanel.openMenu();
     await expect(catalogPanel.menuEntry).toBeVisible();
     await catalogPanel.open();
     await expect(catalogPanel.electronicsTab).toBeVisible();

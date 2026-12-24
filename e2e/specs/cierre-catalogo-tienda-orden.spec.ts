@@ -228,6 +228,7 @@ test.describe("Orden de tienda (E2E-06, TIE-02, TIE-05, TIE-07)", () => {
     await signInAs("salesperson");
 
     // Menú «Órdenes»: solo compras de electrónicos, con su recogida.
+    await orders.openMenu();
     await expect(orders.menuEntry).toBeVisible();
     await orders.openList();
     await expect(orders.subtitle).toContainText("Compras de electrónicos");
@@ -294,12 +295,14 @@ test.describe("Orden de tienda (E2E-06, TIE-02, TIE-05, TIE-07)", () => {
   test("el técnico no ve las órdenes de tienda ni puede abrirlas", async ({ signInAs, ordersPanelPage: orders, storeSetup, panelPage }) => {
     await signInAs("technician");
 
+    await orders.openMenu();
     await expect(orders.menuEntry).toBeVisible();
     await orders.openList();
     await expect(orders.rowByNumber(shared.numberA)).toHaveCount(0);
     await expect(orders.rowByNumber(shared.numberB)).toHaveCount(0);
     await expect(orders.rowByNumber(shared.numberC)).toHaveCount(0);
     expect(await storeSetup.panelStatus(`/v1/panel/orders/${shared.orderIdA}`)).toBe(403);
+    await panelPage.openMenu();
     await expect(panelPage.menuIntercom).toBeVisible();
   });
 });

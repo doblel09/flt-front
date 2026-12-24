@@ -280,7 +280,7 @@ export function InvoiceForm({ initialOrderId = null, invoice, onCancel, onSaved 
     `min-h-12 flex-1 rounded-md border px-3 font-semibold focus-visible:outline-2 focus-visible:outline-azul disabled:opacity-60 ${active ? "border-azul bg-azul-claro text-azul" : "border-borde bg-white text-azul-oscuro"}`;
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6 pb-20 lg:pb-0">
       {onCancel ? (
         <button type="button" data-testid="crear-volver" onClick={onCancel} className="w-fit py-1 font-medium text-azul underline">
           Volver a la factura
@@ -299,6 +299,9 @@ export function InvoiceForm({ initialOrderId = null, invoice, onCancel, onSaved 
         </Link>
       ) : null}
 
+      {/* Dos columnas desde 1024 px: lo que se factura a la izquierda; garantía y total a la derecha (RSP-04). */}
+      <div data-testid="crear-columnas" className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
+      <div className="flex flex-col gap-6">
       <section className="flex flex-col gap-4 rounded-xl border border-borde bg-white p-5">
         <div role="group" aria-label="Tipo de factura" className="flex flex-col gap-2">
           <p className="font-semibold text-azul-oscuro">Tipo de factura</p>
@@ -410,6 +413,8 @@ export function InvoiceForm({ initialOrderId = null, invoice, onCancel, onSaved 
         <p className="text-gris">Lo que agregues en blanco no cambia el inventario.</p>
       </section>
 
+      </div>
+      <div className="flex flex-col gap-6">
       <section data-testid="crear-garantia" className="flex flex-col gap-2 rounded-xl border border-borde bg-white p-5">
         <h2 className="font-titulo text-lg font-semibold text-azul-oscuro">Garantía</h2>
         <label className="flex min-h-11 items-center gap-3 text-azul-oscuro">
@@ -444,14 +449,19 @@ export function InvoiceForm({ initialOrderId = null, invoice, onCancel, onSaved 
             : "El total lo calcula el servidor al guardar."}
         </p>
         <Field testId="crear-pago-hoy" label="Pago recibido hoy (RD$)" inputMode="decimal" placeholder="0" value={paidToday} onChange={(e) => setPaidToday(e.target.value)} />
-        <Button testId="crear-emitir" loading={busy} onClick={() => void issue()}>
-          Emitir factura
-        </Button>
-        <Button testId="crear-guardar" variant="outline" disabled={busy} onClick={() => void saveOnly()}>
-          Guardar borrador
-        </Button>
+        {/* Celular: barra fija abajo con las acciones principales (diseño panel-crear-factura-celular). */}
+        <div data-testid="crear-acciones" className="fixed inset-x-0 bottom-0 z-30 flex flex-row-reverse gap-3 border-t border-borde bg-white p-3 lg:static lg:flex-col lg:border-0 lg:p-0">
+          <Button testId="crear-emitir" className="flex-1" loading={busy} onClick={() => void issue()}>
+            Emitir factura
+          </Button>
+          <Button testId="crear-guardar" className="flex-1" variant="outline" disabled={busy} onClick={() => void saveOnly()}>
+            Guardar borrador
+          </Button>
+        </div>
         <p className="text-gris">Al emitirla recibe un número y ya no se puede editar.</p>
       </section>
+      </div>
+      </div>
     </div>
   );
 }

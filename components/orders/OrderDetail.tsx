@@ -220,8 +220,10 @@ export function OrderDetail({ id }: { id: string }) {
 
       {error ? <ErrorMessage testId="detalle-error">{error}</ErrorMessage> : null}
 
+      {/* Una columna en celular y tableta; dos desde 1024 px (RSP-04). */}
+      <div data-testid="detalle-columnas" className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
       {canRegisterInitial && summary ? (
-        <section data-testid="detalle-pago-inicial" className="flex flex-col rounded-xl border-2 border-azul bg-white p-5">
+        <section data-testid="detalle-pago-inicial" className="flex flex-col rounded-xl border-2 border-azul bg-white p-5 lg:col-span-2">
           <h2 className="font-titulo text-lg font-semibold text-azul-oscuro">Registrar el pago inicial</h2>
           <p className="mb-4 text-gris">Escribe el monto que acordaste con el cliente. El total es {pesos(summary.total)}.</p>
           <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2">
@@ -550,6 +552,7 @@ export function OrderDetail({ id }: { id: string }) {
         erasedAt={order.dataErasedAt}
         onErased={() => void getOrder(order.id).then((fresh) => setState({ kind: "ready", order: fresh }), () => {})}
       />
+      </div>
     </div>
   );
 }

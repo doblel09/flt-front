@@ -1,3 +1,4 @@
+import { PanelMenuComponent } from "../components/PanelMenuComponent";
 import type { Locator, Page } from "@playwright/test";
 
 type Category = "VideoIntercom" | "AudioIntercom" | "AccessControl" | "SparePart";
@@ -69,6 +70,11 @@ export class CatalogPanelPage {
     this.electronicsTab = this.byId("catalogo-pestana-electronicos");
     this.conditionError = this.byId("producto-condicion-error");
     this.usageError = this.byId("producto-estado-error");
+  }
+
+  /** En celular abre el menú de áreas; con la barra lateral no hace nada. */
+  async openMenu() {
+    await new PanelMenuComponent(this.page).open();
   }
 
   async open() {
@@ -162,6 +168,11 @@ export class CatalogPanelPage {
     await this.formTitle.waitFor();
     await this.fillElectronic(product);
     await this.save.click();
+  }
+
+  /** Abre la edición del primer producto de la lista. */
+  async openFirstProduct() {
+    await this.page.locator("[data-testid^='catalogo-nombre-']").first().click();
   }
 
   async openProduct(name: string) {

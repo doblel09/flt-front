@@ -1,7 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useContext, useEffect, useState } from "react";
+import { ResponsiveList } from "@/components/panel/ResponsiveList";
+import type { ListColumn } from "@/components/panel/ResponsiveList";
 import { Button } from "@/components/ui/Button";
 import { ErrorMessage } from "@/components/ui/ErrorMessage";
 import { ApiError, getOrders } from "@/lib/api/client";
@@ -28,6 +29,35 @@ const FILTERS = [
   { key: "closed", label: "Cerradas", status: "Closed" },
   { key: "cancelled", label: "Canceladas", status: "Cancelled" },
 ] as const;
+
+function StatusBadge({ order: o }: { order: OrderListItemDto }) {
+  return (
+    <span data-testid={`ordenes-estado-${o.id}`} className={`rounded-full px-3 py-1 text-sm font-semibold ${STATUS_STYLE[o.status]}`}>
+      {statusLabel(o.status, o.type)}
+    </span>
+  );
+}
+
+/** Las columnas de la tabla (desde 768 px): los mismos datos de la tarjeta. */
+const COLUMNS: ListColumn<OrderListItemDto>[] = [
+  { key: "number", header: "Orden", cell: (o) => <span data-testid={`ordenes-numero-${o.id}`}>{o.number}</span> },
+  { key: "customer", header: "Cliente", cell: (o) => o.customer },
+  { key: "type", header: "Tipo", cell: (o) => <span data-testid={`ordenes-tipo-${o.id}`}>{TYPE_LABEL[o.type] ?? "Reparación"}</span> },
+  {
+    key: "appointment",
+    header: "Cita",
+    cell: (o) =>
+      o.type === "Store" ? (
+        <span data-testid={`ordenes-recogida-${o.id}`}>{o.pickupStart ? `Recoge ${momentText(o.pickupStart)}${o.pickupPoint ? `, ${o.pickupPoint}` : ""}` : ""}</span>
+      ) : o.appointmentStart ? (
+        momentText(o.appointmentStart)
+      ) : (
+        "Sin cita"
+      ),
+  },
+  { key: "total", header: "Total", align: "right", cell: (o) => (o.total !== null ? pesos(o.total) : "—") },
+  { key: "status", header: "Estado", cell: (o) => <StatusBadge order={o} /> },
+];
 
 type Load = { kind: "loading" } | { kind: "error"; message: string } | { kind: "ready"; orders: OrderListItemDto[] };
 
@@ -99,33 +129,31 @@ export function OrdersView() {
           No hay órdenes {filter === "all" ? "todavía" : "con ese estado"}.
         </p>
       ) : (
-        <ul className="flex flex-col gap-3">
-          {state.orders.map((o) => (
-            <li key={o.id}>
-              <Link
-                href={`/panel/ordenes/${o.id}`}
-                data-testid={`ordenes-fila-${o.id}`}
-                className="block rounded-xl border border-borde bg-white p-4 hover:border-azul focus-visible:outline-2 focus-visible:outline-azul"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="font-titulo text-lg font-bold text-azul-oscuro">
-                    <span data-testid={`ordenes-numero-${o.id}`}>{o.number}</span> · {o.customer}
-                  </p>
-                  <span data-testid={`ordenes-estado-${o.id}`} className={`rounded-full px-3 py-1 text-sm font-semibold ${STATUS_STYLE[o.status]}`}>
-                    {statusLabel(o.status, o.type)}
-                  </span>
-                </div>
-                <p className="mt-1 text-gris">
-                  <span data-testid={`ordenes-tipo-${o.id}`}>{TYPE_LABEL[o.type] ?? "Reparación"}</span>
-                  {o.type === "Store" ? (
-                    <span data-testid={`ordenes-recogida-${o.id}`}>{o.pickupStart ? ` · Recoge ${momentText(o.pickupStart)}${o.pickupPoint ? `, ${o.pickupPoint}` : ""}` : ""}</span>
-                  ) : o.appointmentStart ? ` · ${momentText(o.appointmentStart)}` : " · Sin cita"}
-                  {o.total !== null ? ` · ${pesos(o.total)}` : ""}
+        <ResponsiveList
+          label="Órdenes"
+          items={state.orders}
+          getKey={(o) => o.id}
+          href={(o) => `/panel/ordenes/${o.id}`}
+          rowTestId={(o) => `ordenes-fila-${o.id}`}
+          columns={COLUMNS}
+          card={(o) => (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-titulo text-lg font-bold text-azul-oscuro">
+                  <span data-testid={`ordenes-numero-${o.id}`}>{o.number}</span> · {o.customer}
                 </p>
-              </Link>
-            </li>
-          ))}
-        </ul>
+                <StatusBadge order={o} />
+              </div>
+              <p className="mt-1 text-gris">
+                <span data-testid={`ordenes-tipo-${o.id}`}>{TYPE_LABEL[o.type] ?? "Reparación"}</span>
+                {o.type === "Store" ? (
+                  <span data-testid={`ordenes-recogida-${o.id}`}>{o.pickupStart ? ` · Recoge ${momentText(o.pickupStart)}${o.pickupPoint ? `, ${o.pickupPoint}` : ""}` : ""}</span>
+                ) : o.appointmentStart ? ` · ${momentText(o.appointmentStart)}` : " · Sin cita"}
+                {o.total !== null ? ` · ${pesos(o.total)}` : ""}
+              </p>
+            </>
+          )}
+        />
       )}
     </div>
   );

@@ -1,12 +1,14 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api/client";
 import { SessionProvider } from "@/lib/auth/SessionProvider";
+import { setViewport } from "@/test-utils/viewport";
 import { PanelShell } from "./PanelShell";
 
 const replace = vi.fn();
-vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
+let pathname = "/panel";
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }), usePathname: () => pathname }));
 
 const getSession = vi.fn();
 const logout = vi.fn();
@@ -16,7 +18,12 @@ vi.mock("@/lib/api/client", async (original) => ({
   logout: () => logout(),
 }));
 
-beforeEach(() => logout.mockResolvedValue(undefined));
+// Computadora por defecto (barra lateral con todas las entradas a la vista); el celular se prueba aparte.
+beforeEach(() => {
+  logout.mockResolvedValue(undefined);
+  setViewport(1280);
+  pathname = "/panel";
+});
 afterEach(() => {
   getSession.mockReset();
   logout.mockReset();
@@ -179,5 +186,163 @@ describe("PanelShell", () => {
     await userEvent.click(await screen.findByTestId("panel-salir"));
 
     await vi.waitFor(() => expect(replace).toHaveBeenCalledWith("/acceso"));
+  });
+});
+
+const labelsIn = (container: HTMLElement) => Array.from(container.querySelectorAll("nav a")).map((a) => a.textContent);
+
+describe("PanelShell responsive (026.5, RSP-01 y RSP-07)", () => {
+  it("on a wide screen shows the fixed sidebar with the user, the role and «Salir», and no menu button", async () => {
+    getSession.mockResolvedValue(sessionOf("Administrator"));
+    renderShell();
+
+    const sidebar = await screen.findByTestId("panel-barra-lateral");
+    expect(sidebar).toContainElement(screen.getByTestId("panel-usuario"));
+    expect(sidebar).toContainElement(screen.getByTestId("panel-rol"));
+    expect(sidebar).toContainElement(screen.getByTestId("panel-salir"));
+    expect(screen.getByRole("navigation", { name: "Áreas del panel" })).toBeInTheDocument();
+    expect(screen.queryByTestId("panel-menu-abrir")).not.toBeInTheDocument();
+  });
+
+  it("lists, in the design order, only what the administrator can open (no «Tráfico web», no «Hoy»)", async () => {
+    getSession.mockResolvedValue(sessionOf("Administrator"));
+    renderShell();
+
+    await screen.findByTestId("panel-barra-lateral");
+    expect(labelsIn(screen.getByTestId("panel-barra-lateral"))).toEqual([
+      "Intercomunicación", "Electrónicos", "Órdenes", "Agenda", "Disponibilidad", "Facturas", "Catálogo", "Puntos de recogida", "Ajustes",
+    ]);
+  });
+
+  it("gives the technician no pickup points and the salesperson no settings or intercom area", async () => {
+    getSession.mockResolvedValue(sessionOf("Technician"));
+    const technician = renderShell();
+    await screen.findByTestId("panel-barra-lateral");
+    expect(labelsIn(screen.getByTestId("panel-barra-lateral"))).toEqual([
+      "Intercomunicación", "Órdenes", "Agenda", "Disponibilidad", "Facturas", "Catálogo", "Ajustes",
+    ]);
+    technician.unmount();
+
+    getSession.mockResolvedValue(sessionOf("Salesperson"));
+    renderShell();
+    await screen.findByTestId("panel-barra-lateral");
+    expect(labelsIn(screen.getByTestId("panel-barra-lateral"))).toEqual(["Electrónicos", "Órdenes", "Agenda", "Disponibilidad", "Facturas", "Catálogo"]);
+  });
+
+  it("marks the current area with aria-current, also inside its detail pages", async () => {
+    pathname = "/panel/ordenes/o1";
+    getSession.mockResolvedValue(sessionOf("Administrator"));
+    renderShell();
+
+    expect(await screen.findByTestId("panel-menu-ordenes")).toHaveAttribute("aria-current", "page");
+    expect(screen.getByTestId("panel-menu-agenda")).not.toHaveAttribute("aria-current");
+    expect(screen.getByTestId("panel-menu-facturas")).not.toHaveAttribute("aria-current");
+  });
+
+  it("on a phone shows a top bar with a menu button and keeps the menu closed", async () => {
+    setViewport(360);
+    getSession.mockResolvedValue(sessionOf("Administrator"));
+    renderShell();
+
+    const open = await screen.findByTestId("panel-menu-abrir");
+    expect(open).toHaveAccessibleName("Abrir menú");
+    expect(open).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByTestId("panel-barra-lateral")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("panel-menu")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("panel-menu-ordenes")).not.toBeInTheDocument();
+    expect(screen.getByTestId("contenido")).toBeInTheDocument();
+  });
+
+  it("opens the menu as a dialog with the same areas, the user, the role and «Salir», and moves the focus into it", async () => {
+    setViewport(360);
+    pathname = "/panel/agenda";
+    getSession.mockResolvedValue(sessionOf("Technician"));
+    renderShell();
+
+    await userEvent.click(await screen.findByTestId("panel-menu-abrir"));
+
+    const menu = screen.getByRole("dialog", { name: "Menú del panel" });
+    expect(menu).toHaveAttribute("aria-modal", "true");
+    expect(labelsIn(menu)).toEqual(["Intercomunicación", "Órdenes", "Agenda", "Disponibilidad", "Facturas", "Catálogo", "Ajustes"]);
+    expect(screen.getByTestId("panel-menu-agenda")).toHaveAttribute("aria-current", "page");
+    expect(screen.getByTestId("panel-usuario")).toHaveTextContent("Ana Pérez");
+    expect(screen.getByTestId("panel-rol")).toHaveTextContent("Técnico");
+    expect(screen.getByTestId("panel-salir")).toBeInTheDocument();
+    expect(screen.getByTestId("panel-menu-cerrar")).toHaveAccessibleName("Cerrar menú");
+    expect(menu).toContainElement(document.activeElement as HTMLElement);
+  });
+
+  it("closes with Escape and gives the focus back to the menu button", async () => {
+    setViewport(360);
+    getSession.mockResolvedValue(sessionOf("Technician"));
+    renderShell();
+    const open = await screen.findByTestId("panel-menu-abrir");
+
+    await userEvent.click(open);
+    await userEvent.keyboard("{Escape}");
+
+    expect(screen.queryByTestId("panel-menu")).not.toBeInTheDocument();
+    expect(open).toHaveFocus();
+    expect(open).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("closes with its close button and when an area is chosen", async () => {
+    setViewport(360);
+    getSession.mockResolvedValue(sessionOf("Technician"));
+    renderShell();
+
+    await userEvent.click(await screen.findByTestId("panel-menu-abrir"));
+    await userEvent.click(screen.getByTestId("panel-menu-cerrar"));
+    expect(screen.queryByTestId("panel-menu")).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByTestId("panel-menu-abrir"));
+    await userEvent.click(screen.getByTestId("panel-menu-ordenes"));
+    expect(screen.queryByTestId("panel-menu")).not.toBeInTheDocument();
+  });
+
+  it("keeps the focus inside the open menu when tabbing past the last control", async () => {
+    setViewport(360);
+    getSession.mockResolvedValue(sessionOf("Technician"));
+    renderShell();
+
+    await userEvent.click(await screen.findByTestId("panel-menu-abrir"));
+    screen.getByTestId("panel-salir").focus();
+    await userEvent.tab();
+
+    expect(screen.getByTestId("panel-menu")).toContainElement(document.activeElement as HTMLElement);
+  });
+
+  it("signs out from the open menu", async () => {
+    setViewport(360);
+    getSession.mockResolvedValue(sessionOf("Technician"));
+    renderShell();
+
+    await userEvent.click(await screen.findByTestId("panel-menu-abrir"));
+    await userEvent.click(screen.getByTestId("panel-salir"));
+
+    expect(logout).toHaveBeenCalled();
+  });
+
+  it("closes the open menu when the screen becomes wide, and does not reopen it when it narrows again", async () => {
+    setViewport(360);
+    getSession.mockResolvedValue(sessionOf("Technician"));
+    renderShell();
+    await userEvent.click(await screen.findByTestId("panel-menu-abrir"));
+    expect(screen.getByRole("dialog", { name: "Menú del panel" })).toBeInTheDocument();
+
+    await act(async () => setViewport(1280));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByTestId("panel-barra-lateral")).toBeInTheDocument();
+
+    await act(async () => setViewport(360));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByTestId("panel-menu-abrir")).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("limits the page content to 1200 px", async () => {
+    getSession.mockResolvedValue(sessionOf("Administrator"));
+    renderShell();
+
+    expect(await screen.findByTestId("panel-contenido")).toHaveClass("max-w-[1200px]");
   });
 });

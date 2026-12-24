@@ -1,10 +1,11 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api/client";
 import type { OrderListItemDto } from "@/lib/api/types";
 import { SessionContext } from "@/lib/auth/SessionProvider";
 import type { SessionContextValue } from "@/lib/auth/SessionProvider";
+import { setViewport } from "@/test-utils/viewport";
 import { OrdersView } from "./OrdersView";
 
 const api = vi.hoisted(() => ({ getOrders: vi.fn() }));
@@ -148,5 +149,37 @@ describe("OrdersView — delivered store orders (026)", () => {
     expect(await screen.findByTestId("ordenes-estado-s9")).toHaveTextContent("Entregada");
     expect(screen.getByTestId("ordenes-estado-o9")).toHaveTextContent("Cerrada");
     expect(screen.getByTestId("ordenes-filtro-closed")).toHaveTextContent("Entregadas");
+  });
+});
+
+// 026.5: de 768 px en adelante la lista es una tabla con los mismos datos.
+describe("OrdersView — table on wide screens (026.5, RSP-03)", () => {
+  it("shows the same orders as table rows, with the same data-testid, and no cards", async () => {
+    setViewport(1280);
+    api.getOrders.mockResolvedValue([row(), row({ id: "s1", number: "0007", customer: "Luis Gómez", type: "Store", appointmentStart: null, total: 64000, pickupStart: "2026-12-24T14:00:00Z", pickupPoint: "Punto Centro" })]);
+    render(<OrdersView />);
+
+    const table = await screen.findByRole("table", { name: "Órdenes" });
+    expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Orden", "Cliente", "Tipo", "Cita", "Total", "Estado"]);
+    expect(within(table).getAllByRole("row")).toHaveLength(3);
+    expect(screen.getByTestId("ordenes-fila-o1")).toHaveTextContent("0001");
+    expect(screen.getByTestId("ordenes-fila-o1")).toHaveTextContent("Ana Pérez");
+    expect(screen.getByTestId("ordenes-fila-o1")).toHaveTextContent("Miércoles 23, 11:00 a. m.");
+    expect(screen.getByTestId("ordenes-fila-o1")).toHaveTextContent("RD$1,420");
+    expect(screen.getByTestId("ordenes-estado-o1")).toHaveTextContent("Pendiente");
+    expect(screen.getByTestId("ordenes-numero-o1")).toHaveTextContent("0001");
+    expect(screen.getByTestId("ordenes-tipo-s1")).toHaveTextContent("Compra de electrónicos");
+    expect(screen.getByTestId("ordenes-recogida-s1")).toHaveTextContent("Recoge Jueves 24, 10:00 a. m., Punto Centro");
+    expect(within(screen.getByTestId("ordenes-fila-o1")).getByRole("link")).toHaveAttribute("href", "/panel/ordenes/o1");
+    expect(screen.queryByRole("list", { name: "Órdenes" })).not.toBeInTheDocument();
+  });
+
+  it("on a phone the same orders are cards", async () => {
+    setViewport(360);
+    api.getOrders.mockResolvedValue([row()]);
+    render(<OrdersView />);
+
+    expect(await screen.findByTestId("ordenes-fila-o1")).toHaveAttribute("href", "/panel/ordenes/o1");
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });
 });

@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { setViewport } from "@/test-utils/viewport";
 import SettingsPage from "./page";
 import { SessionContext } from "@/lib/auth/SessionProvider";
 import type { Role } from "@/lib/api/types";
@@ -34,6 +35,7 @@ beforeEach(() => {
 
 describe("/panel/ajustes", () => {
   it("shows the administrator every section, Usuarios included", async () => {
+    setViewport(1280);
     renderAs("Administrator");
 
     expect(screen.getByTestId("ajustes-titulo")).toHaveTextContent("Ajustes");
@@ -42,6 +44,12 @@ describe("/panel/ajustes", () => {
     expect(screen.getByTestId("marcas-seccion")).toBeInTheDocument();
     expect(screen.getByTestId("cuentas-seccion")).toBeInTheDocument();
     expect(await screen.findByTestId("usuarios-tabla")).toBeInTheDocument();
+    // 026.5 (RSP-04): dos columnas desde 1024 px con las secciones adentro; Usuarios queda debajo, a todo el ancho.
+    const columns = screen.getByTestId("ajustes-columnas");
+    expect(columns).toHaveClass("lg:columns-2");
+    expect(columns).toContainElement(screen.getByTestId("negocio-seccion"));
+    expect(columns).toContainElement(screen.getByTestId("tarifas-seccion"));
+    expect(columns).not.toContainElement(screen.getByTestId("usuarios-seccion"));
   });
 
   it("shows the technician rates and brands, without Usuarios, business data or accounts, and never asks for them", async () => {

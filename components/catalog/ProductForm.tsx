@@ -188,7 +188,7 @@ export function ProductForm({ id, area: newArea = "Intercom" }: { id?: string; a
         <p className="text-gris">{electronics ? "Electrónicos" : "Intercomunicación"}</p>
       </div>
 
-      <form onSubmit={(e) => void submit(e)} noValidate className="flex flex-col gap-5 rounded-xl border border-borde bg-white p-4 md:p-6">
+      <form onSubmit={(e) => void submit(e)} noValidate className="flex flex-col gap-5 rounded-xl border border-borde bg-white p-4 md:p-6 lg:max-w-3xl">
         <Field testId="producto-nombre" label="Nombre" value={name} maxLength={120} error={errors.name} onChange={(e) => setName(e.target.value)} />
 
         <div className="grid gap-5 sm:grid-cols-2">

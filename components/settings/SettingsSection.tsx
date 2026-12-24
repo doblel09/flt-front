@@ -1,14 +1,14 @@
 import type { ReactNode } from "react";
 
-/** Una sección de Ajustes (diseño panel-ajustes): título y nota a la izquierda; los campos, a la derecha. */
+/** Una sección de Ajustes (diseño panel-ajustes-celular y -escritorio): una tarjeta con título y nota arriba y los campos debajo. */
 export function SettingsSection({ testId, title, note, children }: { testId: string; title: string; note: string; children: ReactNode }) {
   return (
-    <section data-testid={testId} className="flex flex-wrap gap-x-10 gap-y-4 border-t border-borde py-7">
-      <div className="min-w-52 flex-1 basis-52">
+    <section data-testid={testId} className="mb-6 flex break-inside-avoid flex-col gap-4 rounded-xl border border-borde bg-white p-5">
+      <div>
         <h2 className="font-titulo text-lg font-semibold text-azul-oscuro">{title}</h2>
         <p className="mt-1 text-gris">{note}</p>
       </div>
-      <div className="min-w-0 flex-[3] basis-80">{children}</div>
+      <div className="min-w-0">{children}</div>
     </section>
   );
 }

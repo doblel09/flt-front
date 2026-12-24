@@ -139,6 +139,7 @@ test.describe("Productos en facturas e inventario (E2E-14, FAC-02, FAC-08)", () 
     signInAs, invoicesPage: invoices, productsApi,
   }) => {
     await signInAs("salesperson");
+    await invoices.openMenu();
     await expect(invoices.menuEntry).toBeVisible();
     await invoices.openList();
     await expect(invoices.row(electronicInvoiceId)).toBeVisible();

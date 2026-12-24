@@ -13,10 +13,13 @@ export function SettingsPageContent() {
       <h1 data-testid="ajustes-titulo" className="font-titulo text-3xl font-bold text-azul-oscuro">
         Ajustes
       </h1>
-      <SettingsView />
-      <WarrantiesSection />
+      {/* Dos columnas desde 1024 px (RSP-04). */}
+      <div data-testid="ajustes-columnas" className="lg:columns-2 lg:gap-6">
+        <SettingsView />
+        <WarrantiesSection />
+      </div>
       {user?.role === "Administrator" ? (
-        <div className="border-t border-borde pt-7">
+        <div>
           <UsersView />
         </div>
       ) : null}

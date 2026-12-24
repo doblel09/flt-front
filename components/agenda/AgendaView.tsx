@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useIsWide } from "@/components/panel/useMediaQuery";
 import { Button } from "@/components/ui/Button";
 import { ErrorMessage } from "@/components/ui/ErrorMessage";
 import { ApiError, getAgenda } from "@/lib/api/client";
@@ -8,7 +9,7 @@ import type { AvailabilityArea } from "@/lib/api/client";
 import type { AgendaAppointmentDto, AgendaDto } from "@/lib/api/types";
 import { areasFor } from "@/lib/auth/areas";
 import { useSession } from "@/lib/auth/SessionProvider";
-import { addDays, clock12, dayLabel, longDate, parseIsoDate, toMinutes } from "@/lib/availability/blocks";
+import { addDays, clock12, dayLabel, fullDate, longDate, parseIsoDate, toMinutes, weekdayShort } from "@/lib/availability/blocks";
 
 const GENERIC = "Ocurrió un error inesperado. Intenta de nuevo.";
 const AREA_LABEL: Record<AvailabilityArea, string> = { intercom: "Intercomunicación", electronics: "Electrónicos" };
@@ -115,7 +116,7 @@ export function AgendaView() {
         </div>
       ) : null}
 
-      {state.kind === "ready" ? <Week agenda={state.agenda} /> : null}
+      {state.kind === "ready" ? <Schedule agenda={state.agenda} /> : null}
 
       <ul data-testid="agenda-leyenda" className="flex flex-wrap gap-x-6 gap-y-2 text-gris">
         <li className="flex items-center gap-2">
@@ -135,8 +136,11 @@ export function AgendaView() {
   );
 }
 
-function Week({ agenda }: { agenda: AgendaDto }) {
-  // Las horas que se dibujan: desde la primera apertura hasta el último cierre de la semana (de 8 a 5 si nada está publicado).
+/** Hoy en Santo Domingo, «2026-12-22». */
+const todayText = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santo_Domingo" }).format(new Date());
+
+/** Las horas que se dibujan: desde la primera apertura hasta el último cierre de la semana (de 8 a 5 si nada está publicado). */
+function hoursOf(agenda: AgendaDto) {
   const blocks = agenda.days.flatMap((d) => d.blocks);
   const appointments = agenda.days.flatMap((d) => d.appointments);
   const starts = [...blocks.map((b) => toMinutes(b.start)), ...appointments.map((a) => toMinutes(a.start))];
@@ -144,40 +148,124 @@ function Week({ agenda }: { agenda: AgendaDto }) {
   const first = Math.floor((starts.length ? Math.min(...starts) : 8 * 60) / 60);
   const last = Math.ceil((ends.length ? Math.max(...ends) : 17 * 60) / 60);
   const hours = Array.from({ length: last - first }, (_, i) => first + i);
-  const height = hours.length * HOUR_PX;
+  return { first, hours, height: hours.length * HOUR_PX };
+}
+
+type Hours = ReturnType<typeof hoursOf>;
+
+function HourLabels({ grid }: { grid: Hours }) {
+  return (
+    <div className="relative" style={{ height: grid.height }}>
+      {grid.hours.map((h, i) => (
+        <span key={h} className="absolute right-2 -translate-y-1/2 text-sm text-gris" style={{ top: i * HOUR_PX }}>
+          {i > 0 || h !== grid.first ? clock12(`${String(h).padStart(2, "0")}:00`) : ""}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function DayColumn({ day, grid }: { day: AgendaDto["days"][number]; grid: Hours }) {
+  return (
+    <div data-testid={`agenda-dia-${day.date}`} className={`relative border-l border-borde ${day.closed ? "bg-fondo" : ""}`} style={{ height: grid.height }}>
+      {grid.hours.map((h, i) => (
+        <div key={h} className="absolute inset-x-0 border-t border-borde" style={{ top: i * HOUR_PX }} />
+      ))}
+      {day.closed ? (
+        <p data-testid={`agenda-cerrado-${day.date}`} className="absolute inset-x-0 top-2 text-center text-gris">
+          Cerrado
+        </p>
+      ) : null}
+      {day.appointments.map((a) => (
+        <Visit key={a.id} appointment={a} first={grid.first} />
+      ))}
+    </div>
+  );
+}
+
+/** La semana completa desde 768 px y un día a la vez en celular (RSP-06). */
+function Schedule({ agenda }: { agenda: AgendaDto }) {
+  return useIsWide() ? <Week agenda={agenda} /> : <OneDay agenda={agenda} />;
+}
+
+function Week({ agenda }: { agenda: AgendaDto }) {
+  const grid = hoursOf(agenda);
 
   return (
     <div className="overflow-x-auto rounded-xl border border-borde bg-white">
       <div data-testid="agenda-semana" className="grid min-w-[720px] grid-cols-[56px_repeat(7,1fr)]">
         <div className="border-b border-borde" />
-        {agenda.days.map((d, i) => (
-          <div key={d.date} className={`border-b border-l border-borde p-3 text-center font-semibold ${i === 0 ? "text-azul-oscuro" : "text-azul-oscuro"}`}>
+        {agenda.days.map((d) => (
+          <div key={d.date} className="border-b border-l border-borde p-3 text-center font-semibold text-azul-oscuro">
             {dayLabel(d.date)}
           </div>
         ))}
 
-        <div className="relative" style={{ height }}>
-          {hours.map((h, i) => (
-            <span key={h} className="absolute right-2 -translate-y-1/2 text-sm text-gris" style={{ top: i * HOUR_PX }}>
-              {i > 0 || h !== first ? clock12(`${String(h).padStart(2, "0")}:00`) : ""}
-            </span>
-          ))}
-        </div>
+        <HourLabels grid={grid} />
         {agenda.days.map((d) => (
-          <div key={d.date} data-testid={`agenda-dia-${d.date}`} className={`relative border-l border-borde ${d.closed ? "bg-fondo" : ""}`} style={{ height }}>
-            {hours.map((h, i) => (
-              <div key={h} className="absolute inset-x-0 border-t border-borde" style={{ top: i * HOUR_PX }} />
-            ))}
-            {d.closed ? (
-              <p data-testid={`agenda-cerrado-${d.date}`} className="absolute inset-x-0 top-2 text-center text-gris">
-                Cerrado
-              </p>
-            ) : null}
-            {d.appointments.map((a) => (
-              <Visit key={a.id} appointment={a} first={first} />
-            ))}
-          </div>
+          <DayColumn key={d.date} day={d} grid={grid} />
         ))}
+      </div>
+    </div>
+  );
+}
+
+function OneDay({ agenda }: { agenda: AgendaDto }) {
+  const grid = hoursOf(agenda);
+  const today = todayText();
+  const [picked, setPicked] = useState<string | null>(null);
+  const dates = agenda.days.map((d) => d.date);
+  const date = picked && dates.includes(picked) ? picked : dates.includes(today) ? today : dates[0];
+  const index = dates.indexOf(date);
+  const day = agenda.days[index];
+  const visits = day.appointments.length;
+  const summary = day.closed ? "Cerrado" : visits === 0 ? "Sin visitas" : `${visits} ${visits === 1 ? "visita" : "visitas"}`;
+  const arrow = "flex min-h-12 w-12 items-center justify-center rounded-md border border-azul bg-white text-xl font-semibold text-azul focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-azul disabled:cursor-not-allowed disabled:opacity-60";
+
+  return (
+    <div data-testid="agenda-semana" className="flex flex-col gap-3">
+      <div className="flex items-center justify-between gap-2">
+        <button type="button" data-testid="agenda-dia-anterior" aria-label="Día anterior" disabled={index === 0} onClick={() => setPicked(dates[index - 1])} className={arrow}>
+          <span aria-hidden="true">‹</span>
+        </button>
+        <div className="text-center">
+          <p data-testid="agenda-dia-actual" className="text-[17px] font-semibold text-azul-oscuro">
+            {fullDate(date)}
+            <span className="block text-sm font-normal text-gris">
+              {date === today ? "Hoy · " : ""}
+              {summary}
+            </span>
+          </p>
+        </div>
+        <button type="button" data-testid="agenda-dia-siguiente" aria-label="Día siguiente" disabled={index === dates.length - 1} onClick={() => setPicked(dates[index + 1])} className={arrow}>
+          <span aria-hidden="true">›</span>
+        </button>
+      </div>
+
+      <div role="group" aria-label="Días de la semana" className="grid grid-cols-7 gap-1">
+        {dates.map((d) => {
+          const { weekday, day: number } = parseIsoDate(d);
+          const selected = d === date;
+          return (
+            <button
+              key={d}
+              type="button"
+              data-testid={`agenda-selector-${d}`}
+              aria-pressed={selected}
+              aria-label={dayLabel(d)}
+              onClick={() => setPicked(d)}
+              className={`flex min-h-14 flex-col items-center justify-center rounded-lg border text-[13px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-azul ${selected ? "border-azul bg-azul text-white" : "border-borde bg-white text-azul-oscuro"}`}
+            >
+              <span>{weekdayShort(weekday)}</span>
+              <span className="text-base font-semibold">{number}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="grid grid-cols-[48px_1fr] rounded-xl border border-borde bg-white py-3 pr-3">
+        <HourLabels grid={grid} />
+        <DayColumn day={day} grid={grid} />
       </div>
     </div>
   );

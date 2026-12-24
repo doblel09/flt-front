@@ -89,3 +89,10 @@ export function addDays(iso: string, n: number): string {
   const d = new Date(Date.UTC(year, month - 1, day + n));
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(d.getUTCDate()).padStart(2, "0")}`;
 }
+
+/** «Martes 22 de diciembre». */
+export function fullDate(iso: string): string {
+  const { weekday } = parseIsoDate(iso);
+  const name = WEEKDAY_NAMES[weekday];
+  return `${name.charAt(0).toUpperCase()}${name.slice(1)} ${longDate(iso)}`;
+}

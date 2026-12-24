@@ -13,6 +13,7 @@ test.describe("Acceso al panel (E2E-21)", () => {
     await secondStepPage.enterCode(codes.next("technician"));
 
     await panelPage.expectOpen();
+    await panelPage.openMenu();
     await expect(panelPage.role).toHaveText("Técnico");
 
     await panelPage.signOut.click();
@@ -80,6 +81,7 @@ test.describe("Acceso al panel (E2E-21)", () => {
     const usedStep = codes.lastStep("technician");
     await secondStepPage.enterCode(used);
     await panelPage.expectOpen();
+    await panelPage.openMenu();
     await panelPage.signOut.click();
     await loginPage.expectOpen();
 
@@ -108,6 +110,7 @@ test.describe("Cambio de persona en la misma pestaña (E2E-21)", () => {
     codes,
   }) => {
     await signInAs("technician");
+    await panelPage.openMenu();
     await expect(panelPage.menuIntercom).toBeVisible();
     await panelPage.signOut.click();
     await loginPage.expectOpen();
@@ -117,7 +120,9 @@ test.describe("Cambio de persona en la misma pestaña (E2E-21)", () => {
     await secondStepPage.enterCode(codes.next("salesperson"));
 
     await panelPage.expectOpen();
+    await panelPage.openMenu();
     await expect(panelPage.role).toHaveText("Vendedor");
+    await panelPage.openMenu();
     await expect(panelPage.menuElectronics).toBeVisible();
     await expect(panelPage.menuIntercom).toHaveCount(0);
   });

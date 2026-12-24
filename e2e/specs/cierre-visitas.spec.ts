@@ -14,11 +14,12 @@ test.describe("Horas disponibles y apartados (E2E-10)", () => {
     await expect(availabilityPage.notice).toContainText("Horas guardadas");
     await expect(availabilityPage.error).toHaveCount(0);
 
+    await agendaPage.openMenu();
     await agendaPage.menuEntry.click();
     await agendaPage.expectLoaded();
     await expect(agendaPage.range).toContainText("Visitas de intercomunicación");
     await expect(agendaPage.legend).toContainText("Viaje entre visitas");
-    await expect(agendaPage.closed().first()).toBeVisible();
+    await agendaPage.expectClosedDayShown();
     await expect(agendaPage.next).toBeEnabled();
     expect(await agendaPage.overflowsHorizontally()).toBe(false);
   });

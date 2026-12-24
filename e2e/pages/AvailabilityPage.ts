@@ -1,3 +1,4 @@
+import { PanelMenuComponent } from "../components/PanelMenuComponent";
 import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
@@ -53,6 +54,11 @@ export class AvailabilityPage {
 
   get noPoints(): Locator {
     return this.page.getByTestId("disponibilidad-sin-puntos");
+  }
+
+  /** En celular abre el menú de áreas; con la barra lateral no hace nada. */
+  async openMenu() {
+    await new PanelMenuComponent(this.page).open();
   }
 
   async choosePoint(name: string) {

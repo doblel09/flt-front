@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ApiError, getPanelProducts, updateProduct } from "@/lib/api/client";
 import type { ProductAdminDto, SaveProductRequest } from "@/lib/api/types";
 import { installText, money, usageLabel } from "@/lib/catalog/format";
+import { ResponsiveList } from "@/components/panel/ResponsiveList";
 import { Button } from "@/components/ui/Button";
 import { ErrorMessage } from "@/components/ui/ErrorMessage";
 
@@ -59,6 +60,27 @@ export function ProductsPanelView({ area = "Intercom" }: { area?: "Intercom" | "
   const term = search.trim().toLowerCase();
   const visible = state.kind === "ok" ? state.products.filter((p) => !term || `${p.name} ${p.model ?? ""}`.toLowerCase().includes(term)) : [];
 
+  const extra = (p: ProductAdminDto) =>
+    electronics ? <span data-testid={`catalogo-condicion-${p.id}`}>{p.usage ? usageLabel(p.usage) : "—"}</span> : (installText(p.installMinutes) ?? "—");
+  const productLink = (p: ProductAdminDto) => (
+    <Link data-testid={`catalogo-nombre-${p.id}`} href={`/panel/catalogo/${p.id}`} className="font-semibold text-azul underline">
+      {p.name}
+    </Link>
+  );
+  const stateLabel = (p: ProductAdminDto) => {
+    const st = stateOf(p);
+    return (
+      <span data-testid={`catalogo-estado-${p.id}`} className={`font-semibold ${st.color}`}>
+        {st.label}
+      </span>
+    );
+  };
+  const toggleButton = (p: ProductAdminDto) => (
+    <Button testId={`catalogo-alternar-${p.id}`} variant="outline" compact loading={busy === p.id} onClick={() => void toggle(p)}>
+      {p.isActive ? "Desactivar" : "Activar"}
+    </Button>
+  );
+
   return (
     <div data-testid="catalogo" className="flex flex-col gap-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -104,55 +126,59 @@ export function ProductsPanelView({ area = "Intercom" }: { area?: "Intercom" | "
         </p>
       ) : null}
       {state.kind === "ok" && visible.length > 0 ? (
-        <div className="relative overflow-x-auto rounded-xl border border-borde bg-white">
-          <table className="w-full min-w-[640px] border-collapse text-left">
-            <thead>
-              <tr className="text-sm text-gris">
-                <th className="p-3 font-semibold">Producto</th>
-                <th className="p-3 font-semibold">Marca</th>
-                <th className="p-3 text-right font-semibold">Precio</th>
-                <th className="p-3 text-right font-semibold">Existencia</th>
-                <th className="p-3 font-semibold">{electronics ? "Condición" : "Instalación"}</th>
-                <th className="p-3 font-semibold">Estado</th>
-                <th className="p-3 font-semibold">
-                  <span className="sr-only">Acción</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {visible.map((p) => {
-                const st = stateOf(p);
-                return (
-                  <tr key={p.id} data-testid={`catalogo-fila-${p.id}`} className="border-t border-borde">
-                    <td className="p-3">
-                      <Link data-testid={`catalogo-nombre-${p.id}`} href={`/panel/catalogo/${p.id}`} className="font-semibold text-azul underline">
-                        {p.name}
-                      </Link>
-                    </td>
-                    <td className="p-3">{p.brandName ?? "—"}</td>
-                    <td className="p-3 text-right">{money(p.price)}</td>
-                    <td data-testid={`catalogo-existencia-${p.id}`} className="p-3 text-right">{p.stock}</td>
-                    {electronics ? (
-                      <td data-testid={`catalogo-condicion-${p.id}`} className="p-3">
-                        {p.usage ? usageLabel(p.usage) : "—"}
-                      </td>
-                    ) : (
-                      <td className="p-3">{installText(p.installMinutes) ?? "—"}</td>
-                    )}
-                    <td data-testid={`catalogo-estado-${p.id}`} className={`p-3 font-semibold ${st.color}`}>
-                      {st.label}
-                    </td>
-                    <td className="p-3">
-                      <Button testId={`catalogo-alternar-${p.id}`} variant="outline" compact loading={busy === p.id} onClick={() => void toggle(p)}>
-                        {p.isActive ? "Desactivar" : "Activar"}
-                      </Button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <ResponsiveList
+          label="Catálogo"
+          items={visible}
+          getKey={(p) => p.id}
+          rowTestId={(p) => `catalogo-fila-${p.id}`}
+          columns={[
+            {
+              key: "name",
+              header: "Producto",
+              // En tableta la columna Marca se oculta para que la tabla quepa; la marca pasa bajo el nombre (desde 1024 px vuelve a su columna).
+              cell: (p) => (
+                <>
+                  {productLink(p)}
+                  <span data-testid={`catalogo-marca-tableta-${p.id}`} className="block text-sm font-normal text-gris min-[1024px]:hidden">
+                    {p.brandName ?? "—"}
+                  </span>
+                </>
+              ),
+            },
+            { key: "brand", header: "Marca", className: "hidden min-[1024px]:table-cell", cell: (p) => p.brandName ?? "—" },
+            { key: "price", header: "Precio", align: "right", cell: (p) => money(p.price) },
+            { key: "stock", header: "Existencia", align: "right", cell: (p) => <span data-testid={`catalogo-existencia-${p.id}`}>{p.stock}</span> },
+            { key: "extra", header: electronics ? "Condición" : "Instalación", cell: (p) => extra(p) },
+            { key: "state", header: "Estado", cell: (p) => stateLabel(p) },
+            { key: "action", header: "Acción", cell: (p) => <span className="inline-block whitespace-nowrap">{toggleButton(p)}</span> },
+          ]}
+          card={(p) => (
+            <div className="flex flex-col gap-3">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  {productLink(p)}
+                  <p className="text-gris">{p.brandName ?? "—"}</p>
+                </div>
+                {stateLabel(p)}
+              </div>
+              <dl className="grid grid-cols-3 gap-2 text-sm">
+                <div>
+                  <dt className="text-gris">Precio</dt>
+                  <dd className="font-semibold">{money(p.price)}</dd>
+                </div>
+                <div>
+                  <dt className="text-gris">Existencia</dt>
+                  <dd data-testid={`catalogo-existencia-${p.id}`} className="font-semibold">{p.stock}</dd>
+                </div>
+                <div>
+                  <dt className="text-gris">{electronics ? "Condición" : "Instalación"}</dt>
+                  <dd className="font-semibold">{extra(p)}</dd>
+                </div>
+              </dl>
+              {toggleButton(p)}
+            </div>
+          )}
+        />
       ) : null}
     </div>
   );

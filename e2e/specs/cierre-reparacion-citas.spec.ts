@@ -156,6 +156,7 @@ test.describe("Gestión de citas y cierre de la visita (E2E-07, E2E-08, E2E-09, 
     await panel.close.click();
     await expect(panel.status).toHaveText("Cerrada");
 
+    await panel.openMenu();
     await panel.menuEntry.click();
     await panel.filter("closed").click();
     await expect(panel.row(order.id)).toBeVisible();
