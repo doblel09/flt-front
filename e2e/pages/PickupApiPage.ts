@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test";
 
 const API_URL = process.env.E2E_API_URL ?? "http://localhost:5080";
 
-export type PublicPoint = { id: string; name: string; address: string };
+export type PublicPoint = { id: string; name: string; address: string; latitude: number | null; longitude: number | null };
 export type PublicHours = { pointId: string; days: { date: string; slots: { start: string; end: string }[] }[] };
 
 /**

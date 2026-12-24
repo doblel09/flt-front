@@ -116,13 +116,13 @@ export type RangeResultDto = { daysChanged: number; availability: AvailabilityDt
 // --- puntos de recogida (024) ---
 
 /** Un punto de recogida en el panel (GET /v1/panel/pickup-points). */
-export type PickupPointDto = { id: string; name: string; address: string; hourlyCapacity: number; isActive: boolean };
+export type PickupPointDto = { id: string; name: string; address: string; hourlyCapacity: number; isActive: boolean; latitude: number | null; longitude: number | null };
 
 /** Crea (POST) o cambia (PUT) un punto. `isActive` vacío: al crear queda activo; al cambiar no se toca. */
-export type SavePickupPointRequest = { name: string; address: string; hourlyCapacity: number | null; isActive?: boolean };
+export type SavePickupPointRequest = { name: string; address: string; hourlyCapacity: number | null; isActive?: boolean; latitude: number; longitude: number };
 
 /** Lo que ve el cliente (GET /v1/pickup-points): sin cupo ni estado. */
-export type PublicPickupPointDto = { id: string; name: string; address: string };
+export type PublicPickupPointDto = { id: string; name: string; address: string; latitude: number | null; longitude: number | null };
 
 export type PickupSlotDto = { start: string; end: string };
 

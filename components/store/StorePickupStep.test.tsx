@@ -59,7 +59,11 @@ beforeEach(() => {
   push.mockReset();
   addToCart("t1", 2, "electronics");
   api.getProduct.mockImplementation(async (id: string) => laptop(id));
-  api.getPublicPickupPoints.mockResolvedValue([{ id: "p1", name: "Punto Centro", address: "Calle 1" }, { id: "p2", name: "Punto Norte", address: "Calle 2" }]);
+  api.getPublicPickupPoints.mockResolvedValue([
+    { id: "p1", name: "Punto Centro", address: "Calle 1", latitude: 18.4861, longitude: -69.8312 },
+    { id: "p2", name: "Punto Norte", address: "Calle 2", latitude: 18.5, longitude: -69.9 },
+    { id: "p3", name: "Punto Viejo", address: "Calle 3", latitude: null, longitude: null },
+  ]);
   api.getPickupHours.mockImplementation(async (id: string) => hours(id));
   api.getTransferAccounts.mockResolvedValue({ accounts: [{ bank: "Banco Uno", holder: "FLT", number: "000-1" }] });
 });
@@ -237,5 +241,61 @@ describe("StorePickupStep — Recoge tu orden (025)", () => {
     expect(await screen.findByTestId("recogida-puntos-error")).toHaveTextContent("Falló.");
     await userEvent.click(screen.getByTestId("recogida-puntos-reintentar"));
     expect(await screen.findByTestId("recogida-sin-puntos")).toBeInTheDocument();
+  });
+});
+
+describe("StorePickupStep — «Ver en el mapa» (TIE-08)", () => {
+  it("each point with a location has a link to Google Maps by coordinates that opens in a new tab, and the hint explains it", async () => {
+    render(wrap());
+
+    const link = await screen.findByTestId("recogida-punto-mapa-p1");
+    expect(link).toHaveAttribute("href", "https://www.google.com/maps/search/?api=1&query=18.4861,-69.8312");
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    expect(link).toHaveTextContent("Ver en el mapa");
+    expect(link).toHaveTextContent("(se abre en otra pestaña)");
+    expect(screen.getByTestId("recogida-punto-mapa-p2")).toHaveAttribute("href", "https://www.google.com/maps/search/?api=1&query=18.5,-69.9");
+    expect(screen.getByText("Mira dónde queda cada punto antes de elegirlo.")).toBeInTheDocument();
+  });
+
+  it("a point without a saved location has no «Ver en el mapa» but can still be chosen", async () => {
+    render(wrap());
+
+    await screen.findByTestId("recogida-punto-p3");
+    expect(screen.queryByTestId("recogida-punto-mapa-p3")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByTestId("recogida-punto-p3").querySelector("input")!);
+    await waitFor(() => expect(api.getPickupHours).toHaveBeenCalledWith("p3"));
+  });
+
+  it("the link is inside the point card but outside the radio's label, and touching it does not choose the point", async () => {
+    render(wrap());
+    const link = await screen.findByTestId("recogida-punto-mapa-p2");
+    await waitFor(() => expect(screen.getByTestId("recogida-punto-p1").querySelector("input")).toBeChecked());
+
+    expect(screen.getByTestId("recogida-punto-p2").contains(link)).toBe(false);
+    expect(screen.getByTestId("recogida-punto-tarjeta-p2").contains(link)).toBe(true);
+    link.addEventListener("click", (e) => e.preventDefault()); // jsdom no navega; el clic solo no debe elegir el punto
+    await userEvent.click(link);
+
+    expect(screen.getByTestId("recogida-punto-p1").querySelector("input")).toBeChecked();
+    expect(screen.getByTestId("recogida-punto-p2").querySelector("input")).not.toBeChecked();
+    expect(api.getPickupHours).not.toHaveBeenCalledWith("p2");
+  });
+});
+
+describe("StorePickupStep — «Ver en el mapa» solo con números válidos (TIE-08)", () => {
+  it("a point whose coordinates are missing, NaN-like or out of range never gets a link (no «undefined,undefined»)", async () => {
+    api.getPublicPickupPoints.mockResolvedValue([
+      { id: "q1", name: "Sin campos", address: "Calle 1" },
+      { id: "q2", name: "Fuera de rango", address: "Calle 2", latitude: 120, longitude: -69.9 },
+      { id: "q3", name: "Con ubicación", address: "Calle 3", latitude: 18.5, longitude: -69.9 },
+    ]);
+    render(wrap());
+
+    await screen.findByTestId("recogida-punto-q3");
+    expect(screen.getByTestId("recogida-punto-mapa-q3")).toHaveAttribute("href", "https://www.google.com/maps/search/?api=1&query=18.5,-69.9");
+    expect(screen.queryByTestId("recogida-punto-mapa-q1")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("recogida-punto-mapa-q2")).not.toBeInTheDocument();
+    expect(document.querySelectorAll("a[href*='undefined'], a[href*='NaN']")).toHaveLength(0);
   });
 });

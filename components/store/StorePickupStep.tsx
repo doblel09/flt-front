@@ -11,6 +11,7 @@ import { ApiError, createStoreOrder, getPublicPickupPoints, getTransferAccounts 
 import type { PublicPickupPointDto, StockShortageDto } from "@/lib/api/types";
 import { clearElectronicsCart, useCart } from "@/lib/cart/cart";
 import { equipmentSubtotal, lineProblem, useCartProducts } from "@/lib/cart/useCartProducts";
+import { pickupMapLink } from "@/lib/pickup/mapLink";
 import { usePickupHours } from "@/lib/pickup/usePickupHours";
 import { useRepairDraft } from "@/lib/repair/draft";
 import { contactErrors } from "@/lib/repair/validation";
@@ -174,16 +175,41 @@ export function StorePickupStep() {
             Por ahora no hay puntos de recogida con horas disponibles. Vuelve más tarde o escríbenos por WhatsApp.
           </p>
         ) : (
-          points.points.map((p) => (
-            <label key={p.id} data-testid={`recogida-punto-${p.id}`} className={`flex min-h-[60px] cursor-pointer items-center gap-3 rounded-lg border bg-white px-4 py-2 ${pointId === p.id ? "border-2 border-azul" : "border-borde-campo"}`}>
-              <input type="radio" name="recogida-punto" checked={pointId === p.id} onChange={() => choosePoint(p.id)} className="size-[18px] radio-flt" />
-              <span className="min-w-0">
-                <strong className="block break-words font-semibold">{p.name}</strong>
-                <span className="block break-words text-[15px] text-gris">{p.address}</span>
-              </span>
-            </label>
-          ))
+          points.points.map((p) => {
+            const mapLink = pickupMapLink(p.latitude, p.longitude);
+            return (
+            <div key={p.id} data-testid={`recogida-punto-tarjeta-${p.id}`} className={`flex flex-col rounded-lg border bg-white px-4 py-2 ${pointId === p.id ? "border-2 border-azul" : "border-borde-campo"}`}>
+              <label data-testid={`recogida-punto-${p.id}`} className="flex min-h-[60px] cursor-pointer items-center gap-3">
+                <input type="radio" name="recogida-punto" checked={pointId === p.id} onChange={() => choosePoint(p.id)} className="size-[18px] radio-flt" />
+                <span className="min-w-0">
+                  <strong className="block break-words font-semibold">{p.name}</strong>
+                  <span className="block break-words text-[15px] text-gris">{p.address}</span>
+                </span>
+              </label>
+              {mapLink ? (
+                <a
+                  data-testid={`recogida-punto-mapa-${p.id}`}
+                  href={mapLink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mb-1.5 ml-[30px] inline-flex min-h-11 items-center gap-2 self-start rounded-md border border-azul bg-white px-4 font-semibold text-azul hover:bg-azul-claro focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-azul"
+                >
+                  <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z" />
+                    <circle cx="12" cy="9.5" r="2.5" />
+                  </svg>
+                  Ver en el mapa
+                  <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
+                  </svg>
+                  <span className="sr-only"> (se abre en otra pestaña)</span>
+                </a>
+              ) : null}
+            </div>
+            );
+          })
         )}
+        {points.kind === "ready" && points.points.some((p) => pickupMapLink(p.latitude, p.longitude) !== null) ? <p className="mt-2 text-gris">Mira dónde queda cada punto antes de elegirlo.</p> : null}
       </fieldset>
 
       <PickupHoursPicker

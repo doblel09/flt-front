@@ -2,6 +2,10 @@ import type { Page } from "@playwright/test";
 
 const API_URL = process.env.E2E_API_URL ?? "http://localhost:5080";
 
+/** La ubicación ficticia de los puntos que se crean por la API (el enlace «Ver en el mapa» de la compra las usa). */
+export const POINT_LATITUDE = 18.4861;
+export const POINT_LONGITUDE = -69.8312;
+
 /**
  * Prepara lo que la compra de electrónicos necesita (puntos de recogida con horas) por la API del panel, con la sesión que ya tiene el
  * navegador, y lee lo que el cliente nunca ve (la existencia exacta, el estado HTTP de una orden del panel). La pantalla del cliente y
@@ -12,7 +16,8 @@ export class StoreSetupApiPage {
 
   /** Crea un punto activo y publica horas enteras de `from` a `to` en el día número `dayIndex` (0 = hoy) de los próximos 14. Devuelve el id y la fecha. */
   async createPointWithHours(name: string, address: string, capacity: number, dayIndex: number, from: string, to: string): Promise<{ id: string; date: string }> {
-    const created = await this.page.request.post(`${API_URL}/v1/panel/pickup-points`, { data: { name, address, hourlyCapacity: capacity } });
+    // TIE-08: la ubicación es obligatoria; estas coordenadas ficticias quedan en Santo Domingo Este.
+    const created = await this.page.request.post(`${API_URL}/v1/panel/pickup-points`, { data: { name, address, hourlyCapacity: capacity, latitude: POINT_LATITUDE, longitude: POINT_LONGITUDE } });
     if (!created.ok()) throw new Error(`No se pudo crear el punto: ${created.status()}`);
     const { id } = (await created.json()) as { id: string };
     const calendar = await this.page.request.get(`${API_URL}/v1/panel/pickup-points/${id}/availability`);

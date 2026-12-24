@@ -10,6 +10,8 @@ const suffix = Date.now().toString(36);
 const POINT = `Punto de prueba ${suffix}`;
 const OTHER = `Segundo punto ${suffix}`;
 const ADDRESS = "Calle Ficticia 123, Santo Domingo Este";
+// Lo que marcó el administrador en el mapa (lo comparte la prueba del vendedor, que lee la lista pública).
+let marked = "";
 
 test.describe("Puntos de recogida (TIE-01, DIS-03)", () => {
   test("el administrador crea un punto, la pantalla valida los campos y el punto sin horas no se ofrece al cliente", async ({
@@ -32,7 +34,21 @@ test.describe("Puntos de recogida (TIE-01, DIS-03)", () => {
     await expect(points.notice).toHaveCount(0);
     expect(await points.overflowsHorizontally()).toBe(false);
 
+    // TIE-08: sin ubicación no guarda y lo dice con un aviso junto al mapa.
+    await expect(points.locationError).toBeVisible();
+    await expect(points.mapCoordinates).toHaveCount(0);
+
     await points.fill({ name: POINT, address: ADDRESS, capacity: "2" });
+    await points.save.click();
+    await expect(points.locationError).toContainText("Falta la ubicación. Marca el punto en el mapa.");
+    await expect(points.notice).toHaveCount(0);
+    expect(await points.overflowsHorizontally()).toBe(false);
+
+    // El administrador marca el punto tocando el mapa: la ubicación se llena y ya guarda.
+    await points.markOnMap();
+    await expect(points.locationError).toHaveCount(0);
+    marked = await points.markedPoint();
+    await expect(points.mapCoordinates).toContainText("Ubicación: ");
     await points.save.click();
     await expect(points.notice).toHaveText("Punto guardado.");
     await expect(points.card(POINT)).toContainText(ADDRESS);
@@ -44,6 +60,7 @@ test.describe("Puntos de recogida (TIE-01, DIS-03)", () => {
     // Un segundo punto, que se desactiva al editarlo.
     await points.add.click();
     await points.fill({ name: OTHER, address: ADDRESS, capacity: "1" });
+    await points.markOnMap({ x: -50, y: -20 });
     await points.save.click();
     await expect(points.card(OTHER)).toBeVisible();
     await points.edit(OTHER).click();
@@ -57,10 +74,24 @@ test.describe("Puntos de recogida (TIE-01, DIS-03)", () => {
     expect(names).not.toContain(POINT);
     expect(names).not.toContain(OTHER);
 
-    // Recargar: siguen ahí.
+    // Recargar: siguen ahí, con la ubicación marcada (no sale «Falta la ubicación»).
     await points.open();
     await points.expectLoaded();
     await expect(points.card(POINT)).toBeVisible();
+    await expect(points.missingLocation(POINT)).toHaveCount(0);
+    await points.edit(POINT).click();
+    await expect(points.map).toHaveAttribute("data-point", marked);
+    await points.cancel.click();
+
+    // A 1280 px el formulario pone el mapa junto a los campos, sin desbordar.
+    await points.resizeTo(1280, 800);
+    await points.add.click();
+    await expect(points.map).toBeVisible();
+    expect(await points.overflowsHorizontally()).toBe(false);
+    await points.markOnMap();
+    await expect(points.mapCoordinates).toContainText("Ubicación: ");
+    await points.cancel.click();
+    await points.resizeTo(360, 740);
   });
 
   test("el vendedor publica horas de un punto, el cliente las ve y el vendedor no administra puntos", async ({
@@ -102,6 +133,8 @@ test.describe("Puntos de recogida (TIE-01, DIS-03)", () => {
     const date = await availability.dateOfDay(3);
     const publicPoint = (await pickupApi.publicPoints()).find((p) => p.name === POINT);
     expect(publicPoint?.address).toBe(ADDRESS);
+    // TIE-08: la lista pública trae la ubicación que marcó el administrador.
+    expect(`${publicPoint?.latitude?.toFixed(6)},${publicPoint?.longitude?.toFixed(6)}`).toBe(marked);
     expect((await pickupApi.publicPoints()).map((p) => p.name)).not.toContain(OTHER);
     const hours = await pickupApi.publicHours(publicPoint!.id);
     expect(hours.days).toHaveLength(14);

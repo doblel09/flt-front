@@ -3,6 +3,7 @@ import { expect, test } from "../fixtures";
 import { StoreCheckoutPage } from "../pages/StoreCheckoutPage";
 import type { StoreContact } from "../pages/StoreCheckoutPage";
 import { ElectronicsShopPage } from "../pages/ElectronicsShopPage";
+import { POINT_LATITUDE, POINT_LONGITUDE } from "../pages/StoreSetupApiPage";
 import { solidPng } from "../support/images";
 
 // E2E-06 (orden de tienda, 025). Crea una cuenta, un punto con horas, productos y órdenes, así que corre con las demás de cierre-*.
@@ -118,6 +119,20 @@ test.describe("Orden de tienda (E2E-06, TIE-02, TIE-05, TIE-07)", () => {
     // Recoge tu orden: sin datos no se envía; con transferencia hay cuentas (la opción existe).
     await expect(checkout.pickupTitle).toBeVisible();
     await expect(checkout.transfer).toBeVisible();
+
+    // TIE-08: «Ver en el mapa» es un enlace a las coordenadas del punto, en otra pestaña; tocarlo no cambia el punto elegido (no se abre Google).
+    const mapLink = checkout.pointMapLink(POINT);
+    await expect(mapLink).toBeVisible();
+    await expect(mapLink).toHaveAttribute("href", `https://www.google.com/maps/search/?api=1&query=${POINT_LATITUDE},${POINT_LONGITUDE}`);
+    await expect(mapLink).toHaveAttribute("target", "_blank");
+    await expect(mapLink).toHaveAttribute("rel", /noopener/);
+    await expect(mapLink).toContainText("Ver en el mapa");
+    expect((await mapLink.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    expect(await checkout.overflowsHorizontally()).toBe(false);
+    await checkout.resizeTo(1280, 800);
+    await expect(mapLink).toBeVisible();
+    expect(await checkout.overflowsHorizontally()).toBe(false);
+    await checkout.resizeTo(MOBILE.width, MOBILE.height);
     await expect(checkout.total).toContainText("RD$18,000");
     await expect(checkout.deadline).toContainText("48 horas");
     expect(await checkout.overflowsHorizontally()).toBe(false);

@@ -37,3 +37,12 @@ body {
     outline-offset: 2px;
   }
 }
+
+/* Mapa de ubicación de los puntos de recogida (TIE-08): botones de zoom de 44 px para el dedo. */
+.flt-zoom-44 .leaflet-bar a.leaflet-control-zoom-in,
+.flt-zoom-44 .leaflet-bar a.leaflet-control-zoom-out {
+  width: 44px;
+  height: 44px;
+  line-height: 44px;
+  font-size: 22px;
+}

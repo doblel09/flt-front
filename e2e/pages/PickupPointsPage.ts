@@ -21,6 +21,9 @@ export class PickupPointsPage {
   readonly addressError: Locator;
   readonly capacityError: Locator;
   readonly noPermission: Locator;
+  readonly map: Locator;
+  readonly mapCoordinates: Locator;
+  readonly locationError: Locator;
 
   constructor(private readonly page: Page) {
     this.menuEntry = page.getByTestId("panel-menu-puntos-recogida");
@@ -40,6 +43,9 @@ export class PickupPointsPage {
     this.addressError = page.getByTestId("puntos-direccion-error");
     this.capacityError = page.getByTestId("puntos-cupo-campo-error");
     this.noPermission = page.getByTestId("panel-sin-permiso");
+    this.map = page.getByTestId("puntos-mapa");
+    this.mapCoordinates = page.getByTestId("puntos-mapa-coordenadas");
+    this.locationError = page.getByTestId("puntos-ubicacion-error");
   }
 
   /** En celular abre el menú de áreas; con la barra lateral no hace nada. */
@@ -85,6 +91,33 @@ export class PickupPointsPage {
     await this.name.fill(values.name);
     await this.address.fill(values.address);
     await this.capacity.fill(values.capacity);
+  }
+
+  /**
+   * Marca el punto tocando el mapa (TIE-08): Leaflet lleva el punto hasta ahí y el pin queda en el centro.
+   * Se toca a un lado del centro para que el punto cambie aunque ya hubiera uno.
+   */
+  async markOnMap(offset: { x: number; y: number } = { x: 40, y: 30 }) {
+    await expect(this.map).toHaveClass(/leaflet-container/); // Leaflet se carga ya montado: antes de eso el toque no hace nada
+    const box = await this.map.boundingBox();
+    if (!box) throw new Error("El mapa no está visible.");
+    const before = await this.map.getAttribute("data-point");
+    await this.map.click({ position: { x: box.width / 2 + offset.x, y: box.height / 2 + offset.y } });
+    await expect(this.map).not.toHaveAttribute("data-point", before ?? "");
+    await expect(this.map).not.toHaveAttribute("data-point", "");
+  }
+
+  /** Lo que queda marcado, como «lat,lng», o vacío si falta. */
+  async markedPoint(): Promise<string> {
+    return (await this.map.getAttribute("data-point")) ?? "";
+  }
+
+  missingLocation(name: string): Locator {
+    return this.card(name).locator('[data-testid^="puntos-sin-ubicacion-"]');
+  }
+
+  async resizeTo(width: number, height: number) {
+    await this.page.setViewportSize({ width, height });
   }
 
   async overflowsHorizontally() {

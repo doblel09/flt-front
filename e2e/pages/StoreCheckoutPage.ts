@@ -116,7 +116,21 @@ export class StoreCheckoutPage {
 
   /** El mismo punto de recogida (el nombre incluye su dirección en la tarjeta). */
   pointOption(name: string): Locator {
-    return this.page.locator("[data-testid^='recogida-punto-']").filter({ visible: true }).filter({ hasText: name });
+    return this.pointCard(name).locator("label");
+  }
+
+  /** La tarjeta del punto: su opción de radio y, si tiene ubicación, «Ver en el mapa» (TIE-08). */
+  pointCard(name: string): Locator {
+    return this.page.locator("[data-testid^='recogida-punto-tarjeta-']").filter({ visible: true }).filter({ hasText: name });
+  }
+
+  /** «Ver en el mapa» de un punto (TIE-08): un enlace a Google Maps que no se abre en la prueba. */
+  pointMapLink(name: string): Locator {
+    return this.pointCard(name).locator("[data-testid^='recogida-punto-mapa-']");
+  }
+
+  async resizeTo(width: number, height: number) {
+    await this.page.setViewportSize({ width, height });
   }
 
   async choosePoint(name: string) {
