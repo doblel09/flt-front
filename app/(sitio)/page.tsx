@@ -37,7 +37,7 @@ export default function HomePage() {
         <div className="relative mx-auto flex max-w-[1200px] flex-wrap items-center gap-12 px-6 py-12 md:py-[72px]">
           <div className="min-w-0 flex-[1_1_480px]">
             <h1 data-testid="inicio-titulo" className="max-w-[13em] text-balance font-titulo text-4xl font-extrabold leading-[1.08] md:text-[56px]">
-              Sabe quién llega antes de abrir
+              ¿Sabes quién llega antes de abrir?
             </h1>
             <p className="mt-5 max-w-[30em] text-[19px] text-azul-claro">Instalamos y reparamos intercomunicadores y control de acceso en casas, apartamentos y edificios.</p>
             <div className="mt-8 flex flex-wrap gap-3.5">
@@ -48,7 +48,7 @@ export default function HomePage() {
                 Reparar mi equipo
               </Link>
             </div>
-            <p className="mt-7 text-[15px] text-borde">Eliges la fecha y la hora. Ves el cobro de la visita antes de enviar.</p>
+            <p className="mt-7 text-[15px] text-borde">Tienes problemas con tu intercomunicador/control de acceso? Necesitas una evaluación. Eliges la fecha y la hora y nosotros nos encargamos.</p>
           </div>
           <div className="flex flex-[1_1_320px] justify-center">
             <IntercomIllustration />
@@ -61,7 +61,7 @@ export default function HomePage() {
         <section className="flex flex-wrap items-start gap-x-16 gap-y-8">
           <div className="flex-[1_1_340px]">
             <h2 className="font-titulo text-[28px] font-bold leading-tight md:text-[32px]">¿Tu intercom dejó de funcionar?</h2>
-            <p className="mb-6 mt-3 max-w-[28em] text-gris">Un técnico lo evalúa en tu casa, apartamento o edificio. Si apruebas la reparación, descontamos el costo de la evaluación.</p>
+            <p className="mb-6 mt-3 max-w-[28em] text-gris">Un técnico lo evalúa en tu casa, apartamento o edificio. Si decides proceder con la reparación luego de una cotización, descontamos el costo de la evaluación.</p>
             <Link data-testid="inicio-evaluacion" href="/reparar" className="inline-block rounded-md bg-azul px-[26px] py-4 font-semibold text-white hover:bg-azul-oscuro">
               Solicitar una evaluación
             </Link>

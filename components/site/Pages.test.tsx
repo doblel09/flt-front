@@ -26,7 +26,7 @@ describe("Inicio", () => {
     getProducts.mockResolvedValue([]);
     renderWithBusiness(<HomePage />);
 
-    expect(screen.getByTestId("inicio-titulo")).toHaveTextContent("Sabe quién llega antes de abrir");
+    expect(screen.getByTestId("inicio-titulo")).toHaveTextContent("¿Sabes quién llega antes de abrir?");
     expect(screen.getByTestId("inicio-reparar")).toHaveAttribute("href", "/reparar");
     expect(screen.getByTestId("inicio-evaluacion")).toHaveAttribute("href", "/reparar");
     expect(screen.getByTestId("inicio-comprar")).toHaveAttribute("href", "/equipos");

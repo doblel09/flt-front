@@ -55,7 +55,7 @@ export function ConfirmStep() {
         <p className="text-gris">
           {created.appointment ? "Tu cita está pendiente. Te escribiremos cuando la aprobemos." : "Tu solicitud está pendiente. Te escribiremos para coordinar la visita."} Te mandamos los detalles a {draft.email.trim() || "tu correo"}.
         </p>
-        {created.total !== null ? <p data-testid="confirmar-listo-total" className="text-gris">Pagas al recibir la visita: <strong>{pesos(created.total)}</strong></p> : null}
+        {created.total !== null ? <p data-testid="confirmar-listo-total" className="text-gris">Pagas después de recibir la visita: <strong>{pesos(created.total)}</strong></p> : null}
       </section>
     );
 
@@ -128,7 +128,9 @@ export function ConfirmStep() {
         </div>
       </section>
 
-      <PaymentChoice legend="Pagas al recibir la visita" value={draft.paymentMethod} onChange={(paymentMethod) => update({ paymentMethod })} />
+      <p data-testid="confirmar-descuento" className="text-gris">Si decides proceder con la reparación luego de una cotización, este monto se descuenta.</p>
+
+      <PaymentChoice legend="Pagas después de recibir la visita" value={draft.paymentMethod} onChange={(paymentMethod) => update({ paymentMethod })} />
 
       <TermsAccept checked={draft.acceptedTerms} error={errors.acceptedTerms} onChange={(acceptedTerms) => { update({ acceptedTerms }); setErrors((c) => ({ ...c, acceptedTerms: undefined })); }} />
 

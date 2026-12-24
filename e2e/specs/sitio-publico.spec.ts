@@ -6,7 +6,7 @@ test.use({ viewport: { width: 360, height: 740 } });
 test.describe("Sitio público", () => {
   test("el menú del celular abre, navega y muestra el carrito (E2E-16)", async ({ site }) => {
     await site.open("/");
-    await expect(site.homeTitle).toContainText("Sabe quién llega antes de abrir");
+    await expect(site.homeTitle).toContainText("¿Sabes quién llega antes de abrir?");
     expect(await site.overflowsHorizontally()).toBe(false);
 
     await expect(site.cart).toBeVisible();

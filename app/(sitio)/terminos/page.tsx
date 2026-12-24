@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Términos y uso de tus datos · FLT 
 const DATA: [string, string][] = [
   ["Nombre, celular y correo", "Confirmar tu orden, coordinar la visita y enviarte la factura."],
   ["Dirección, ciudad y referencias", "Llegar al lugar de la visita."],
-  ["Ubicación en el mapa", "Calcular la distancia, el cobro y las horas disponibles."],
+  ["Ubicación en el mapa", "Calcular la distancia, el cobro de la reparación y las horas disponibles."],
   ["Síntomas y fotos del equipo", "Preparar la evaluación antes de llegar."],
   ["Comprobante de pago", "Verificar tu transferencia."],
 ];
@@ -14,7 +14,7 @@ const DATA: [string, string][] = [
 const CONDITIONS = [
   "Toda cita queda pendiente hasta que la aprobemos.",
   "Puedes cancelar hasta 6 horas antes de la cita.",
-  "La evaluación se paga al recibir la visita y se descuenta si apruebas la reparación.",
+  "La evaluación se paga después de recibir la visita y se descuenta si decides proceder con la reparación luego de una cotización.",
   "Las instalaciones requieren un pago inicial acordado contigo; el resto se paga contra entrega.",
   "Si no recoges un electrónico, la orden se cancela 48 horas después de la hora elegida.",
   "La garantía de cada servicio aparece en tu factura.",

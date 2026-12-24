@@ -55,6 +55,12 @@ describe("ConfirmStep", () => {
     expect(screen.getByTestId("confirmar-pago-Cash")).toBeChecked();
   });
 
+  it("says the fee is paid after the visit and is discounted if they go ahead with the repair", async () => {
+    renderStep();
+    expect(await screen.findByText("Pagas después de recibir la visita")).toBeInTheDocument();
+    expect(screen.getByTestId("confirmar-descuento")).toHaveTextContent("Si decides proceder con la reparación luego de una cotización, este monto se descuenta.");
+  });
+
   it("SEG-06: the terms box starts unchecked and has a link to how data is used", async () => {
     renderStep();
     expect(await screen.findByTestId("confirmar-terminos")).not.toBeChecked();

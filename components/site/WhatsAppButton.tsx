@@ -32,10 +32,10 @@ export function WhatsAppButton({ subject }: { subject?: string }) {
         target="_blank"
         rel="noopener noreferrer"
         aria-label="Escribir por WhatsApp"
-        className="pointer-events-auto flex size-[52px] items-center justify-center gap-2.5 rounded-full border border-[#C3CDE0] bg-white text-sm font-medium text-azul-oscuro shadow-md hover:bg-azul-claro focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-azul md:h-[50px] md:w-auto md:px-5 md:pl-4"
+        className="pointer-events-auto flex h-[50px] items-center justify-center gap-2.5 rounded-full border border-[#C3CDE0] bg-white text-sm font-medium text-azul-oscuro shadow-md hover:bg-azul-claro focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-azul px-5 pl-4"
       >
         <WhatsAppIcon />
-        <span className="hidden md:inline">Escribir por WhatsApp</span>
+        <span>Escribir por WhatsApp</span>
       </a>
     </div>
   );
