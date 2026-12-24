@@ -108,6 +108,9 @@ test.describe("Solicitud de reparación (E2E-01, E2E-02, E2E-04, E2E-20)", () =>
     await confirm.send.click();
     await expect(confirm.orderNumber).toHaveText(/^Orden \d{4}$/);
     await expect(confirm.done).toContainText("Tu cita está pendiente");
+    await expect(confirm.doneContact).toContainText(contact.email);
+    await expect(confirm.copyLink).toHaveText("Copiar enlace");
+    const shownLink = ((await confirm.orderLink.textContent()) ?? "").trim();
 
     // Los correos de la solicitud (REP-01): llegan al cliente.
     const text = await mailbox.waitForEmail(contact.email, "Recibimos tu solicitud");
@@ -118,6 +121,7 @@ test.describe("Solicitud de reparación (E2E-01, E2E-02, E2E-04, E2E-20)", () =>
     // E2E de seguimiento (013): el enlace del correo abre la orden, sin notas internas ni datos privados; uno inventado no.
     const link = text.match(/https?:\/\/\S+\/mi-orden\/[A-Za-z0-9_-]+/)?.[0];
     expect(link).toBeDefined();
+    expect(shownLink.split("/mi-orden/")[1]).toBe(link!.split("/mi-orden/")[1]); // el enlace de la pantalla es el del correo
     await tracking.open(link!);
     await tracking.expectLoaded();
     await expect(tracking.number).toHaveText(/^Orden \d{4}$/);
@@ -132,5 +136,67 @@ test.describe("Solicitud de reparación (E2E-01, E2E-02, E2E-04, E2E-20)", () =>
 
     await tracking.open("/mi-orden/enlace-que-no-existe");
     await expect(tracking.notFound).toContainText("No encontramos esa orden");
+  });
+
+  test("REP-08: sin correo se envía igual, se ve el enlace de la orden, se copia 4 segundos y no llega correo al cliente", async ({
+    repairEquipmentPage: equipment,
+    visitLocationPage: location,
+    appointmentPage: appointment,
+    repairConfirmPage: confirm,
+    orderTrackingPage: tracking,
+    mailbox,
+    context,
+  }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await equipment.open();
+    await equipment.fill({ brand: "Kocom", model: "KS-200", symptoms: ["NoRing"], property: "House" });
+    await equipment.continueButton.click();
+    await expect(location.step).toContainText("Paso 2 de 4");
+    await expect(location.map).toBeVisible();
+    await location.fillAddress("Calle de Prueba 2, Los Mameyes", "Santo Domingo Este");
+    await location.moveMap("ArrowLeft", 1);
+    await location.continueButton.click();
+    await appointment.expectOpen();
+    const hours = await appointment.hourTimes();
+    await appointment.hour(hours[hours.length - 2]).click();
+    await appointment.continueButton.click();
+
+    // Paso 4: celular con WhatsApp, correo opcional con su recomendación; un correo mal escrito se avisa y la ayuda sigue.
+    await confirm.expectOpen();
+    await expect(confirm.phone).toHaveAccessibleName("Celular con WhatsApp");
+    await expect(confirm.email).toHaveAccessibleName("Correo (opcional)");
+    await expect(confirm.emailHelp).toContainText("Si no lo pones, te escribimos por WhatsApp.");
+    await confirm.fillContact({ name: "Luis Gómez", phone: "809-555-0177" });
+    await confirm.email.fill("luis@correo");
+    await confirm.terms.check();
+    await confirm.send.click();
+    await expect(confirm.emailError).toBeVisible();
+    await expect(confirm.emailHelp).toBeVisible();
+    await expect(confirm.done).toHaveCount(0);
+
+    await confirm.email.fill("");
+    await confirm.send.click();
+    await expect(confirm.orderNumber).toHaveText(/^Orden \d{4}$/);
+    const number = ((await confirm.orderNumber.textContent()) ?? "").replace("Orden ", "").trim();
+    await expect(confirm.doneContact).toContainText("Te escribiremos por WhatsApp al número 809 555 0177");
+    await expect(confirm.orderLink).toContainText("/mi-orden/");
+    expect(await confirm.overflowsHorizontally()).toBe(false);
+
+    // Copiar: dice «Enlace copiado» y a los 4 segundos vuelve a «Copiar enlace».
+    const shownLink = ((await confirm.orderLink.textContent()) ?? "").trim();
+    await confirm.copyLink.click();
+    await expect(confirm.copyLink).toHaveText("Enlace copiado");
+    await expect(confirm.copyStatus).toContainText("Copiado.");
+    expect(await confirm.clipboardText()).toBe(shownLink);
+    await expect(confirm.copyLink).toHaveText("Copiar enlace", { timeout: 6_000 });
+
+    // No llega el correo de «recibimos tu solicitud» a nadie; sí el aviso al técnico.
+    await mailbox.waitForSubject(`Nueva solicitud ${number}`);
+    expect(await mailbox.countWithSubject("Recibimos tu solicitud", number)).toBe(0);
+
+    // «Ver mi orden» abre el seguimiento con el mismo número.
+    await confirm.viewOrder.click();
+    await tracking.expectLoaded();
+    await expect(tracking.number).toHaveText(`Orden ${number}`);
   });
 });

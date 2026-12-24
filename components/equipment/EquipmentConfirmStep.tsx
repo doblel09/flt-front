@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { ContactFields, PaymentChoice, SummaryRow, TermsAccept } from "@/components/repair/ConfirmParts";
+import { ContactNote, OrderLinkBox } from "@/components/repair/OrderLinkBox";
 import { Button } from "@/components/ui/Button";
 import { ErrorMessage } from "@/components/ui/ErrorMessage";
 import { ApiError, createEquipmentOrder } from "@/lib/api/client";
@@ -42,30 +43,32 @@ export function EquipmentConfirmStep() {
   const [errors, setErrors] = useState<ContactErrors>({});
   const [failure, setFailure] = useState<Failure | null>(null);
   const [sending, setSending] = useState(false);
-  const [created, setCreated] = useState<OrderCreatedDto | null>(null);
+  const [created, setCreated] = useState<{ order: OrderCreatedDto; phone: string; email: string | null } | null>(null);
 
   if (!ready) return null;
 
-  if (created)
+  if (created) {
+    const { order, phone, email } = created;
     return (
       <section data-testid="confirmar-listo" className="flex flex-col gap-4 rounded-xl border border-borde bg-white p-6">
         <h1 className="font-titulo text-3xl font-bold text-azul-oscuro">Recibimos tu pedido</h1>
         <p data-testid="confirmar-orden" className="text-xl font-bold text-azul-oscuro">
-          Orden {created.number}
+          Orden {order.number}
         </p>
-        <p className="text-gris">
-          {created.appointment ? "Tu cita de instalación está pendiente. Te escribiremos cuando la aprobemos." : "Tu pedido está pendiente. Te escribiremos para coordinar la instalación."} Te mandamos los detalles a {draft.email.trim() || "tu correo"}.
-        </p>
-        {created.total !== null ? (
+        <p className="text-gris">{order.appointment ? "Tu cita de instalación está pendiente. Te escribiremos cuando la aprobemos." : "Tu pedido está pendiente. Te escribiremos para coordinar la instalación."}</p>
+        <ContactNote prefix="confirmar" email={email} phone={phone} />
+        {order.total !== null ? (
           <p data-testid="confirmar-listo-total" className="text-gris">
-            Total del pedido: <strong>{pesos(created.total)}</strong>. Después de aprobarlo acordamos contigo un pago inicial.
+            Total del pedido: <strong>{pesos(order.total)}</strong>. Después de aprobarlo acordamos contigo un pago inicial.
           </p>
         ) : null}
-        <Link data-testid="confirmar-ver-orden" href={`/mi-orden/${created.trackingCode}`} className="font-semibold text-azul underline">
+        <OrderLinkBox prefix="confirmar" trackingCode={order.trackingCode} />
+        <Link data-testid="confirmar-listo-ver-orden" href={`/mi-orden/${order.trackingCode}`} className="flex min-h-12 items-center justify-center rounded-md border border-azul bg-white font-semibold text-azul">
           Ver mi orden
         </Link>
       </section>
     );
+  }
 
   if (lines.length === 0)
     return (
@@ -109,7 +112,7 @@ export function EquipmentConfirmStep() {
       holdId: hold?.id ?? null,
       name: draft.name.trim(),
       phone: draft.phone.trim(),
-      email: draft.email.trim(),
+      ...(draft.email.trim() ? { email: draft.email.trim() } : {}),
       paymentMethod: draft.paymentMethod,
       acceptedTerms: draft.acceptedTerms,
       items: lines.map((l) => ({ productId: l.id, quantity: l.quantity })),
@@ -120,7 +123,7 @@ export function EquipmentConfirmStep() {
       const order = await createEquipmentOrder(body);
       clearCart();
       clear();
-      setCreated(order);
+      setCreated({ order, phone: draft.phone, email: draft.email.trim() || null });
     } catch (e) {
       setFailure(describe(e));
     } finally {

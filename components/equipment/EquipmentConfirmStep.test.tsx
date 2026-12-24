@@ -98,7 +98,45 @@ describe("EquipmentConfirmStep — Revisa y envía (EQU-03)", () => {
     expect(await screen.findByTestId("confirmar-orden")).toHaveTextContent("Orden 0007");
     expect(screen.getByTestId("confirmar-listo-total")).toHaveTextContent("RD$13,420");
     expect(screen.getByTestId("confirmar-listo")).toHaveTextContent("Tu cita de instalación está pendiente");
-    expect(screen.getByTestId("confirmar-ver-orden")).toHaveAttribute("href", "/mi-orden/codigo-privado");
+    expect(screen.getByTestId("confirmar-listo-ver-orden")).toHaveAttribute("href", "/mi-orden/codigo-privado");
+    expect(screen.getByTestId("confirmar-listo-contacto")).toHaveTextContent("Te mandamos los detalles a ana@correo.com.");
+    expect(screen.getByTestId("confirmar-listo-enlace")).toHaveTextContent("Guarda este enlace para ver tu orden");
+  });
+
+  it("REP-08: the phone is «Celular con WhatsApp» and the email is optional with the recommendation", async () => {
+    renderStep();
+
+    expect(await screen.findByLabelText("Celular con WhatsApp")).toBe(screen.getByTestId("confirmar-celular"));
+    expect(screen.getByLabelText("Correo (opcional)")).toBe(screen.getByTestId("confirmar-correo"));
+    expect(screen.getByTestId("confirmar-correo-ayuda")).toHaveTextContent("Recomendado: te avisamos por aquí de cada cambio de tu orden. Si no lo pones, te escribimos por WhatsApp.");
+  });
+
+  it("REP-08: without an email it sends without the field, shows the link of the order and the WhatsApp note", async () => {
+    renderStep();
+    await userEvent.type(await screen.findByTestId("confirmar-nombre"), "Ana Pérez");
+    await userEvent.type(screen.getByTestId("confirmar-celular"), "809 555 0100");
+    await userEvent.click(screen.getByTestId("confirmar-terminos"));
+    await userEvent.click(screen.getByTestId("confirmar-enviar"));
+
+    expect(await screen.findByTestId("confirmar-listo")).toBeInTheDocument();
+    expect(screen.queryByTestId("confirmar-correo-error")).not.toBeInTheDocument();
+    expect(api.createEquipmentOrder.mock.calls[0][0]).not.toHaveProperty("email");
+    expect(screen.getByTestId("confirmar-listo-contacto")).toHaveTextContent("Te escribiremos por WhatsApp al número 809 555 0100.");
+    expect(screen.getByTestId("confirmar-listo-enlace-url")).toHaveTextContent("/mi-orden/codigo-privado");
+    expect(screen.getByTestId("confirmar-listo-ver-orden")).toHaveAttribute("href", "/mi-orden/codigo-privado");
+  });
+
+  it("REP-08: a badly written email shows its error, keeps the recommendation and does not send", async () => {
+    renderStep();
+    await userEvent.type(await screen.findByTestId("confirmar-nombre"), "Ana Pérez");
+    await userEvent.type(screen.getByTestId("confirmar-celular"), "809 555 0100");
+    await userEvent.type(screen.getByTestId("confirmar-correo"), "ana@");
+    await userEvent.click(screen.getByTestId("confirmar-terminos"));
+    await userEvent.click(screen.getByTestId("confirmar-enviar"));
+
+    expect(screen.getByTestId("confirmar-correo-error")).toBeInTheDocument();
+    expect(screen.getByTestId("confirmar-correo-ayuda")).toBeInTheDocument();
+    expect(api.createEquipmentOrder).not.toHaveBeenCalled();
   });
 
   it("does not send without accepting the terms", async () => {

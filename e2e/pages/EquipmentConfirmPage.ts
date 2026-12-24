@@ -10,7 +10,6 @@ export class EquipmentConfirmPage extends RepairConfirmPage {
   readonly staleHour: Locator;
   readonly staleHourLink: Locator;
   readonly orderTotal: Locator;
-  readonly viewOrder: Locator;
   readonly emptyCart: Locator;
 
   constructor(private readonly confirmPage: Page) {
@@ -22,7 +21,6 @@ export class EquipmentConfirmPage extends RepairConfirmPage {
     this.staleHour = confirmPage.getByTestId("confirmar-hora-vencida");
     this.staleHourLink = confirmPage.getByTestId("confirmar-hora-vencida-enlace");
     this.orderTotal = confirmPage.getByTestId("confirmar-listo-total");
-    this.viewOrder = confirmPage.getByTestId("confirmar-ver-orden");
     this.emptyCart = confirmPage.getByTestId("confirmar-carrito-vacio");
   }
 

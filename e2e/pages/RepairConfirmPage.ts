@@ -19,6 +19,13 @@ export class RepairConfirmPage {
   readonly error: Locator;
   readonly done: Locator;
   readonly orderNumber: Locator;
+  readonly emailHelp: Locator;
+  readonly emailError: Locator;
+  readonly doneContact: Locator;
+  readonly orderLink: Locator;
+  readonly copyLink: Locator;
+  readonly copyStatus: Locator;
+  readonly viewOrder: Locator;
 
   constructor(private readonly page: Page) {
     this.step = page.getByTestId("confirmar-paso");
@@ -37,6 +44,13 @@ export class RepairConfirmPage {
     this.error = page.getByTestId("confirmar-error");
     this.done = page.getByTestId("confirmar-listo");
     this.orderNumber = page.getByTestId("confirmar-orden");
+    this.emailHelp = page.getByTestId("confirmar-correo-ayuda");
+    this.emailError = page.getByTestId("confirmar-correo-error");
+    this.doneContact = page.getByTestId("confirmar-listo-contacto");
+    this.orderLink = page.getByTestId("confirmar-listo-enlace-url");
+    this.copyLink = page.getByTestId("confirmar-listo-copiar");
+    this.copyStatus = page.getByTestId("confirmar-listo-copiado");
+    this.viewOrder = page.getByTestId("confirmar-listo-ver-orden");
   }
 
   async expectOpen() {
@@ -44,10 +58,16 @@ export class RepairConfirmPage {
     await expect(this.summary).toBeVisible();
   }
 
-  async fillContact(contact: { name: string; phone: string; email: string }) {
+  /** El correo es opcional (REP-08): sin él, el campo se deja vacío. */
+  async fillContact(contact: { name: string; phone: string; email?: string }) {
     await this.name.fill(contact.name);
     await this.phone.fill(contact.phone);
-    await this.email.fill(contact.email);
+    if (contact.email) await this.email.fill(contact.email);
+  }
+
+  /** Lo que quedó copiado en el portapapeles (el contexto debe tener el permiso). */
+  async clipboardText() {
+    return this.page.evaluate(() => navigator.clipboard.readText());
   }
 
   async overflowsHorizontally() {

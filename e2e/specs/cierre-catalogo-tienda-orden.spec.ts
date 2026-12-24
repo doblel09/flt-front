@@ -17,11 +17,12 @@ const ADDRESS = "Calle Ficticia 9, Santo Domingo Este";
 const BANK = `Banco Ficticio ${suffix}`;
 const USED = `Laptop usada ${suffix}`;
 const LAST = `Consola única ${suffix}`;
+const NO_EMAIL = `Tableta sin correo ${suffix}`;
 const CONDITION = "Teclado gastado y batería al 70 %";
 const PRICE_USED = 9000;
 const MOBILE = { width: 360, height: 740 };
 
-const contact = (letter: string): StoreContact => ({ name: `Cliente ${letter} de Prueba`, phone: "8095550123", email: `cliente.${suffix}.${letter}@example.com` });
+const contact = (letter: string): Required<StoreContact> => ({ name: `Cliente ${letter} de Prueba`, phone: "8095550123", email: `cliente.${suffix}.${letter}@example.com` });
 
 // Lo que se comparte entre las pruebas (corren en orden).
 const shared = { date: "", numberA: "", numberB: "", numberC: "", linkB: "", orderIdA: "" };
@@ -80,6 +81,12 @@ test.describe("Orden de tienda (E2E-06, TIE-02, TIE-05, TIE-07)", () => {
       photo: { name: "consola.png", mimeType: "image/png", buffer: solidPng(64, 48, [200, 90, 30]) },
     });
     await expect(catalogPanel.stock(LAST)).toHaveText("1");
+    await catalogPanel.createElectronic({
+      name: NO_EMAIL, model: `TS-${suffix}`, category: "Accessory", price: "7000", stock: "1", usage: "New",
+      description: "Tableta ficticia de prueba.", active: true,
+      photo: { name: "tableta.png", mimeType: "image/png", buffer: solidPng(64, 48, [40, 160, 90]) },
+    });
+    await expect(catalogPanel.stock(NO_EMAIL)).toHaveText("1");
   });
 
   test("E2E-06 y TIE-02: el cliente compra un usado con transferencia, ve su condición, elige punto y hora y recibe las cuentas", async ({
@@ -158,6 +165,51 @@ test.describe("Orden de tienda (E2E-06, TIE-02, TIE-05, TIE-07)", () => {
     // El carrito de electrónicos quedó vacío.
     await checkout.openElectronicsCart();
     await expect(checkout.cartEmpty).toBeVisible();
+  });
+
+  test("REP-08: sin correo la orden se envía, muestra el enlace con «Copiar enlace», «Ver mi orden» la abre y no llega correo al cliente", async ({
+    electronicsShop: shop, storeCheckout: checkout, orderTrackingPage: tracking, mailbox, context,
+  }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await addProduct(shop, NO_EMAIL, 1);
+    await checkout.openElectronicsCart();
+    await checkout.cartContinue.click();
+    await expect(checkout.pickupTitle).toBeVisible();
+    await expect(checkout.phone).toHaveAccessibleName("Celular con WhatsApp");
+    await expect(checkout.email).toHaveAccessibleName("Correo (opcional)");
+    await expect(checkout.emailHelp).toContainText("Si no lo pones, te escribimos por WhatsApp.");
+    await checkout.choosePoint(POINT);
+    await checkout.chooseDayAndHour(shared.date, "09:00");
+
+    // Un correo mal escrito se avisa, la ayuda sigue visible y no se envía.
+    await checkout.fillContact({ name: "Cliente N de Prueba", phone: "809-555-0188", email: "cliente@correo" });
+    await checkout.terms.check();
+    await checkout.send.click();
+    await expect(checkout.emailError).toBeVisible();
+    await expect(checkout.emailHelp).toBeVisible();
+    await expect(checkout.confirmation).toHaveCount(0);
+
+    await checkout.email.fill("");
+    await checkout.send.click();
+    await expect(checkout.confirmation).toBeVisible();
+    const number = (await checkout.orderNumber.innerText()).replace("Orden ", "").trim();
+    await expect(checkout.doneContact).toContainText("Te escribiremos por WhatsApp al número 809 555 0188");
+    await expect(checkout.orderLink).toContainText("/mi-orden/");
+    expect(await checkout.overflowsHorizontally()).toBe(false);
+
+    const shownLink = ((await checkout.orderLink.textContent()) ?? "").trim();
+    await checkout.copyLink.click();
+    await expect(checkout.copyLink).toHaveText("Enlace copiado");
+    expect(await checkout.clipboardText()).toBe(shownLink);
+    await expect(checkout.copyLink).toHaveText("Copiar enlace", { timeout: 6_000 });
+
+    await mailbox.waitForSubject(`Nueva orden ${number}`);
+    expect(await mailbox.countWithSubject("Recibimos tu orden", number)).toBe(0);
+
+    await checkout.viewOrder.click();
+    await tracking.expectLoaded();
+    await expect(tracking.number).toContainText(number);
+    await expect(tracking.pickupPoint).toHaveText(POINT);
   });
 
   test("pagar en efectivo no muestra cuentas, y al agotarse el usado ya no se puede ordenar", async ({

@@ -140,6 +140,8 @@ test.describe("Compra de equipos con instalación (E2E-05, EQU-02, EQU-03, EQU-0
     acceptedNumber = ((await confirm.orderNumber.textContent()) ?? "").replace("Orden ", "");
     await expect(confirm.done).toContainText("Tu cita de instalación está pendiente");
     await expect(confirm.orderTotal).toContainText(pesosText(PRICE * 2));
+    await expect(confirm.doneContact).toContainText("equipos.cliente@correo.com");
+    await expect(confirm.orderLink).toContainText("/mi-orden/");
     // Enviar vacía el carrito.
     await expect(cart.counter).toHaveText("0");
 
@@ -203,6 +205,47 @@ test.describe("Compra de equipos con instalación (E2E-05, EQU-02, EQU-03, EQU-0
     await panel.rowByNumber(number).first().click();
     await panel.reject.click();
     await panel.rejectReason.fill("Prueba de existencia");
+    await panel.rejectConfirm.click();
+    await expect(panel.status).toHaveText("Cancelada");
+    expect(await productsApi.stockOf("Intercom", productId)).toBe(STOCK - 2);
+  });
+
+  test("REP-08: sin correo la orden de equipos se envía, muestra el enlace y «Ver mi orden» la abre; no llega correo al cliente", async ({
+    catalog, equipmentCartPage: cart, visitLocationPage: location, appointmentPage: appointment, equipmentConfirmPage: confirm,
+    orderTrackingPage: tracking, signInAs, ordersPanelPage: panel, productsApi, mailbox, context,
+  }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await reachReview({ catalog, equipmentCartPage: cart, visitLocationPage: location, appointmentPage: appointment, equipmentConfirmPage: confirm }, 1, "first");
+    await expect(confirm.phone).toHaveAccessibleName("Celular con WhatsApp");
+    await expect(confirm.email).toHaveAccessibleName("Correo (opcional)");
+    await expect(confirm.emailHelp).toContainText("Recomendado:");
+    await confirm.fillContact({ name: "Pedro Sosa", phone: "8095550133" });
+    await confirm.terms.check();
+    await confirm.send.click();
+
+    await expect(confirm.orderNumber).toHaveText(/^Orden \d{4}$/);
+    const number = ((await confirm.orderNumber.textContent()) ?? "").replace("Orden ", "").trim();
+    await expect(confirm.doneContact).toContainText("Te escribiremos por WhatsApp al número 809 555 0133");
+    const shownLink = ((await confirm.orderLink.textContent()) ?? "").trim();
+    await confirm.copyLink.click();
+    await expect(confirm.copyLink).toHaveText("Enlace copiado");
+    expect(await confirm.clipboardText()).toBe(shownLink);
+    await expect(confirm.copyLink).toHaveText("Copiar enlace", { timeout: 6_000 });
+    expect(await confirm.overflowsHorizontally()).toBe(false);
+
+    await mailbox.waitForSubject(`Nueva solicitud ${number}`);
+    expect(await mailbox.countWithSubject("Recibimos tu solicitud", number)).toBe(0);
+
+    await confirm.viewOrder.click();
+    await tracking.expectLoaded();
+    await expect(tracking.number).toHaveText(`Orden ${number}`);
+
+    // Se rechaza para devolver la existencia y dejar libre la hora.
+    await signInAs("administrator");
+    await panel.openList();
+    await panel.rowByNumber(number).first().click();
+    await panel.reject.click();
+    await panel.rejectReason.fill("Prueba sin correo");
     await panel.rejectConfirm.click();
     await expect(panel.status).toHaveText("Cancelada");
     expect(await productsApi.stockOf("Intercom", productId)).toBe(STOCK - 2);

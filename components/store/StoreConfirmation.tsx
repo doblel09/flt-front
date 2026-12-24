@@ -7,7 +7,8 @@ import { timeLabel } from "@/lib/availability/blocks";
 import { momentText } from "@/lib/tracking/moment";
 import { readStoreResult } from "@/lib/store/result";
 import { pesos } from "@/lib/visits/money";
-import type { StoreOrderCreatedDto } from "@/lib/api/types";
+import type { StoreResult } from "@/lib/store/result";
+import { ContactNote, OrderLinkBox } from "@/components/repair/OrderLinkBox";
 import { TransferAccountsList } from "./TransferAccountsList";
 
 /**
@@ -15,7 +16,7 @@ import { TransferAccountsList } from "./TransferAccountsList";
  * Lee la orden que dejó la pantalla anterior; sin ella no hay nada que confirmar.
  */
 export function StoreConfirmation() {
-  const [order, setOrder] = useState<StoreOrderCreatedDto | null | undefined>(undefined);
+  const [order, setOrder] = useState<StoreResult | null | undefined>(undefined);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- sessionStorage solo existe en el navegador
@@ -71,7 +72,9 @@ export function StoreConfirmation() {
       <p data-testid="confirmacion-plazo" className="text-ocre">
         Si no la recoges, la orden se cancela el {momentText(order.releaseAt).toLowerCase()}, 48 horas después de la hora elegida.
       </p>
-      <Link data-testid="confirmacion-ver-orden" href={`/mi-orden/${order.trackingCode}`} className="font-semibold text-azul underline">
+      {order.contact ? <ContactNote prefix="confirmacion" email={order.contact.email} phone={order.contact.phone} /> : null}
+      <OrderLinkBox prefix="confirmacion" trackingCode={order.trackingCode} />
+      <Link data-testid="confirmacion-ver-orden" href={`/mi-orden/${order.trackingCode}`} className="flex min-h-12 items-center justify-center rounded-md border border-azul bg-white font-semibold text-azul">
         Ver mi orden
       </Link>
     </section>

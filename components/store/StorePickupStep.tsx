@@ -27,7 +27,7 @@ type Failure = { message: string; shortages?: StockShortageDto[]; cart?: boolean
 const shortageText = (s: StockShortageDto) => (s.available === 0 ? `${s.name}: agotado` : `${s.name}: quedan ${s.available}`);
 
 /**
- * Recoge tu orden (025, diseño recogida): punto, día y hora con cupo, nombre, celular, correo, forma de pago y términos, todo en una pantalla.
+ * Recoge tu orden (025, diseño recogida): punto, día y hora con cupo, nombre, celular con WhatsApp, correo opcional, forma de pago y términos, todo en una pantalla.
  * El servidor vuelve a calcular precios, existencia y cupo. Si algo falla, lo escrito y el carrito se conservan.
  */
 export function StorePickupStep() {
@@ -129,12 +129,12 @@ export function StorePickupStep() {
         start,
         name: draft.name.trim(),
         phone: draft.phone.trim(),
-        email: draft.email.trim(),
+        ...(draft.email.trim() ? { email: draft.email.trim() } : {}),
         paymentMethod: method,
         acceptedTerms: draft.acceptedTerms,
         items: lines.map((l) => ({ productId: l.id, quantity: l.quantity })),
       });
-      saveStoreResult(order);
+      saveStoreResult(order, { phone: draft.phone, email: draft.email.trim() || null });
       setSent(true);
       clearElectronicsCart();
       clear();
@@ -176,7 +176,7 @@ export function StorePickupStep() {
         ) : (
           points.points.map((p) => (
             <label key={p.id} data-testid={`recogida-punto-${p.id}`} className={`flex min-h-[60px] cursor-pointer items-center gap-3 rounded-lg border bg-white px-4 py-2 ${pointId === p.id ? "border-2 border-azul" : "border-borde-campo"}`}>
-              <input type="radio" name="recogida-punto" checked={pointId === p.id} onChange={() => choosePoint(p.id)} className="size-[18px] shrink-0 accent-azul" />
+              <input type="radio" name="recogida-punto" checked={pointId === p.id} onChange={() => choosePoint(p.id)} className="size-[18px] radio-flt" />
               <span className="min-w-0">
                 <strong className="block break-words font-semibold">{p.name}</strong>
                 <span className="block break-words text-[15px] text-gris">{p.address}</span>

@@ -29,6 +29,23 @@ describe("StoreConfirmation", () => {
     expect(screen.getByTestId("confirmacion-ver-orden")).toHaveAttribute("href", "/mi-orden/code-1");
   });
 
+  it("REP-08: shows the private link with «Copiar enlace» and the contact note, with an email", async () => {
+    saveStoreResult(order(), { phone: "8095550100", email: "ana@correo.com" });
+    render(<StoreConfirmation />);
+
+    expect(await screen.findByTestId("confirmacion-listo-enlace")).toHaveTextContent("Guarda este enlace para ver tu orden");
+    expect(screen.getByTestId("confirmacion-listo-enlace-url")).toHaveTextContent("/mi-orden/code-1");
+    expect(screen.getByTestId("confirmacion-listo-copiar")).toHaveTextContent("Copiar enlace");
+    expect(screen.getByTestId("confirmacion-listo-contacto")).toHaveTextContent("Te mandamos los detalles a ana@correo.com.");
+  });
+
+  it("REP-08: without an email says we will write by WhatsApp to the number", async () => {
+    saveStoreResult(order(), { phone: "809 555 0100", email: null });
+    render(<StoreConfirmation />);
+
+    expect(await screen.findByTestId("confirmacion-listo-contacto")).toHaveTextContent("Te escribiremos por WhatsApp al número 809 555 0100.");
+  });
+
   it("TIE-02: with transfer it shows the bank accounts", async () => {
     saveStoreResult(order({ paymentMethod: "Transfer", transferAccounts: { accounts: [{ bank: "Banco Uno", holder: "FLT Technologies", number: "000-111" }, { bank: "Banco Dos", holder: "FLT Technologies", number: "222" }] } }));
     render(<StoreConfirmation />);

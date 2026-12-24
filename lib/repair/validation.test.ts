@@ -24,6 +24,11 @@ describe("contactErrors", () => {
   it("checks name, phone, email and terms", () => {
     expect(Object.keys(contactErrors({ name: "", phone: "555 0100", email: "ana@", acceptedTerms: false }))).toEqual(["name", "phone", "email", "acceptedTerms"]);
   });
+  it("REP-08: the email is optional, but if written it must be valid", () => {
+    expect(contactErrors({ ...contact, email: "" }).email).toBeUndefined();
+    expect(contactErrors({ ...contact, email: "   " }).email).toBeUndefined();
+    expect(contactErrors({ ...contact, email: "ana@correo" }).email).toBeDefined();
+  });
   it("accepts a phone with country code or punctuation", () => {
     expect(contactErrors({ ...contact, phone: "+1 (829) 555-0100" }).phone).toBeUndefined();
     expect(contactErrors({ ...contact, phone: "212 555 0100" }).phone).toBeDefined();

@@ -21,6 +21,19 @@ describe("Field", () => {
     expect(input).toHaveAttribute("aria-describedby", error.id);
   });
 
+  it("with a help text it shows it and describes the field, also when there is an error", () => {
+    const { rerender } = render(<Field testId="login-correo" label="Correo" help="Te avisamos por aquí." />);
+    const input = screen.getByTestId("login-correo");
+    const help = screen.getByTestId("login-correo-ayuda");
+    expect(help).toHaveTextContent("Te avisamos por aquí.");
+    expect(input).toHaveAttribute("aria-describedby", help.id);
+
+    rerender(<Field testId="login-correo" label="Correo" help="Te avisamos por aquí." error="Mal escrito." />);
+    const error = screen.getByTestId("login-correo-error");
+    expect(screen.getByTestId("login-correo-ayuda")).toBeInTheDocument();
+    expect(input.getAttribute("aria-describedby")).toBe(help.id + " " + error.id);
+  });
+
   it("without an error it does not mark the field invalid", () => {
     render(<Field testId="login-correo" label="Correo" />);
     expect(screen.getByTestId("login-correo")).not.toHaveAttribute("aria-invalid", "true");

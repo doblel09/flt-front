@@ -77,7 +77,7 @@ describe("ConfirmStep", () => {
     expect(api.createRepair).not.toHaveBeenCalled();
   });
 
-  it("REP-01: asks for name, phone and email", async () => {
+  it("REP-01 and REP-08: asks for name and phone, but not for the email", async () => {
     renderStep();
     await userEvent.click(await screen.findByTestId("confirmar-terminos"));
 
@@ -85,7 +85,49 @@ describe("ConfirmStep", () => {
 
     expect(screen.getByTestId("confirmar-nombre-error")).toBeInTheDocument();
     expect(screen.getByTestId("confirmar-celular-error")).toBeInTheDocument();
-    expect(screen.getByTestId("confirmar-correo-error")).toBeInTheDocument();
+    expect(screen.queryByTestId("confirmar-correo-error")).not.toBeInTheDocument();
+    expect(api.createRepair).not.toHaveBeenCalled();
+  });
+
+  it("REP-08: the phone is «Celular con WhatsApp» and the email is optional, with the recommendation always visible", async () => {
+    renderStep();
+
+    expect(await screen.findByLabelText("Celular con WhatsApp")).toBe(screen.getByTestId("confirmar-celular"));
+    expect(screen.getByLabelText("Correo (opcional)")).toBe(screen.getByTestId("confirmar-correo"));
+    expect(screen.getByTestId("confirmar-correo-ayuda")).toHaveTextContent("Recomendado: te avisamos por aquí de cada cambio de tu orden. Si no lo pones, te escribimos por WhatsApp.");
+    expect(screen.getByTestId("confirmar-correo")).not.toBeRequired();
+  });
+
+  it("REP-08: without an email it sends without the field and no error, and shows the link with the WhatsApp note", async () => {
+    renderStep();
+    await userEvent.type(await screen.findByTestId("confirmar-nombre"), "Ana Pérez");
+    await userEvent.type(screen.getByTestId("confirmar-celular"), "809-555-0100");
+    await userEvent.click(screen.getByTestId("confirmar-terminos"));
+
+    await userEvent.click(screen.getByTestId("confirmar-enviar"));
+
+    await waitFor(() => expect(screen.getByTestId("confirmar-orden")).toHaveTextContent("Orden 0001"));
+    expect(screen.queryByTestId("confirmar-correo-error")).not.toBeInTheDocument();
+    const body = api.createRepair.mock.calls[0][0] as Record<string, unknown>;
+    expect(body).not.toHaveProperty("email");
+    expect(body).toMatchObject({ name: "Ana Pérez", phone: "809-555-0100" });
+    expect(screen.getByTestId("confirmar-listo-contacto")).toHaveTextContent("Te escribiremos por WhatsApp al número 809 555 0100.");
+    expect(screen.getByTestId("confirmar-listo-enlace-url")).toHaveTextContent("/mi-orden/abc");
+    expect(screen.getByTestId("confirmar-listo-ver-orden")).toHaveAttribute("href", "/mi-orden/abc");
+  });
+
+  it("REP-08: a badly written email shows its error and the recommendation stays visible, and nothing is sent", async () => {
+    renderStep();
+    await userEvent.type(await screen.findByTestId("confirmar-nombre"), "Ana Pérez");
+    await userEvent.type(screen.getByTestId("confirmar-celular"), "809 555 0100");
+    await userEvent.type(screen.getByTestId("confirmar-correo"), "ana@correo");
+    await userEvent.click(screen.getByTestId("confirmar-terminos"));
+
+    await userEvent.click(screen.getByTestId("confirmar-enviar"));
+
+    expect(screen.getByTestId("confirmar-correo-error")).toHaveTextContent("Escribe un correo válido, como nombre@correo.com.");
+    expect(screen.getByTestId("confirmar-correo-ayuda")).toBeInTheDocument();
+    expect(screen.getByTestId("confirmar-correo")).toBeInvalid();
     expect(api.createRepair).not.toHaveBeenCalled();
   });
 
@@ -104,6 +146,9 @@ describe("ConfirmStep", () => {
       name: "Ana Pérez", phone: "809 555 0100", email: "ana@correo.com", paymentMethod: "Transfer", acceptedTerms: true, photoIds: ["p1"],
     });
     expect(window.sessionStorage.getItem("flt-repair-draft")).toBeNull(); // el borrador ya cumplió
+    expect(screen.getByTestId("confirmar-listo-contacto")).toHaveTextContent("Te mandamos los detalles a ana@correo.com.");
+    expect(screen.getByTestId("confirmar-listo-enlace")).toHaveTextContent("Guarda este enlace para ver tu orden");
+    expect(screen.getByTestId("confirmar-listo-copiar")).toHaveTextContent("Copiar enlace");
   });
 
   it("sends «Otra» with the written brand and no brand id", async () => {

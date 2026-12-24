@@ -7,17 +7,19 @@ import type { PaymentMethod } from "@/lib/api/types";
 import type { RepairDraft } from "@/lib/repair/draft";
 import type { ContactErrors } from "@/lib/repair/validation";
 
+const EMAIL_HELP = "Recomendado: te avisamos por aquí de cada cambio de tu orden. Si no lo pones, te escribimos por WhatsApp.";
+
 type Edit = { /** Prefijo de los data-testid: «confirmar» por omisión. */ prefix?: string; draft: RepairDraft; update: (change: Partial<RepairDraft>) => void; errors: ContactErrors; setErrors: Dispatch<SetStateAction<ContactErrors>> };
 
-/** Nombre, celular y correo del último paso. Los comparten la reparación (012) y la compra de equipos (021). */
+/** Nombre, celular con WhatsApp y correo opcional del último paso. Los comparten la reparación (012) y la compra de equipos (021). */
 export function ContactFields({ prefix = "confirmar", draft, update, errors, setErrors }: Edit) {
   return (
     <>
       <Field testId={`${prefix}-nombre`} label="Nombre" placeholder="Nombre y apellido" autoComplete="name" maxLength={100} value={draft.name} error={errors.name}
         onChange={(e) => { update({ name: e.target.value }); setErrors((c) => ({ ...c, name: undefined })); }} />
-      <Field testId={`${prefix}-celular`} label="Celular" placeholder="809 000 0000" type="tel" inputMode="tel" autoComplete="tel" value={draft.phone} error={errors.phone}
+      <Field testId={`${prefix}-celular`} label="Celular con WhatsApp" placeholder="809 000 0000" type="tel" inputMode="tel" autoComplete="tel" value={draft.phone} error={errors.phone}
         onChange={(e) => { update({ phone: e.target.value }); setErrors((c) => ({ ...c, phone: undefined })); }} />
-      <Field testId={`${prefix}-correo`} label="Correo" placeholder="nombre@correo.com" type="email" autoComplete="email" maxLength={254} value={draft.email} error={errors.email}
+      <Field testId={`${prefix}-correo`} label="Correo (opcional)" help={EMAIL_HELP} placeholder="nombre@correo.com" type="email" autoComplete="email" maxLength={254} value={draft.email} error={errors.email}
         onChange={(e) => { update({ email: e.target.value }); setErrors((c) => ({ ...c, email: undefined })); }} />
     </>
   );
@@ -31,7 +33,7 @@ export function PaymentChoice({ legend, value, onChange, prefix = "confirmar", m
       <div className="grid grid-cols-2 gap-3">
         {([["Cash", "Efectivo"], ["Transfer", "Transferencia"]] as [PaymentMethod, string][]).filter(([method]) => methods.includes(method)).map(([method, label]) => (
           <label key={method} className={`flex min-h-[52px] cursor-pointer items-center gap-3 rounded-lg border-2 px-4 ${value === method ? "border-azul bg-azul-claro" : "border-borde bg-white"}`}>
-            <input type="radio" name={`${prefix}-pago`} data-testid={`${prefix}-pago-${method}`} checked={value === method} onChange={() => onChange(method)} className="size-5 accent-azul" />
+            <input type="radio" name={`${prefix}-pago`} data-testid={`${prefix}-pago-${method}`} checked={value === method} onChange={() => onChange(method)} className="size-5 radio-flt" />
             {label}
           </label>
         ))}

@@ -400,7 +400,7 @@ export function OrderDetail({ id }: { id: string }) {
       <Card title="Cliente">
         <Row testId="detalle-cliente-nombre" label="Nombre" value={order.customer.name} />
         <Row testId="detalle-cliente-celular" label="Celular" value={order.customer.phone} />
-        <Row testId="detalle-cliente-correo" label="Correo" value={order.customer.email} />
+        <Row testId="detalle-cliente-correo" label="Correo" value={order.customer.email ?? "Sin correo"} />
         {isStore ? null : <Row testId="detalle-cliente-direccion" label="Dirección" value={`${order.address}, ${order.city}`} />}
         {order.reference && !isStore ? <Row testId="detalle-cliente-referencias" label="Referencias" value={order.reference} /> : null}
         {isStore ? null : <a

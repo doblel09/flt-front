@@ -49,6 +49,23 @@ export class MailboxPage {
     return match[0];
   }
 
+  private async messagesWithSubject(subject: string): Promise<Summary[]> {
+    const response = await this.api.get("/api/v1/search", { params: { query: `subject:"${subject}"` } });
+    return ((await response.json()).messages ?? []) as Summary[];
+  }
+
+  /** Espera un correo con ese asunto, sea para quien sea (por ejemplo el aviso al técnico), sin esperas fijas. */
+  async waitForSubject(subject: string) {
+    await expect.poll(async () => (await this.messagesWithSubject(subject)).length, { message: `No llegó el correo «${subject}».`, timeout: 20_000 }).toBeGreaterThan(0);
+  }
+
+  /** Cuántos correos con ese asunto hablan de esa orden (los de otras órdenes, aunque lleguen tarde, no cuentan). */
+  async countWithSubject(subject: string, orderNumber: string): Promise<number> {
+    let count = 0;
+    for (const message of await this.messagesWithSubject(subject)) if ((await this.textOf(message.ID)).includes(orderNumber)) count++;
+    return count;
+  }
+
   async subjectsTo(recipient: string): Promise<string[]> {
     return (await this.messagesTo(recipient)).map((m) => m.Subject);
   }

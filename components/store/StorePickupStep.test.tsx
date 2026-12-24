@@ -128,9 +128,43 @@ describe("StorePickupStep — Recoge tu orden (025)", () => {
       pickupPointId: "p1", date: "2026-12-24", start: "10:00", name: "Ana Pérez", phone: "8095550100", email: "ana@correo.com", paymentMethod: "Cash",
       acceptedTerms: true, items: [{ productId: "t1", quantity: 2 }],
     });
+    expect(readStoreResult()?.contact).toEqual({ phone: "8095550100", email: "ana@correo.com" });
     expect(readCart()).toEqual([{ id: "e1", quantity: 1 }]);
     expect(readStoreResult()?.number).toBe("0007");
     expect(window.sessionStorage.getItem(STORE_STORAGE_KEY)).toBeNull();
+  });
+
+  it("REP-08: the phone is «Celular con WhatsApp», the email is optional with the recommendation and a bad one blocks sending", async () => {
+    render(wrap());
+    await chooseHour();
+
+    expect(await screen.findByLabelText("Celular con WhatsApp")).toBe(screen.getByTestId("recogida-celular"));
+    expect(screen.getByLabelText("Correo (opcional)")).toBe(screen.getByTestId("recogida-correo"));
+    expect(screen.getByTestId("recogida-correo-ayuda")).toHaveTextContent("Recomendado: te avisamos por aquí de cada cambio de tu orden. Si no lo pones, te escribimos por WhatsApp.");
+
+    await fillContact();
+    await userEvent.clear(screen.getByTestId("recogida-correo"));
+    await userEvent.type(screen.getByTestId("recogida-correo"), "ana@");
+    await userEvent.click(screen.getByTestId("recogida-enviar"));
+
+    expect(screen.getByTestId("recogida-correo-error")).toBeInTheDocument();
+    expect(screen.getByTestId("recogida-correo-ayuda")).toBeInTheDocument();
+    expect(api.createStoreOrder).not.toHaveBeenCalled();
+  });
+
+  it("REP-08: without an email it sends without the field and keeps the contact for the confirmation", async () => {
+    api.createStoreOrder.mockResolvedValue(created());
+    render(wrap());
+    await chooseHour();
+    await userEvent.type(await screen.findByTestId("recogida-nombre"), "Ana Pérez");
+    await userEvent.type(screen.getByTestId("recogida-celular"), "809 555 0100");
+    await userEvent.click(screen.getByTestId("recogida-terminos"));
+
+    await userEvent.click(screen.getByTestId("recogida-enviar"));
+
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/comprar-electronicos/confirmar"));
+    expect(api.createStoreOrder.mock.calls[0][0]).not.toHaveProperty("email");
+    expect(readStoreResult()?.contact).toEqual({ phone: "809 555 0100", email: null });
   });
 
   it("sends the transfer method when chosen", async () => {

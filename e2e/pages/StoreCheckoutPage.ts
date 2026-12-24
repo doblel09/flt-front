@@ -1,7 +1,8 @@
 import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
-export type StoreContact = { name: string; phone: string; email: string };
+/** El correo es opcional (REP-08). */
+export type StoreContact = { name: string; phone: string; email?: string };
 
 /**
  * La compra de electrónicos del cliente (025): la pestaña Electrónicos del carrito (/carrito), «Recoge tu orden»
@@ -40,6 +41,12 @@ export class StoreCheckoutPage {
   readonly accounts: Locator;
   readonly cashNote: Locator;
   readonly viewOrder: Locator;
+  readonly emailHelp: Locator;
+  readonly emailError: Locator;
+  readonly doneContact: Locator;
+  readonly orderLink: Locator;
+  readonly copyLink: Locator;
+  readonly copyStatus: Locator;
 
   /** Solo lo que se ve: Next deja ocultas las pantallas anteriores en el documento, con los mismos identificadores. */
   private byId(id: string): Locator {
@@ -76,6 +83,12 @@ export class StoreCheckoutPage {
     this.accounts = this.byId("confirmacion-cuentas");
     this.cashNote = this.byId("confirmacion-pago");
     this.viewOrder = this.byId("confirmacion-ver-orden");
+    this.emailHelp = this.byId("recogida-correo-ayuda");
+    this.emailError = this.byId("recogida-correo-error");
+    this.doneContact = this.byId("confirmacion-listo-contacto");
+    this.orderLink = this.byId("confirmacion-listo-enlace-url");
+    this.copyLink = this.byId("confirmacion-listo-copiar");
+    this.copyStatus = this.byId("confirmacion-listo-copiado");
   }
 
   /** El carrito, ya en la pestaña de electrónicos y con sus líneas revisadas contra el catálogo. */
@@ -133,11 +146,16 @@ export class StoreCheckoutPage {
   async fillContact(contact: StoreContact) {
     await this.name.fill(contact.name);
     await this.phone.fill(contact.phone);
-    await this.email.fill(contact.email);
+    if (contact.email) await this.email.fill(contact.email);
   }
 
   stockProblem(productId: string): Locator {
     return this.byId(`recogida-existencia-${productId}`);
+  }
+
+  /** Lo que quedó copiado en el portapapeles (el contexto debe tener el permiso). */
+  async clipboardText() {
+    return this.page.evaluate(() => navigator.clipboard.readText());
   }
 
   async overflowsHorizontally() {

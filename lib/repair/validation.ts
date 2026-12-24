@@ -17,12 +17,12 @@ export type ContactErrors = Partial<Record<"name" | "phone" | "email" | "accepte
 
 const PHONE = /^(?:1)?(809|829|849)\d{7}$/;
 
-/** Paso 4: nombre, celular dominicano, correo y términos. */
+/** Paso 4: nombre, celular dominicano, términos y, solo si lo escribió, el correo (REP-08). */
 export function contactErrors(d: Pick<RepairDraft, "name" | "phone" | "email" | "acceptedTerms">): ContactErrors {
   const errors: ContactErrors = {};
   if (d.name.trim() === "") errors.name = "Escribe tu nombre y apellido.";
   if (!PHONE.test(d.phone.replace(/\D/g, ""))) errors.phone = "Escribe un celular dominicano de 10 cifras, como 809 000 0000.";
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(d.email.trim())) errors.email = "Escribe un correo válido, como nombre@correo.com.";
+  if (d.email.trim() !== "" && !/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(d.email.trim())) errors.email = "Escribe un correo válido, como nombre@correo.com.";
   if (!d.acceptedTerms) errors.acceptedTerms = "Para enviar tu solicitud, acepta los términos y el uso de tus datos.";
   return errors;
 }

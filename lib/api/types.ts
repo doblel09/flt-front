@@ -196,7 +196,8 @@ export type CreateRepairRequest = {
   holdId: string | null;
   name: string;
   phone: string;
-  email: string;
+  /** Opcional (REP-08): si no se escribe, se omite. */
+  email?: string;
   paymentMethod: PaymentMethod | null;
   acceptedTerms: boolean;
   photoIds: string[];
@@ -220,7 +221,7 @@ export type CreateEquipmentOrderRequest = {
   holdId: string | null;
   name: string;
   phone: string;
-  email: string;
+  email?: string;
   paymentMethod: PaymentMethod | null;
   acceptedTerms: boolean;
   items: CartItemDto[];
@@ -233,7 +234,7 @@ export type CreateStoreOrderRequest = {
   start: string;
   name: string;
   phone: string;
-  email: string;
+  email?: string;
   paymentMethod: PaymentMethod;
   acceptedTerms: boolean;
   items: CartItemDto[];
@@ -373,7 +374,7 @@ export type OrderDetailDto = {
   symptoms: RepairSymptom[];
   description: string | null;
   propertyType: PropertyType;
-  customer: { name: string; phone: string; email: string };
+  customer: { name: string; phone: string; email: string | null };
   address: string;
   city: string;
   reference: string | null;

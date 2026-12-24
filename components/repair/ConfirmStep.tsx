@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { ErrorMessage } from "@/components/ui/ErrorMessage";
 import { ContactFields, PaymentChoice, SummaryRow, TermsAccept } from "./ConfirmParts";
+import { ContactNote, OrderLinkBox } from "./OrderLinkBox";
 import { ApiError, createRepair } from "@/lib/api/client";
 import type { CreateRepairRequest, OrderCreatedDto } from "@/lib/api/types";
 import { pesos } from "@/lib/visits/money";
@@ -33,7 +34,7 @@ const FIELD_STEP: Record<string, { label: string; href: string }> = {
 type Failure = { message: string; fix?: { label: string; href: string } };
 
 /**
- * Paso 4 de 4: Revisa y envía (012, diseño reparar-4-confirmar). Pide nombre, celular y correo, resume la solicitud con
+ * Paso 4 de 4: Revisa y envía (012, diseño reparar-4-confirmar). Pide nombre, celular con WhatsApp y correo opcional, resume la solicitud con
  * enlaces para cambiar cada parte, el método de pago y los términos. Si algo falla, lo escrito se conserva.
  */
 export function ConfirmStep() {
@@ -41,23 +42,28 @@ export function ConfirmStep() {
   const [errors, setErrors] = useState<ContactErrors>({});
   const [failure, setFailure] = useState<Failure | null>(null);
   const [sending, setSending] = useState(false);
-  const [created, setCreated] = useState<OrderCreatedDto | null>(null);
+  const [created, setCreated] = useState<{ order: OrderCreatedDto; phone: string; email: string | null } | null>(null);
 
   if (!ready) return null;
 
-  if (created)
+  if (created) {
+    const { order, phone, email } = created;
     return (
       <section data-testid="confirmar-listo" className="flex flex-col gap-4 rounded-xl border border-borde bg-white p-6">
         <h1 className="font-titulo text-3xl font-bold text-azul-oscuro">Recibimos tu solicitud</h1>
         <p data-testid="confirmar-orden" className="text-xl font-bold text-azul-oscuro">
-          Orden {created.number}
+          Orden {order.number}
         </p>
-        <p className="text-gris">
-          {created.appointment ? "Tu cita está pendiente. Te escribiremos cuando la aprobemos." : "Tu solicitud está pendiente. Te escribiremos para coordinar la visita."} Te mandamos los detalles a {draft.email.trim() || "tu correo"}.
-        </p>
-        {created.total !== null ? <p data-testid="confirmar-listo-total" className="text-gris">Pagas después de recibir la visita: <strong>{pesos(created.total)}</strong></p> : null}
+        <p className="text-gris">{order.appointment ? "Tu cita está pendiente. Te escribiremos cuando la aprobemos." : "Tu solicitud está pendiente. Te escribiremos para coordinar la visita."}</p>
+        <ContactNote prefix="confirmar" email={email} phone={phone} />
+        {order.total !== null ? <p data-testid="confirmar-listo-total" className="text-gris">Pagas después de recibir la visita: <strong>{pesos(order.total)}</strong></p> : null}
+        <OrderLinkBox prefix="confirmar" trackingCode={order.trackingCode} />
+        <Link data-testid="confirmar-listo-ver-orden" href={`/mi-orden/${order.trackingCode}`} className="flex min-h-12 items-center justify-center rounded-md border border-azul bg-white font-semibold text-azul">
+          Ver mi orden
+        </Link>
       </section>
     );
+  }
 
   const { location, appointment } = draft;
   if (!location || !appointment || draft.brand === "")
@@ -91,7 +97,7 @@ export function ConfirmStep() {
       holdId: hold?.id ?? null,
       name: draft.name.trim(),
       phone: draft.phone.trim(),
-      email: draft.email.trim(),
+      ...(draft.email.trim() ? { email: draft.email.trim() } : {}),
       paymentMethod: draft.paymentMethod,
       acceptedTerms: draft.acceptedTerms,
       photoIds: draft.photos.map((p) => p.id),
@@ -101,7 +107,7 @@ export function ConfirmStep() {
     try {
       const order = await createRepair(body);
       clear();
-      setCreated(order);
+      setCreated({ order, phone: draft.phone, email: draft.email.trim() || null });
     } catch (e) {
       setFailure(describe(e));
     } finally {
