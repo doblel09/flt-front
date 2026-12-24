@@ -8,7 +8,8 @@ import { money, usageLabel } from "@/lib/catalog/format";
  */
 export function ProductCard({ product, prefix, basePath = "/equipos", linkLabel = "Ver equipo", showPrice = true }: { product: ProductSummaryDto; prefix: string; basePath?: string; linkLabel?: string; showPrice?: boolean }) {
   const href = `${basePath}/${product.id}`;
-  const subtitle = product.description || [product.brandName, product.model].filter(Boolean).join(" ") || product.categoryName;
+  // El electrónico muestra su marca escrita en su propia línea (TIE-10); el equipo la une al modelo.
+  const subtitle = product.description || (product.usage ? product.model : [product.brandName, product.model].filter(Boolean).join(" ")) || product.categoryName;
   return (
     <li data-testid={`${prefix}-tarjeta-${product.id}`} className="flex flex-col overflow-hidden rounded-xl border border-borde bg-white">
       <div className="flex aspect-[4/3] items-center justify-center bg-azul-claro text-gris">
@@ -28,6 +29,11 @@ export function ProductCard({ product, prefix, basePath = "/equipos", linkLabel 
         {product.usage ? (
           <p data-testid={`${prefix}-estado-${product.id}`} className={`text-sm font-semibold ${product.usage === "Used" ? "text-ocre" : "text-verde"}`}>
             {usageLabel(product.usage)}
+          </p>
+        ) : null}
+        {product.usage && product.brandName ? (
+          <p data-testid={`${prefix}-marca-${product.id}`} className="text-sm font-semibold text-azul-oscuro">
+            {product.brandName}
           </p>
         ) : null}
         {subtitle ? <p className="text-gris">{subtitle}</p> : null}

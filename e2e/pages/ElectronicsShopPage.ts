@@ -13,6 +13,8 @@ export class ElectronicsShopPage {
   readonly name: Locator;
   readonly price: Locator;
   readonly state: Locator;
+  readonly brandAndModel: Locator;
+  readonly filters: Locator;
   readonly payment: Locator;
   readonly order: Locator;
   readonly addToCart: Locator;
@@ -41,6 +43,8 @@ export class ElectronicsShopPage {
     this.name = this.byId("electronico-nombre");
     this.price = this.byId("electronico-precio");
     this.state = this.byId("electronico-estado");
+    this.brandAndModel = this.byId("electronico-marca-modelo");
+    this.filters = this.byId("electronicos-filtros");
     this.payment = this.byId("electronico-pago");
     this.order = this.byId("electronico-ordenar");
     this.addToCart = this.byId("electronico-agregar");
@@ -70,6 +74,16 @@ export class ElectronicsShopPage {
 
   badge(name: string): Locator {
     return this.card(name).locator("[data-testid^='electronicos-estado-']");
+  }
+
+  /** La marca escrita que se ve en la tarjeta de un producto. */
+  cardBrand(name: string): Locator {
+    return this.card(name).locator("[data-testid^='electronicos-marca-']");
+  }
+
+  /** El grupo «Marca» del filtro: ya no existe (TIE-10). */
+  brandFilter(): Locator {
+    return this.filters.getByText("Marca", { exact: true });
   }
 
   /** Filtra por estado (casilla Nuevo o Usado). */

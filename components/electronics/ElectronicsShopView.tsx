@@ -1,10 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ApiError, getProducts, getPublicBrands } from "@/lib/api/client";
-import type { ElectronicsCategory, ProductFilters, ProductSummaryDto, ProductUsage, PublicBrandDto } from "@/lib/api/types";
+import { ApiError, getProducts } from "@/lib/api/client";
+import type { ElectronicsCategory, ProductFilters, ProductSummaryDto, ProductUsage } from "@/lib/api/types";
 import { ELECTRONICS_CATEGORIES, USAGES } from "@/lib/catalog/format";
-import { Check, Group, Radio, toNumber, useDebounced } from "@/components/catalog/filters";
+import { Check, Group, toNumber, useDebounced } from "@/components/catalog/filters";
 import { ProductCard } from "@/components/catalog/ProductCard";
 import { Button } from "@/components/ui/Button";
 import { ErrorMessage } from "@/components/ui/ErrorMessage";
@@ -18,11 +18,9 @@ const input = "h-12 w-full min-w-0 rounded-md border border-borde-campo bg-white
 export function ElectronicsShopView() {
   const [categories, setCategories] = useState<ElectronicsCategory[]>([]);
   const [usages, setUsages] = useState<ProductUsage[]>([]);
-  const [brandId, setBrandId] = useState("");
   const [text, setText] = useState("");
   const [min, setMin] = useState("");
   const [max, setMax] = useState("");
-  const [brands, setBrands] = useState<PublicBrandDto[]>([]);
   const [state, setState] = useState<State>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
   const latest = useRef(0);
@@ -30,16 +28,6 @@ export function ElectronicsShopView() {
   const q = useDebounced(text.trim());
   const minPrice = useDebounced(min);
   const maxPrice = useDebounced(max);
-
-  useEffect(() => {
-    let alive = true;
-    getPublicBrands()
-      .then((b) => alive && setBrands(b))
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, []);
 
   const load = useCallback(async (filters: ProductFilters) => {
     const mine = ++latest.current;
@@ -56,7 +44,6 @@ export function ElectronicsShopView() {
     const filters: ProductFilters = { area: "Electronics" };
     if (usages.length > 0) filters.usage = usages.join(",");
     if (categories.length > 0) filters.category = categories.join(",");
-    if (brandId) filters.brandId = brandId;
     const lo = toNumber(minPrice);
     const hi = toNumber(maxPrice);
     if (lo !== undefined) filters.minPrice = lo;
@@ -64,7 +51,7 @@ export function ElectronicsShopView() {
     if (q) filters.q = q;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- carga desde la API cada vez que cambian los filtros
     void load(filters);
-  }, [categories, usages, brandId, minPrice, maxPrice, q, attempt, load]);
+  }, [categories, usages, minPrice, maxPrice, q, attempt, load]);
 
   return (
     <main data-testid="electronicos" className="mx-auto w-full max-w-[1200px] flex-1 px-5 py-10 md:px-6 md:py-14">
@@ -91,15 +78,6 @@ export function ElectronicsShopView() {
               <Check key={u.value} testId={`electronicos-estado-${u.value}`} label={u.label} checked={usages.includes(u.value)} onChange={() => setUsages((l) => toggle(l, u.value))} />
             ))}
           </Group>
-
-          {brands.length > 0 ? (
-            <Group title="Marca">
-              <Radio testId="electronicos-marca-todas" name="marca-electronicos" label="Todas" checked={brandId === ""} onChange={() => setBrandId("")} />
-              {brands.map((b) => (
-                <Radio key={b.id} testId={`electronicos-marca-${b.id}`} name="marca-electronicos" label={b.name} checked={brandId === b.id} onChange={() => setBrandId(b.id)} />
-              ))}
-            </Group>
-          ) : null}
 
           <Group title="Precio, RD$">
             <div className="flex gap-3">

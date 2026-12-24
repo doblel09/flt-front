@@ -8,6 +8,8 @@ test.describe.configure({ mode: "serial" });
 const suffix = Date.now().toString(36);
 const NEW_NAME = `Laptop de prueba ${suffix}`;
 const USED_NAME = `Móvil de prueba ${suffix}`;
+const BRAND = `MarcaPropia${suffix}`;
+const BRAND_NAME = `Teléfono de marca propia ${suffix}`;
 const CONDITION = "Pantalla con un rayón fino y batería al 85 %";
 
 test.describe("Catálogo de electrónicos (TIE-06)", () => {
@@ -119,6 +121,46 @@ test.describe("Catálogo de electrónicos (TIE-06)", () => {
     await catalog.open();
     await catalog.search.fill(NEW_NAME);
     await expect(catalog.empty).toBeVisible();
+  });
+
+  test("el vendedor escribe su propia marca (sin lista de intercomunicación) y el cliente la ve en la tarjeta y el detalle, sin filtro de marca (TIE-10)", async ({
+    signInAs, catalogPanel, electronicsShop: shop,
+  }) => {
+    await signInAs("salesperson");
+    await catalogPanel.openNewElectronicByAddress();
+    await catalogPanel.formTitle.waitFor();
+
+    // «Marca» es un campo de texto con su ayuda, no la lista de Ajustes.
+    await expect(catalogPanel.brand).toBeEditable();
+    await expect(catalogPanel.brandHelp).toContainText("Escribe la marca. Es opcional.");
+    await expect(catalogPanel.brand.locator("option")).toHaveCount(0);
+
+    await catalogPanel.fillElectronic({
+      name: BRAND_NAME, model: `MP-${suffix}`, brand: BRAND, category: "Mobile", price: "7000", stock: "2", usage: "New",
+      description: "Teléfono de prueba con marca escrita.", active: true,
+      photo: { name: "marca.png", mimeType: "image/png", buffer: solidPng(64, 48, [20, 140, 90]) },
+    });
+    await catalogPanel.save.click();
+    await expect(catalogPanel.title).toBeVisible();
+    expect(await catalogPanel.overflowsHorizontally()).toBe(false);
+
+    // Al crear otro, la marca ya escrita se sugiere.
+    await catalogPanel.add.click();
+    await catalogPanel.formTitle.waitFor();
+    await expect(catalogPanel.brandSuggestion(BRAND)).toHaveCount(1);
+
+    // El cliente la ve en la tarjeta y el detalle, y el filtro «Marca» no existe.
+    await shop.open();
+    await shop.search.fill(suffix);
+    await expect(shop.card(BRAND_NAME)).toBeVisible();
+    await expect(shop.cardBrand(BRAND_NAME)).toHaveText(BRAND);
+    await expect(shop.brandFilter()).toHaveCount(0);
+    // La búsqueda por texto también encuentra por marca.
+    await shop.search.fill(BRAND);
+    await expect(shop.card(BRAND_NAME)).toBeVisible();
+    expect(await shop.overflowsHorizontally()).toBe(false);
+    await shop.openDetail(BRAND_NAME);
+    await expect(shop.brandAndModel).toContainText(BRAND);
   });
 
   test("el técnico no ve la pestaña de electrónicos ni puede crear uno", async ({ signInAs, catalogPanel }) => {

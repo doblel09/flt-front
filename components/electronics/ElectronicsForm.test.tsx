@@ -4,13 +4,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ProductAdminDto } from "@/lib/api/types";
 import { ProductForm } from "@/components/catalog/ProductForm";
 
-const api = vi.hoisted(() => ({ getPanelProduct: vi.fn(), createProduct: vi.fn(), updateProduct: vi.fn(), getBrands: vi.fn(), uploadProductPhoto: vi.fn() }));
+const api = vi.hoisted(() => ({ getPanelProduct: vi.fn(), createProduct: vi.fn(), updateProduct: vi.fn(), getBrands: vi.fn(), getPanelProducts: vi.fn(), uploadProductPhoto: vi.fn() }));
 vi.mock("@/lib/api/client", async (original) => ({ ...(await original<typeof import("@/lib/api/client")>()), ...api }));
 const push = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 
 const existing: ProductAdminDto = {
-  id: "e1", area: "Electronics", name: "Laptop", model: "X1", category: "Laptop", categoryName: "Laptops", brandId: "b1", brandName: "Kocom", price: 32000,
+  id: "e1", area: "Electronics", name: "Laptop", model: "X1", category: "Laptop", categoryName: "Laptops", brandId: null, brandName: "Lenovo", price: 32000,
   stock: 1, installMinutes: 0, isActive: true, description: "Corta", includes: null, propertyTypes: [], usage: "Used", condition: "Un rayón",
   photos: [{ id: "f1", url: "http://x/1.png" }],
 };
@@ -19,6 +19,7 @@ beforeEach(() => {
   Object.values(api).forEach((m) => m.mockReset());
   push.mockReset();
   api.getBrands.mockResolvedValue([{ id: "b1", name: "Kocom", isActive: true }]);
+  api.getPanelProducts.mockResolvedValue([]);
 });
 
 describe("ProductForm de electrónicos", () => {
@@ -86,7 +87,7 @@ describe("ProductForm de electrónicos", () => {
     await userEvent.click(screen.getByTestId("producto-guardar"));
 
     expect(api.createProduct).toHaveBeenCalledWith({
-      area: "Electronics", name: "Laptop", model: null, category: "Laptop", brandId: null, price: 32000, stock: 1, installMinutes: 0, isActive: true,
+      area: "Electronics", name: "Laptop", model: null, category: "Laptop", brandName: null, price: 32000, stock: 1, installMinutes: 0, isActive: true,
       description: null, includes: null, propertyTypes: [], usage: "Used", condition: "Un rayón", photoIds: [],
     });
     expect(push).toHaveBeenCalledWith("/panel/catalogo?area=electronicos");
@@ -123,5 +124,57 @@ describe("ProductForm de electrónicos", () => {
 
     expect(api.updateProduct).toHaveBeenCalledWith("e1", expect.objectContaining({ area: "Electronics", price: 30000, usage: "Used", condition: "Un rayón", installMinutes: 0 }));
     expect(await screen.findByTestId("producto-guardado")).toBeInTheDocument();
+  });
+
+  it("TIE-10: the brand is an optional text field with help and a limit of 50, not a list with the intercom brands", async () => {
+    render(<ProductForm area="Electronics" />);
+    const brand = await screen.findByTestId("producto-marca");
+
+    expect(brand.tagName).toBe("INPUT");
+    expect(brand).toHaveAttribute("maxLength", "50");
+    expect(screen.getByLabelText("Marca")).toBe(brand);
+    expect(screen.getByTestId("producto-marca-ayuda")).toHaveTextContent("Escribe la marca. Es opcional.");
+    expect(screen.getByTestId("producto-marca-ayuda")).toHaveTextContent("Hasta 50 letras");
+    expect(screen.queryByRole("option", { name: "Kocom" })).not.toBeInTheDocument();
+  });
+
+  it("TIE-10: suggests the brands already written in other electronics, without repeats, and never asks for the intercom brands", async () => {
+    api.getPanelProducts.mockResolvedValue([
+      { ...existing, id: "a", brandName: "Lenovo" }, { ...existing, id: "b", brandName: "Sony" }, { ...existing, id: "c", brandName: "Lenovo" }, { ...existing, id: "d", brandName: null },
+    ]);
+    render(<ProductForm area="Electronics" />);
+    const brand = await screen.findByTestId("producto-marca");
+    const options = () => [...document.querySelectorAll(`datalist[id="${brand.getAttribute("list")}"] option`)].map((o) => o.getAttribute("value"));
+
+    await vi.waitFor(() => expect(options()).toEqual(["Lenovo", "Sony"]));
+    expect(api.getPanelProducts).toHaveBeenCalledWith("Electronics");
+    expect(api.getBrands).not.toHaveBeenCalled();
+  });
+
+  it("TIE-10: sends the written brand trimmed as brandName and never brandId", async () => {
+    api.createProduct.mockResolvedValue(existing);
+    render(<ProductForm area="Electronics" />);
+    await userEvent.type(await screen.findByTestId("producto-nombre"), "Laptop");
+    await userEvent.type(screen.getByTestId("producto-marca"), "  Mi marca propia ");
+    await userEvent.type(screen.getByTestId("producto-precio"), "32000");
+    await userEvent.type(screen.getByTestId("producto-existencia"), "1");
+    await userEvent.selectOptions(screen.getByTestId("producto-estado"), "New");
+
+    await userEvent.click(screen.getByTestId("producto-guardar"));
+
+    const body = api.createProduct.mock.calls[0][0];
+    expect(body.brandName).toBe("Mi marca propia");
+    expect(body).not.toHaveProperty("brandId");
+  });
+
+  it("TIE-10: editing fills the written brand", async () => {
+    api.getPanelProduct.mockResolvedValue(existing);
+    api.updateProduct.mockResolvedValue(existing);
+    render(<ProductForm id="e1" />);
+
+    expect(await screen.findByTestId("producto-marca")).toHaveValue("Lenovo");
+    await userEvent.click(screen.getByTestId("producto-guardar"));
+    expect(api.updateProduct).toHaveBeenCalledWith("e1", expect.objectContaining({ brandName: "Lenovo" }));
+    expect(api.updateProduct.mock.calls[0][1]).not.toHaveProperty("brandId");
   });
 });

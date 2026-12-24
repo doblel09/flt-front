@@ -26,6 +26,8 @@ export type NewElectronic = {
   price: string;
   stock: string;
   usage: "New" | "Used";
+  /** Marca escrita a mano (opcional, TIE-10). */
+  brand?: string;
   /** Solo se escribe en usados; vacío a propósito para probar que se exige. */
   condition?: string;
   description: string;
@@ -49,6 +51,9 @@ export class CatalogPanelPage {
   readonly electronicsTab: Locator;
   readonly conditionError: Locator;
   readonly usageError: Locator;
+  /** El campo «Marca» del formulario: texto en electrónicos, lista en intercomunicación. */
+  readonly brand: Locator;
+  readonly brandHelp: Locator;
 
   /** Solo lo que se ve: Next deja ocultas las pantallas anteriores en el documento, con los mismos identificadores. */
   private byId(id: string): Locator {
@@ -70,6 +75,8 @@ export class CatalogPanelPage {
     this.electronicsTab = this.byId("catalogo-pestana-electronicos");
     this.conditionError = this.byId("producto-condicion-error");
     this.usageError = this.byId("producto-estado-error");
+    this.brand = this.byId("producto-marca");
+    this.brandHelp = this.byId("producto-marca-ayuda");
   }
 
   /** En celular abre el menú de áreas; con la barra lateral no hace nada. */
@@ -140,6 +147,7 @@ export class CatalogPanelPage {
   async fillElectronic(product: NewElectronic) {
     await this.byId("producto-nombre").fill(product.name);
     await this.byId("producto-modelo").fill(product.model);
+    if (product.brand !== undefined) await this.brand.fill(product.brand);
     await this.byId("producto-categoria").selectOption(product.category);
     await this.byId("producto-precio").fill(product.price);
     await this.byId("producto-existencia").fill(product.stock);
@@ -151,6 +159,11 @@ export class CatalogPanelPage {
       await this.photoInput.setInputFiles(product.photo);
       await this.page.locator("[data-testid^='fotos-foto-'][data-status='ready']").filter({ visible: true }).first().waitFor();
     }
+  }
+
+  /** Una marca sugerida del campo de texto (las ya escritas en otros electrónicos). */
+  brandSuggestion(value: string): Locator {
+    return this.page.locator(`datalist option[value="${value}"]`);
   }
 
   /** Escribe (o reemplaza) la condición de un usado. */

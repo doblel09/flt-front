@@ -583,7 +583,10 @@ export type SaveProductRequest = {
   name: string;
   model: string | null;
   category: ProductCategory | null;
-  brandId: string | null;
+  /** Solo intercomunicación y repuestos; un electrónico no lo manda. */
+  brandId?: string | null;
+  /** Solo electrónicos (023, TIE-10): marca escrita, hasta 50 letras; intercomunicación no lo manda. */
+  brandName?: string | null;
   price: number | null;
   stock: number | null;
   installMinutes: number | null;

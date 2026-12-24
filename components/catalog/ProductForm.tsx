@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
-import { ApiError, createProduct, getBrands, getPanelProduct, updateProduct, uploadProductPhoto } from "@/lib/api/client";
+import { ApiError, createProduct, getBrands, getPanelProduct, getPanelProducts, updateProduct, uploadProductPhoto } from "@/lib/api/client";
 import type { BrandDto, ProductAdminDto, ProductCategory, ProductUsage, PropertyType, SaveProductRequest } from "@/lib/api/types";
 import { ELECTRONICS_CATEGORIES, PANEL_CATEGORIES, PROPERTY_TYPES, USAGES } from "@/lib/catalog/format";
 import { PhotoPicker } from "@/components/photos/PhotoPicker";
@@ -49,6 +49,9 @@ export function ProductForm({ id, area: newArea = "Intercom" }: { id?: string; a
   const [name, setName] = useState("");
   const [model, setModel] = useState("");
   const [brandId, setBrandId] = useState("");
+  const [brandName, setBrandName] = useState("");
+  const [brandSuggestions, setBrandSuggestions] = useState<string[]>([]);
+  const listId = useId();
   const [category, setCategory] = useState<ProductCategory | "">("");
   const [price, setPrice] = useState("");
   const [stock, setStock] = useState("");
@@ -68,9 +71,11 @@ export function ProductForm({ id, area: newArea = "Intercom" }: { id?: string; a
 
   useEffect(() => {
     let alive = true;
-    getBrands()
-      .then((b) => alive && setBrands(b))
-      .catch(() => {});
+    // Al crear un electrónico no hacen falta las marcas de Ajustes; al editar aún no se sabe el área.
+    if (id || newArea !== "Electronics")
+      getBrands()
+        .then((b) => alive && setBrands(b))
+        .catch(() => {});
     if (id) {
       getPanelProduct(id)
         .then((p) => {
@@ -79,6 +84,7 @@ export function ProductForm({ id, area: newArea = "Intercom" }: { id?: string; a
           setName(p.name);
           setModel(p.model ?? "");
           setBrandId(p.brandId ?? "");
+          setBrandName(p.brandName ?? "");
           setCategory(p.category ?? "");
           setPrice(String(p.price));
           setStock(String(p.stock));
@@ -97,10 +103,24 @@ export function ProductForm({ id, area: newArea = "Intercom" }: { id?: string; a
     return () => {
       alive = false;
     };
-  }, [id]);
+  }, [id, newArea]);
 
   const area = existing?.area ?? newArea;
   const electronics = area === "Electronics";
+
+  // Electrónicos escribe la marca (intercomunicación la elige de Ajustes) y sugiere las ya escritas en otros electrónicos (TIE-10).
+  useEffect(() => {
+    if (!loaded) return;
+    let alive = true;
+    if (electronics)
+      getPanelProducts("Electronics")
+        .then((list) => alive && setBrandSuggestions([...new Set(list.map((p) => p.brandName).filter((b): b is string => Boolean(b)))]))
+        .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [loaded, electronics]);
+
   const listUrl = electronics ? "/panel/catalogo?area=electronicos" : "/panel/catalogo";
 
   const validate = (): Errors => {
@@ -129,7 +149,7 @@ export function ProductForm({ id, area: newArea = "Intercom" }: { id?: string; a
 
     const body: SaveProductRequest = electronics
       ? {
-          area, name: name.trim(), model: model.trim() || null, category: category || null, brandId: brandId || null, price: Number(price),
+          area, name: name.trim(), model: model.trim() || null, category: category || null, brandName: brandName.trim() || null, price: Number(price),
           stock: Number(stock), installMinutes: 0, isActive: active, description: description.trim() || null, includes: null,
           propertyTypes: [], usage: usage || null, condition: usage === "Used" ? condition.trim() : null, photoIds,
         }
@@ -192,18 +212,29 @@ export function ProductForm({ id, area: newArea = "Intercom" }: { id?: string; a
         <Field testId="producto-nombre" label="Nombre" value={name} maxLength={120} error={errors.name} onChange={(e) => setName(e.target.value)} />
 
         <div className="grid gap-5 sm:grid-cols-2">
-          <Labeled label="Marca" testId="producto-marca">
-            {(fieldId) => (
-              <select id={fieldId} data-testid="producto-marca" value={brandId} onChange={(e) => setBrandId(e.target.value)} className={`${control} h-12 border-borde-campo`}>
-                <option value="">Sin marca</option>
-                {brandOptions.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.name}
-                  </option>
+          {electronics ? (
+            <>
+              <Field testId="producto-marca" label="Marca" value={brandName} maxLength={50} list={listId} autoComplete="off" help="Escribe la marca. Es opcional. Hasta 50 letras." onChange={(e) => setBrandName(e.target.value)} />
+              <datalist id={listId}>
+                {brandSuggestions.map((b) => (
+                  <option key={b} value={b} />
                 ))}
-              </select>
-            )}
-          </Labeled>
+              </datalist>
+            </>
+          ) : (
+            <Labeled label="Marca" testId="producto-marca">
+              {(fieldId) => (
+                <select id={fieldId} data-testid="producto-marca" value={brandId} onChange={(e) => setBrandId(e.target.value)} className={`${control} h-12 border-borde-campo`}>
+                  <option value="">Sin marca</option>
+                  {brandOptions.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Labeled>
+          )}
           <Field testId="producto-modelo" label="Modelo" value={model} maxLength={60} onChange={(e) => setModel(e.target.value)} />
         </div>
 

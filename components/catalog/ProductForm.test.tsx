@@ -44,6 +44,22 @@ describe("ProductForm", () => {
     expect(screen.queryByText("Vieja")).not.toBeInTheDocument();
   });
 
+  it("TIE-10: intercom keeps the brand as a list, sends brandId and never brandName, and does not ask for electronics", async () => {
+    api.getPanelProduct.mockResolvedValue(existing);
+    api.updateProduct.mockResolvedValue(existing);
+    render(<ProductForm id="p1" />);
+    const brand = await screen.findByTestId("producto-marca");
+
+    expect(brand.tagName).toBe("SELECT");
+    expect(screen.queryByTestId("producto-marca-ayuda")).not.toBeInTheDocument();
+    await userEvent.selectOptions(brand, "b2");
+    await userEvent.click(screen.getByTestId("producto-guardar"));
+
+    const body = api.updateProduct.mock.calls[0][1];
+    expect(body.brandId).toBe("b2");
+    expect(body).not.toHaveProperty("brandName");
+  });
+
   it("saves the changes keeping the photos and says so", async () => {
     api.getPanelProduct.mockResolvedValue(existing);
     api.updateProduct.mockResolvedValue({ ...existing, price: 7000 });

@@ -6,10 +6,11 @@ import type { ProductSummaryDto } from "@/lib/api/types";
 import { ElectronicsShopView } from "./ElectronicsShopView";
 
 const api = vi.hoisted(() => ({ getProducts: vi.fn(), getPublicBrands: vi.fn() }));
+// getPublicBrands queda en el mock solo para comprobar que la tienda ya no lo pide (TIE-10).
 vi.mock("@/lib/api/client", async (original) => ({ ...(await original<typeof import("@/lib/api/client")>()), ...api }));
 
 const product = (id: string, change: Partial<ProductSummaryDto> = {}): ProductSummaryDto => ({
-  id, name: `Producto ${id}`, model: "X1", category: "Laptop", categoryName: "Laptops", brandId: "b1", brandName: "Kocom", price: 32000,
+  id, name: `Producto ${id}`, model: "X1", category: "Laptop", categoryName: "Laptops", brandId: null, brandName: "Lenovo", price: 32000,
   installationIncluded: false, available: true, propertyTypes: [], imageUrl: null, usage: "New", description: "Procesador, memoria y disco", ...change,
 });
 
@@ -35,7 +36,29 @@ describe("ElectronicsShopView", () => {
     expect(screen.queryByTestId("electronicos-instalacion-a")).not.toBeInTheDocument();
   });
 
-  it("asks only for electronics and sends the chosen state, categories, brand and price range", async () => {
+  it("TIE-10: there is no brand filter and the brand written for the product shows on its card", async () => {
+    api.getProducts.mockResolvedValue([product("a"), product("b", { brandName: null })]);
+    render(<ElectronicsShopView />);
+    await screen.findByTestId("electronicos-tarjeta-a");
+
+    expect(screen.getByTestId("electronicos-marca-a")).toHaveTextContent("Lenovo");
+    expect(screen.queryByTestId("electronicos-marca-b")).not.toBeInTheDocument();
+    expect(screen.queryByText("Marca")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("electronicos-marca-todas")).not.toBeInTheDocument();
+    expect(api.getPublicBrands).not.toHaveBeenCalled();
+  });
+
+  it("TIE-10: a brand written with HTML is shown as plain text, never as markup", async () => {
+    const evil = '<img src=x onerror="alert(1)"><b>negrita</b>';
+    api.getProducts.mockResolvedValue([product("a", { brandName: evil })]);
+    const { container } = render(<ElectronicsShopView />);
+    await screen.findByTestId("electronicos-tarjeta-a");
+
+    expect(screen.getByTestId("electronicos-marca-a")).toHaveTextContent(evil);
+    expect(container.querySelector("img[onerror], b")).toBeNull();
+  });
+
+  it("asks only for electronics and sends the chosen state, categories and price range", async () => {
     api.getProducts.mockResolvedValue([product("a")]);
     render(<ElectronicsShopView />);
     await screen.findByTestId("electronicos-tarjeta-a");
@@ -46,10 +69,9 @@ describe("ElectronicsShopView", () => {
     await userEvent.click(screen.getByTestId("electronicos-categoria-Mobile"));
     await userEvent.click(screen.getByTestId("electronicos-categoria-Console"));
     await vi.waitFor(() => expect(api.getProducts).toHaveBeenLastCalledWith({ area: "Electronics", usage: "Used", category: "Mobile,Console" }));
-    await userEvent.click(await screen.findByTestId("electronicos-marca-b1"));
     await userEvent.type(screen.getByTestId("electronicos-precio-min"), "1000");
     await userEvent.type(screen.getByTestId("electronicos-precio-max"), "9000");
-    await vi.waitFor(() => expect(api.getProducts).toHaveBeenLastCalledWith({ area: "Electronics", usage: "Used", category: "Mobile,Console", brandId: "b1", minPrice: 1000, maxPrice: 9000 }));
+    await vi.waitFor(() => expect(api.getProducts).toHaveBeenLastCalledWith({ area: "Electronics", usage: "Used", category: "Mobile,Console", minPrice: 1000, maxPrice: 9000 }));
 
     await userEvent.click(screen.getByTestId("electronicos-estado-Used"));
     await vi.waitFor(() => expect(api.getProducts).toHaveBeenLastCalledWith(expect.not.objectContaining({ usage: expect.anything() })));

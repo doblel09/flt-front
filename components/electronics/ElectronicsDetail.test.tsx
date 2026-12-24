@@ -39,6 +39,18 @@ describe("ProductDetailView de electrónicos", () => {
     expect(screen.getByTestId("electronico-volver")).toHaveTextContent("Volver a la tienda");
   });
 
+  it("TIE-10: shows the written brand (no brand id) and nothing when there is none and no model", async () => {
+    api.getProduct.mockResolvedValue(detail({ brandId: null, brandName: "Mi marca propia" }));
+    const { unmount } = render(<ProductDetailView id="p1" kind="electronics" />);
+    expect(await screen.findByTestId("electronico-marca-modelo")).toHaveTextContent("Mi marca propia X1");
+    unmount();
+
+    api.getProduct.mockResolvedValue(detail({ brandId: null, brandName: null, model: null }));
+    render(<ProductDetailView id="p1" kind="electronics" />);
+    await screen.findByTestId("electronico-nombre");
+    expect(screen.queryByTestId("electronico-marca-modelo")).not.toBeInTheDocument();
+  });
+
   it("a new product says Nuevo and shows no condition, and nothing about installation", async () => {
     api.getProduct.mockResolvedValue(detail({ usage: "New", condition: null, warranty: null }));
     render(<ProductDetailView id="p1" kind="electronics" />);
