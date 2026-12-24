@@ -8,6 +8,7 @@ export class VisitLocationPage {
   readonly references: Locator;
   readonly map: Locator;
   readonly useMyLocation: Locator;
+  /** Debe quedar vacío: la pantalla no muestra mensajes bajo el mapa. */
   readonly status: Locator;
   readonly statusError: Locator;
   readonly continueButton: Locator;
@@ -17,7 +18,13 @@ export class VisitLocationPage {
   readonly changeLocation: Locator;
   readonly step: Locator;
 
+  /** Cuántas veces la pantalla preguntó el cálculo a la API (TAR-08). */
+  quoteRequests = 0;
+
   constructor(private readonly page: Page) {
+    page.on("request", (request) => {
+      if (request.url().includes("/v1/visits/quote")) this.quoteRequests++;
+    });
     this.address = page.getByTestId("ubicacion-direccion");
     this.city = page.getByTestId("ubicacion-ciudad");
     this.references = page.getByTestId("ubicacion-referencias");
@@ -45,18 +52,34 @@ export class VisitLocationPage {
 
   /**
    * Mueve el mapa con el teclado: cada flecha lo corre 80 px (unos 2.9 km) y el punto es el centro.
-   * Leaflet anima cada paso y pierde los que llegan mientras anima, así que se espera a que el cobro cambie antes del siguiente.
+   * Leaflet anima cada paso y pierde los que llegan mientras anima, así que se espera a que el punto cambie antes del siguiente.
+   * Mover el mapa no calcula nada (TAR-08): el cálculo es de «Continuar».
    */
   async moveMap(key: "ArrowLeft" | "ArrowRight" | "ArrowUp" | "ArrowDown", presses: number) {
-    await this.map.focus();
     for (let i = 0; i < presses; i++) {
-      const answer = this.status.or(this.outOfZone);
-      const before = (await answer.count()) > 0 ? await answer.first().innerText() : null;
-      await this.page.keyboard.press(key);
-      if (before === null) await expect(answer).toBeVisible();
-      else await expect(answer).not.toHaveText(before);
-      await expect(this.status.filter({ hasText: "Calculando" })).toHaveCount(0);
+      const before = await this.map.getAttribute("data-point");
+      // Leaflet pierde la flecha que llega mientras anima o antes de estar listo: si el punto no cambia, se vuelve a pulsar.
+      await expect(async () => {
+        await this.map.focus();
+        await this.page.keyboard.press(key);
+        await expect(this.map).not.toHaveAttribute("data-point", before ?? "", { timeout: 2_000 });
+      }).toPass({ timeout: 15_000 });
     }
+  }
+
+  /** «Continuar» calcula la distancia (muestra «Calculando…»); al terminar sigue al calendario o muestra el fuera de zona. */
+  async continueAndWait() {
+    await this.continueButton.click();
+    await expect(this.continueButton.filter({ hasText: "Calculando" })).toHaveCount(0);
+  }
+
+  async expectAppointmentStepOpen() {
+    await expect(this.page).toHaveURL(/\/(reparar|comprar)\/cita/);
+  }
+
+  async goBack() {
+    await this.page.goBack();
+    await expect(this.map).toBeVisible();
   }
 
   async fillAddress(address: string, city: string) {

@@ -77,7 +77,6 @@ test.describe("Solicitud de reparación (E2E-01, E2E-02, E2E-04, E2E-20)", () =>
     await location.fillAddress("Calle de Prueba 1, Los Mameyes", "Santo Domingo Este");
     await location.references.fill("Portón negro");
     await location.moveMap("ArrowLeft", 1);
-    await expect(location.status).toContainText(/Llegamos a tu zona/);
     await location.continueButton.click();
 
     // Paso 3: se elige la última hora del día (otras pruebas usan las primeras).

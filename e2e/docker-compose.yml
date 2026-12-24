@@ -66,6 +66,9 @@ services:
       Web__BaseUrl: http://localhost:3000
       # Sin cuenta de Google: distancia en línea recta, solo para el E2E.
       Travel__Provider: StraightLine
+      # TAR-09: todo el recorrido sale de una sola IP y de pocas sesiones: se suben los límites de cálculo para que las pruebas no se bloqueen.
+      Travel__Limits__PerSession: "100000"
+      Travel__Limits__PerIp: "100000"
       Storage__Endpoint: http://garage:3900
       Storage__PublicUrl: http://localhost:3900
       Storage__Bucket: flt-files

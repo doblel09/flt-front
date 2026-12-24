@@ -36,6 +36,7 @@ export function EquipmentAppointmentPage() {
         <AppointmentStep
           latitude={point.latitude}
           longitude={point.longitude}
+          city={draft.location?.city}
           items={items}
           kind="equipment"
           locationHref="/comprar/ubicacion"

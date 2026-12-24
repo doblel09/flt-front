@@ -49,7 +49,6 @@ test.describe("Pago inicial y saldo de una compra de equipos (E2E-12, EQU-06, EQ
     await expect(location.map).toBeVisible();
     await location.fillAddress("Calle de Prueba 5, Los Mameyes", "Santo Domingo Este");
     await location.moveMap("ArrowLeft", 1);
-    await expect(location.status).toContainText(/Llegamos a tu zona/);
     await location.continueButton.click();
 
     await appointment.expectOpen();

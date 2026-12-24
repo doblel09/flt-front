@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import dynamic from "next/dynamic";
 import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
 import { LinkButton } from "@/components/ui/LinkButton";
 import { ApiError, quoteVisit } from "@/lib/api/client";
 import type { VisitQuoteDto } from "@/lib/api/types";
+import { getStoredQuote, storeQuote } from "@/lib/visits/quoteStore";
 import { whatsAppLink } from "@/lib/visits/whatsapp";
 
 // Leaflet necesita el navegador: el mapa se carga ya montado, como en Ajustes.
@@ -14,57 +15,33 @@ const PointMap = dynamic(() => import("@/components/settings/StartPointMap").the
 
 export type VisitLocation = { address: string; city: string; references: string; latitude: number; longitude: number; quote: VisitQuoteDto };
 
-/** Lo que se espera tras mover el mapa antes de preguntar la distancia: no se pregunta en cada arrastre. */
-export const QUOTE_DELAY_MS = 400;
-
 const GENERIC = "Ocurrió un error inesperado. Intenta de nuevo.";
 const GEO_FAILED = "No pudimos obtener tu ubicación. Mueve el mapa hasta tu puerta.";
 
 type Point = { latitude: number; longitude: number };
-type Distance = { kind: "idle" } | { kind: "loading" } | { kind: "error"; message: string } | { kind: "ready"; quote: VisitQuoteDto };
 
 /**
  * Dirección y ubicación de la visita (009, diseño reparar-2-ubicacion y reparar-2-fuera-de-zona).
- * Al marcar el punto pregunta la distancia al servidor. Hasta la cobertura deja continuar; más lejos ofrece WhatsApp.
- * Si no se puede medir, también deja continuar: el técnico coordina con el cliente (TAR-06).
+ * Mover el mapa no consulta nada (TAR-08): el cálculo se hace al pulsar «Continuar», una vez por punto, y se guarda en la pestaña.
+ * Dentro de la cobertura sigue al calendario. Más lejos ofrece WhatsApp aquí mismo. Si no se pudo medir o se alcanzó el límite
+ * (TAR-06, TAR-09) también sigue: la pantalla siguiente lo explica y el técnico coordina con el cliente.
  */
 export function LocationStep({ onContinue, initial }: { onContinue: (location: VisitLocation) => void; /** Lo que ya se llenó, al volver a este paso. */ initial?: VisitLocation | null }) {
   const [address, setAddress] = useState(initial?.address ?? "");
   const [city, setCity] = useState(initial?.city ?? "");
   const [references, setReferences] = useState(initial?.references ?? "");
   const [point, setPoint] = useState<Point | null>(initial ? { latitude: initial.latitude, longitude: initial.longitude } : null);
-  const [distance, setDistance] = useState<Distance>(initial ? { kind: "loading" } : { kind: "idle" });
-  const [dismissed, setDismissed] = useState(false);
+  const [calculating, setCalculating] = useState(false);
+  const [outOfZoneQuote, setOutOfZoneQuote] = useState<VisitQuoteDto | null>(null);
+  const [quoteError, setQuoteError] = useState<string | null>(null);
   const [errors, setErrors] = useState<{ address?: string; city?: string; point?: string }>({});
   const [geoError, setGeoError] = useState<string | null>(null);
 
-  // Cada punto nuevo pregunta su cobro; una respuesta de un punto anterior se descarta.
-  useEffect(() => {
-    if (!point) return;
-    let cancelled = false;
-    const timer = setTimeout(() => {
-      quoteVisit(point.latitude, point.longitude).then(
-        (quote) => {
-          if (cancelled) return;
-          setDistance({ kind: "ready", quote });
-          setDismissed(false);
-        },
-        (e: unknown) => {
-          if (!cancelled) setDistance({ kind: "error", message: e instanceof ApiError ? e.message : GENERIC });
-        },
-      );
-    }, QUOTE_DELAY_MS);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [point]);
-
   const movePoint = (latitude: number, longitude: number) => {
-    setDistance({ kind: "loading" });
     setPoint({ latitude, longitude });
     setErrors((current) => ({ ...current, point: undefined }));
     setGeoError(null);
+    setQuoteError(null);
   };
 
   const useMyLocation = () => {
@@ -76,17 +53,36 @@ export function LocationStep({ onContinue, initial }: { onContinue: (location: V
     );
   };
 
-  const quote = distance.kind === "ready" ? distance.quote : null;
-  const outOfZone = quote?.status === "OutOfZone" && !dismissed;
+  const outOfZone = outOfZoneQuote !== null;
 
-  const next = () => {
+  const next = async () => {
     const found = {
       address: address.trim() ? undefined : "Escribe la dirección de la visita.",
       city: city.trim() ? undefined : "Escribe tu ciudad.",
       point: point ? undefined : "Marca en el mapa el punto de la visita.",
     };
     setErrors(found);
-    if (found.address || found.city || found.point || !point || !quote) return;
+    if (found.address || found.city || found.point || !point || calculating) return;
+    setQuoteError(null);
+
+    // El mismo punto no se calcula dos veces: el resultado guardado de la pestaña se reutiliza.
+    // Un fallo del servicio de rutas no se recuerda: no gasta cupo en el servidor, así que volver a intentar es seguro y no queda atascado.
+    // El límite alcanzado sí se recuerda: volver a preguntar no cambiaría nada.
+    let quote = getStoredQuote(point.latitude, point.longitude);
+    if (quote?.status === "Unavailable" && quote.reason !== "LimitReached") quote = null;
+    if (!quote) {
+      setCalculating(true);
+      try {
+        quote = await quoteVisit(point.latitude, point.longitude);
+        storeQuote(point.latitude, point.longitude, quote);
+      } catch (e) {
+        setQuoteError(e instanceof ApiError ? e.message : GENERIC);
+        return;
+      } finally {
+        setCalculating(false);
+      }
+    }
+    if (quote.status === "OutOfZone") return setOutOfZoneQuote(quote);
     onContinue({ address: address.trim(), city: city.trim(), references: references.trim(), latitude: point.latitude, longitude: point.longitude, quote });
   };
 
@@ -94,7 +90,7 @@ export function LocationStep({ onContinue, initial }: { onContinue: (location: V
     <div className="flex flex-col gap-5">
       <div>
         <h1 className="font-titulo text-3xl font-bold text-azul-oscuro">¿Dónde es la visita?</h1>
-        <p className="mt-2 text-gris">{outOfZone ? "Mueve el mapa hasta que el marcador quede en tu puerta." : "Con esto calculamos la distancia y llegamos sin perdernos."}</p>
+        <p className="mt-2 text-gris">{outOfZone ? "Mueve el mapa hasta que el marcador quede en tu puerta." : "Con esto llegamos sin perdernos."}</p>
       </div>
 
       {/* Oculto, no quitado: lo escrito se conserva al cambiar la ubicación. */}
@@ -136,8 +132,8 @@ export function LocationStep({ onContinue, initial }: { onContinue: (location: V
         </p>
       ) : null}
 
-      {outOfZone && quote ? (
-        <OutOfZone quote={quote} point={point!} onChange={() => setDismissed(true)} />
+      {outOfZoneQuote && point ? (
+        <OutOfZone quote={outOfZoneQuote} point={point} onChange={() => setOutOfZoneQuote(null)} />
       ) : (
         <>
           <Button testId="ubicacion-mi-ubicacion" variant="outline" onClick={useMyLocation}>
@@ -149,42 +145,18 @@ export function LocationStep({ onContinue, initial }: { onContinue: (location: V
             </p>
           ) : null}
 
-          <DistanceStatus distance={distance} />
+          {quoteError ? (
+            <p data-testid="ubicacion-estado-error" role="alert" className="font-semibold text-rojo">
+              {quoteError}
+            </p>
+          ) : null}
 
-          <Button testId="ubicacion-continuar" disabled={distance.kind === "loading"} onClick={next}>
-            Continuar
+          <Button testId="ubicacion-continuar" loading={calculating} onClick={() => void next()}>
+            {calculating ? "Calculando…" : "Continuar"}
           </Button>
         </>
       )}
     </div>
-  );
-}
-
-function DistanceStatus({ distance }: { distance: Distance }) {
-  if (distance.kind === "idle") return null;
-  if (distance.kind === "loading")
-    return (
-      <p data-testid="ubicacion-estado" role="status" className="text-gris">
-        Calculando la distancia…
-      </p>
-    );
-  if (distance.kind === "error")
-    return (
-      <p data-testid="ubicacion-estado-error" role="alert" className="font-semibold text-rojo">
-        {distance.message}
-      </p>
-    );
-
-  if (distance.quote.status === "Unavailable")
-    return (
-      <p data-testid="ubicacion-estado" role="status" className="font-semibold text-ocre">
-        No pudimos calcular la distancia. Puedes continuar: el técnico coordinará contigo la visita.
-      </p>
-    );
-  return (
-    <p data-testid="ubicacion-estado" role="status" className="font-semibold text-verde">
-      Llegamos a tu zona. Estás a {distance.quote.distanceKm.toFixed(1)} km.
-    </p>
   );
 }
 

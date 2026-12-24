@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api/client";
 import type { HoldDto, SlotsDto, VisitQuoteDto } from "@/lib/api/types";
+import { storeQuote } from "@/lib/visits/quoteStore";
 import { AppointmentStep } from "./AppointmentStep";
 
 const api = vi.hoisted(() => ({ quoteVisit: vi.fn(), findSlots: vi.fn(), holdSlot: vi.fn(), releaseHold: vi.fn() }));
@@ -12,7 +13,12 @@ vi.mock("@/lib/api/client", async (original) => ({ ...(await original<typeof imp
 const DATES = ["2026-12-22", "2026-12-23", "2026-12-24", "2026-12-25", "2026-12-26", "2026-12-27", "2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02", "2027-01-03", "2027-01-04"];
 const slot = (start: string) => ({ start, end: `${String(Number(start.slice(0, 2)) + 1).padStart(2, "0")}:00` });
 
-const covered: VisitQuoteDto = { status: "Covered", distanceKm: 8.4, baseFee: 1000, distanceFee: 420, total: 1420, coverageKm: 15, whatsApp: null };
+const covered: VisitQuoteDto = { status: "Covered", distanceKm: 8.4, baseFee: 1000, distanceFee: 420, total: 1420, coverageKm: 15, whatsApp: null, reason: null, limit: null };
+
+const LAT = 18.4861;
+const LON = -69.8312;
+/** El cálculo lo guardó la ubicación al pulsar «Continuar» (TAR-08): este paso solo lo lee. */
+const saveQuote = (quote: VisitQuoteDto) => storeQuote(LAT, LON, quote);
 
 function slots(overrides: Record<string, string[]> = {}): SlotsDto {
   const withHours: Record<string, string[]> = { "2026-12-23": ["08:00", "11:00", "11:30", "14:00", "14:30", "16:00"], "2026-12-24": ["09:00"], ...overrides };
@@ -25,7 +31,8 @@ const onContinue = vi.fn();
 beforeEach(() => {
   Object.values(api).forEach((m) => m.mockReset());
   onContinue.mockReset();
-  api.quoteVisit.mockResolvedValue(covered);
+  window.sessionStorage.clear();
+  saveQuote(covered);
   api.findSlots.mockResolvedValue(slots());
 });
 afterEach(() => vi.restoreAllMocks());
@@ -35,12 +42,12 @@ const ready = () => screen.findByTestId("cita-calendario");
 const dayButton = (date: string) => screen.getByTestId(`cita-dia-${date}`);
 
 describe("AppointmentStep — the calendar and the hours (CIT-01)", () => {
-  it("asks for the quote and the hours of the point and shows loading meanwhile", async () => {
+  it("reads the saved quote, asks only for the hours of the point and shows loading meanwhile (TAR-08)", async () => {
     renderStep();
 
     expect(screen.getByTestId("cita-cargando")).toBeInTheDocument();
     await ready();
-    expect(api.quoteVisit).toHaveBeenCalledWith(18.4861, -69.8312);
+    expect(api.quoteVisit).not.toHaveBeenCalled();
     expect(api.findSlots).toHaveBeenCalledWith(18.4861, -69.8312);
   });
 
@@ -115,6 +122,18 @@ describe("AppointmentStep — the charge (REP-03)", () => {
     expect(screen.getByTestId("cita-cobro-distancia")).toHaveTextContent("RD$420");
     expect(screen.getByTestId("cita-cobro-total")).toHaveTextContent("RD$1,420");
     expect(card).toHaveTextContent("Puedes pagar al recibir la visita. Si apruebas la reparación, te descontamos este monto completo.");
+  });
+});
+
+describe("AppointmentStep — the summary of the visit (diseño reparar-3-cita-resumen)", () => {
+  it("shows the city, the distance and a link to change the location, above the calendar", async () => {
+    render(<AppointmentStep latitude={LAT} longitude={LON} city="Santo Domingo Este" onContinue={onContinue} />);
+    await ready();
+
+    const summary = screen.getByTestId("cita-resumen-visita");
+    expect(summary).toHaveTextContent("Visita en Santo Domingo Este");
+    expect(summary).toHaveTextContent("Estás a 8.4 km · Llegamos a tu zona");
+    expect(screen.getByTestId("cita-cambiar-ubicacion")).toHaveAttribute("href", "/reparar/ubicacion");
   });
 });
 
@@ -204,7 +223,7 @@ describe("AppointmentStep — two clients, one hour (CIT-05, E2E-10)", () => {
 
 describe("AppointmentStep — when there are no hours to offer", () => {
   it("more than the coverage: no calendar, and a way back to the location", async () => {
-    api.quoteVisit.mockResolvedValue({ ...covered, status: "OutOfZone", total: 0 });
+    saveQuote({ ...covered, status: "OutOfZone", total: 0 });
     api.findSlots.mockResolvedValue({ status: "OutOfZone", days: slots().days.map((d) => ({ ...d, slots: [] })) });
     renderStep();
 
@@ -217,17 +236,50 @@ describe("AppointmentStep — when there are no hours to offer", () => {
 
   it("when the distance could not be measured it lets the person continue with no hour and no charge (TAR-06)", async () => {
     const unavailable: VisitQuoteDto = { ...covered, status: "Unavailable", distanceKm: 0, baseFee: 0, distanceFee: 0, total: 0 };
-    api.quoteVisit.mockResolvedValue(unavailable);
-    api.findSlots.mockResolvedValue({ status: "Unavailable", days: slots().days.map((d) => ({ ...d, slots: [] })) });
+    saveQuote(unavailable);
     renderStep();
 
-    expect(await screen.findByTestId("cita-sin-medir")).toHaveTextContent("el técnico coordinará contigo la visita");
+    expect(await screen.findByTestId("cita-no-disponible")).toHaveTextContent("No pudimos calcular la distancia");
+    expect(screen.getByTestId("cita-sin-medir")).toHaveTextContent("el técnico coordinará contigo la visita");
+    expect(screen.queryByTestId("cita-limite")).not.toBeInTheDocument();
+    expect(api.quoteVisit).not.toHaveBeenCalled();
+    expect(api.findSlots).not.toHaveBeenCalled();
     expect(screen.queryByTestId("cita-calendario")).not.toBeInTheDocument();
     expect(screen.queryByTestId("cita-cobro")).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByTestId("cita-continuar"));
 
     expect(onContinue).toHaveBeenCalledWith({ hold: null, quote: unavailable });
+  });
+
+  it("when the limit was reached it says «N de N» with the limit the server sent, and lets the person continue with no hour and no charge (TAR-09)", async () => {
+    const limited: VisitQuoteDto = { ...covered, status: "Unavailable", distanceKm: 0, baseFee: 0, distanceFee: 0, total: 0, reason: "LimitReached", limit: 4 };
+    saveQuote(limited);
+    renderStep();
+
+    const panel = await screen.findByTestId("cita-limite");
+
+    expect(panel).toHaveTextContent("Ya calculamos 4 direcciones");
+    expect(panel).toHaveTextContent("Para cuidar el servicio, no podemos calcular otra ahora. El técnico coordinará contigo la visita, sin cita ni cobro por ahora.");
+    expect(screen.getByTestId("cita-limite-conteo")).toHaveTextContent("4 de 4 direcciones calculadas");
+    expect(screen.queryByTestId("cita-no-disponible")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("cita-calendario")).not.toBeInTheDocument();
+    expect(api.quoteVisit).not.toHaveBeenCalled();
+    expect(api.findSlots).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByTestId("cita-continuar"));
+
+    expect(onContinue).toHaveBeenCalledWith({ hold: null, quote: limited });
+  });
+
+  it("without a saved quote it never asks Google: it sends the person back to the location", async () => {
+    window.sessionStorage.clear();
+    renderStep();
+
+    expect(await screen.findByTestId("cita-sin-calculo")).toHaveTextContent("Primero marca dónde es la visita");
+    expect(screen.getByTestId("cita-cambiar-ubicacion")).toHaveAttribute("href", "/reparar/ubicacion");
+    expect(api.quoteVisit).not.toHaveBeenCalled();
+    expect(api.findSlots).not.toHaveBeenCalled();
   });
 
   it("when loading fails it shows the message and «Reintentar» tries again", async () => {
@@ -296,7 +348,7 @@ describe("AppointmentStep — compra de equipos (021)", () => {
 
   it("offers to change the location in the purchase flow", async () => {
     api.findSlots.mockResolvedValue({ status: "OutOfZone", days: [] });
-    api.quoteVisit.mockResolvedValue({ ...covered, status: "OutOfZone" });
+    saveQuote({ ...covered, status: "OutOfZone" });
     renderEquipment();
 
     expect(await screen.findByTestId("cita-cambiar-ubicacion")).toHaveAttribute("href", "/comprar/ubicacion");

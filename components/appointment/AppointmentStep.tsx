@@ -4,10 +4,11 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { ErrorMessage } from "@/components/ui/ErrorMessage";
-import { ApiError, findSlots, holdSlot, quoteVisit } from "@/lib/api/client";
+import { ApiError, findSlots, holdSlot } from "@/lib/api/client";
 import type { CartItemDto, HoldDto, SlotDayDto, VisitQuoteDto } from "@/lib/api/types";
 import { addDays, dayName, monthsLabel, parseIsoDate, timeLabel, toMinutes } from "@/lib/availability/blocks";
 import { pesos } from "@/lib/visits/money";
+import { getStoredQuote } from "@/lib/visits/quoteStore";
 
 export type AppointmentChoice = { hold: HoldDto | null; quote: VisitQuoteDto };
 
@@ -17,6 +18,7 @@ const WEEK = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
 type Load =
   | { kind: "loading" }
   | { kind: "error"; message: string }
+  | { kind: "missing" }
   | { kind: "ready"; quote: VisitQuoteDto; days: SlotDayDto[]; status: VisitQuoteDto["status"] };
 
 /** «2 h», «1 h 30 min», «45 min». */
@@ -31,10 +33,12 @@ const mondayFirst = (weekday: number) => (weekday + 6) % 7;
 
 /**
  * Elegir fecha y hora de la visita (010, diseño reparar-3-cita): los próximos 14 días, las horas del día elegido y el cobro.
+ * El cálculo de la distancia lo hizo la ubicación al pulsar «Continuar» (TAR-08) y está guardado en la pestaña: aquí solo se lee,
+ * nunca se consulta. Sin ese cálculo se pide volver a la ubicación.
  * Al elegir una hora se aparta por 10 minutos. Si otro cliente la tomó antes, se muestran las horas que quedan sin salir del paso.
  */
 export function AppointmentStep({
-  latitude, longitude, onContinue, items, kind = "repair", locationHref = "/reparar/ubicacion",
+  latitude, longitude, onContinue, items, kind = "repair", locationHref = "/reparar/ubicacion", city,
 }: {
   latitude: number;
   longitude: number;
@@ -44,6 +48,8 @@ export function AppointmentStep({
   kind?: "repair" | "equipment";
   /** A dónde lleva «Cambiar la ubicación». */
   locationHref?: string;
+  /** La ciudad escrita en la ubicación, para el resumen de la visita. */
+  city?: string;
 }) {
   const [state, setState] = useState<Load>({ kind: "loading" });
   const [days, setDays] = useState<SlotDayDto[]>([]);
@@ -53,10 +59,13 @@ export function AppointmentStep({
   const [error, setError] = useState<string | null>(null);
 
   const fetchAll = useCallback(async (): Promise<{ state: Load; days: SlotDayDto[] }> => {
+    const quote = getStoredQuote(latitude, longitude);
+    if (!quote) return { state: { kind: "missing" }, days: [] };
+    // Sin cobertura o sin medir no hay horas que pedir.
+    if (quote.status !== "Covered") return { state: { kind: "ready", quote, days: [], status: quote.status }, days: [] };
     try {
-      const [quote, slots] = await Promise.all([quoteVisit(latitude, longitude), items ? findSlots(latitude, longitude, items) : findSlots(latitude, longitude)]);
-      const status = quote.status !== "Covered" ? quote.status : slots.status;
-      return { state: { kind: "ready", quote, days: slots.days, status }, days: slots.days };
+      const slots = await (items ? findSlots(latitude, longitude, items) : findSlots(latitude, longitude));
+      return { state: { kind: "ready", quote, days: slots.days, status: slots.status }, days: slots.days };
     } catch (e) {
       return { state: { kind: "error", message: e instanceof ApiError ? e.message : GENERIC }, days: [] };
     }
@@ -118,6 +127,16 @@ export function AppointmentStep({
       </div>
     );
 
+  if (state.kind === "missing")
+    return (
+      <p data-testid="cita-sin-calculo" className="rounded-lg border border-borde bg-white p-4 text-azul-oscuro">
+        Primero marca dónde es la visita.{" "}
+        <Link data-testid="cita-cambiar-ubicacion" href={locationHref} className="font-semibold text-azul underline">
+          Ir a la ubicación
+        </Link>
+      </p>
+    );
+
   const { quote, status } = state;
 
   if (status === "OutOfZone")
@@ -131,16 +150,31 @@ export function AppointmentStep({
       </section>
     );
 
-  if (status === "Unavailable")
+  if (status === "Unavailable") {
+    const limited = quote.reason === "LimitReached" && typeof quote.limit === "number";
     return (
-      <section data-testid="cita-sin-medir" className="flex flex-col gap-4 rounded-xl border border-borde bg-white p-5">
-        <h1 className="font-titulo text-2xl font-bold text-azul-oscuro">Elige fecha y hora</h1>
-        <p className="font-semibold text-ocre">No pudimos calcular la distancia, así que no podemos ofrecerte horas ahora. Puedes continuar: el técnico coordinará contigo la visita.</p>
+      <section data-testid="cita-sin-medir" className="flex flex-col gap-6">
+        <h1 className="font-titulo text-3xl font-bold text-azul-oscuro">Elige fecha y hora</h1>
+        {limited ? (
+          <div data-testid="cita-limite" role="status" className="rounded-lg border border-l-[6px] border-azul bg-azul-claro p-4">
+            <h2 className="text-lg font-semibold text-azul-oscuro">Ya calculamos {quote.limit} direcciones</h2>
+            <p className="mt-1 text-azul-oscuro">Para cuidar el servicio, no podemos calcular otra ahora. El técnico coordinará contigo la visita, sin cita ni cobro por ahora.</p>
+            <p data-testid="cita-limite-conteo" className="mt-3 inline-block rounded-full border border-azul bg-white px-4 py-1.5 text-sm font-semibold text-azul">
+              {quote.limit} de {quote.limit} direcciones calculadas
+            </p>
+          </div>
+        ) : (
+          <div data-testid="cita-no-disponible" role="status" className="rounded-lg border border-ocre bg-[#FFF6E5] p-4">
+            <h2 className="text-lg font-semibold text-azul-oscuro">No pudimos calcular la distancia</h2>
+            <p className="mt-1 text-azul-oscuro">No podemos ofrecerte horas ahora. Puedes continuar: el técnico coordinará contigo la visita.</p>
+          </div>
+        )}
         <Button testId="cita-continuar" onClick={() => onContinue({ hold: null, quote })}>
           Continuar
         </Button>
       </section>
     );
+  }
 
   const dates = days.map((d) => d.date);
   const hasHours = firstWithHours(days) !== null;
@@ -161,6 +195,16 @@ export function AppointmentStep({
             La instalación toma {durationText(duration)}.
           </p>
         ) : null}
+      </div>
+
+      <div data-testid="cita-resumen-visita" role="status" className="flex items-center justify-between gap-3 rounded-lg border border-borde-campo bg-azul-claro px-3.5 py-3">
+        <div>
+          {city ? <p className="text-sm text-gris">Visita en {city}</p> : null}
+          <p className="font-semibold text-verde">Estás a {quote.distanceKm.toFixed(1)} km · Llegamos a tu zona</p>
+        </div>
+        <Link data-testid="cita-cambiar-ubicacion" href={locationHref} className="whitespace-nowrap py-2.5 pl-1.5 font-semibold text-azul underline">
+          Cambiar
+        </Link>
       </div>
 
       {!hasHours ? (

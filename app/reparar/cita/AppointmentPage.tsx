@@ -25,6 +25,7 @@ export function AppointmentPage() {
         <AppointmentStep
           latitude={point.latitude}
           longitude={point.longitude}
+          city={draft.location?.city}
           onContinue={(choice) => {
             update({ appointment: choice });
             router.push("/reparar/confirmar");

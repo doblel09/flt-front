@@ -141,6 +141,10 @@ export type VisitQuoteDto = {
   total: number;
   coverageKm: number;
   whatsApp: string | null;
+  /** `LimitReached`: el visitante agotó sus cálculos (TAR-09); `status` es `Unavailable`. */
+  reason?: "LimitReached" | null;
+  /** El tope alcanzado (2 por sesión o 4 por IP), solo con `LimitReached`. */
+  limit?: number | null;
 };
 
 // --- horas y apartados (010) ---

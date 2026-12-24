@@ -1,8 +1,9 @@
-import { act, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api/client";
 import type { VisitQuoteDto } from "@/lib/api/types";
+import { getStoredQuote, storeQuote } from "@/lib/visits/quoteStore";
 import { LocationStep } from "./LocationStep";
 
 const api = vi.hoisted(() => ({ quoteVisit: vi.fn() }));
@@ -15,13 +16,15 @@ vi.mock("@/components/settings/StartPointMap", () => ({
       <span data-testid="mapa-punto">{latitude === null ? "sin punto" : `${latitude},${longitude}`}</span>
       <button type="button" data-testid="mapa-mover" onClick={() => onChange(18.5, -69.9)}>mover</button>
       <button type="button" data-testid="mapa-mover-lejos" onClick={() => onChange(18.9, -70.4)}>mover lejos</button>
+      <button type="button" data-testid="mapa-mover-casi" onClick={() => onChange(18.50004, -69.90003)}>mover un poco</button>
     </div>
   ),
 }));
 
-const covered: VisitQuoteDto = { status: "Covered", distanceKm: 8.4, baseFee: 1000, distanceFee: 420, total: 1420, coverageKm: 15, whatsApp: null };
-const outOfZone: VisitQuoteDto = { status: "OutOfZone", distanceKm: 22.3, baseFee: 0, distanceFee: 0, total: 0, coverageKm: 15, whatsApp: "+1 809 555 0100" };
-const unavailable: VisitQuoteDto = { status: "Unavailable", distanceKm: 0, baseFee: 0, distanceFee: 0, total: 0, coverageKm: 15, whatsApp: null };
+const covered: VisitQuoteDto = { status: "Covered", distanceKm: 8.4, baseFee: 1000, distanceFee: 420, total: 1420, coverageKm: 15, whatsApp: null, reason: null, limit: null };
+const outOfZone: VisitQuoteDto = { status: "OutOfZone", distanceKm: 22.3, baseFee: 0, distanceFee: 0, total: 0, coverageKm: 15, whatsApp: "+1 809 555 0100", reason: null, limit: null };
+const unavailable: VisitQuoteDto = { status: "Unavailable", distanceKm: 0, baseFee: 0, distanceFee: 0, total: 0, coverageKm: 15, whatsApp: null, reason: null, limit: null };
+const limitReached: VisitQuoteDto = { ...unavailable, reason: "LimitReached", limit: 2 };
 
 const onContinue = vi.fn();
 const geolocation = { getCurrentPosition: vi.fn() };
@@ -30,6 +33,7 @@ beforeEach(() => {
   Object.values(api).forEach((m) => m.mockReset());
   onContinue.mockReset();
   geolocation.getCurrentPosition.mockReset();
+  window.sessionStorage.clear();
   Object.defineProperty(navigator, "geolocation", { value: geolocation, configurable: true });
 });
 afterEach(() => vi.restoreAllMocks());
@@ -85,59 +89,51 @@ describe("LocationStep — the form", () => {
   });
 });
 
-describe("LocationStep — the distance", () => {
-  it("moving the map asks for the quote of that point and says how far it is", async () => {
-    api.quoteVisit.mockResolvedValue(covered);
-    render(<LocationStep onContinue={onContinue} />);
-
-    await userEvent.click(screen.getByTestId("mapa-mover"));
-
-    expect(screen.getByTestId("ubicacion-estado")).toHaveTextContent("Calculando la distancia");
-    expect(await screen.findByText("Llegamos a tu zona. Estás a 8.4 km.")).toBeInTheDocument();
-    expect(api.quoteVisit).toHaveBeenCalledTimes(1);
-    expect(api.quoteVisit).toHaveBeenCalledWith(18.5, -69.9);
-  });
-
-  it("while the person keeps moving the map only the last point is asked", async () => {
-    api.quoteVisit.mockResolvedValue(covered);
+describe("LocationStep — the quote is asked on «Continuar» (TAR-08)", () => {
+  it("moving the map many times asks nothing and shows no message under the map", async () => {
     render(<LocationStep onContinue={onContinue} />);
 
     await userEvent.click(screen.getByTestId("mapa-mover"));
     await userEvent.click(screen.getByTestId("mapa-mover-lejos"));
+    await userEvent.click(screen.getByTestId("mapa-mover"));
 
-    await screen.findByText(/Llegamos a tu zona/);
-    expect(api.quoteVisit).toHaveBeenCalledTimes(1);
-    expect(api.quoteVisit).toHaveBeenCalledWith(18.9, -70.4);
+    expect(api.quoteVisit).not.toHaveBeenCalled();
+    expect(screen.getByTestId("mapa-punto")).toHaveTextContent("18.5,-69.9");
+    expect(screen.queryByTestId("ubicacion-estado")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Calculando|Llegamos a tu zona|No pudimos/)).not.toBeInTheDocument();
   });
 
-  it("an answer for an old point does not replace the one for the new point", async () => {
-    let resolveOld: (quote: VisitQuoteDto) => void = () => {};
-    api.quoteVisit
-      .mockImplementationOnce(() => new Promise<VisitQuoteDto>((resolve) => (resolveOld = resolve)))
-      .mockResolvedValueOnce(outOfZone);
+  it("«Usar mi ubicación actual» moves the map but does not ask either", async () => {
+    geolocation.getCurrentPosition.mockImplementation((ok: (p: unknown) => void) => ok({ coords: { latitude: 18.47, longitude: -69.88 } }));
     render(<LocationStep onContinue={onContinue} />);
 
-    await userEvent.click(screen.getByTestId("mapa-mover"));
-    await vi.waitFor(() => expect(api.quoteVisit).toHaveBeenCalledTimes(1));
-    await userEvent.click(screen.getByTestId("mapa-mover-lejos"));
-    await screen.findByTestId("ubicacion-fuera-de-zona");
+    await userEvent.click(screen.getByTestId("ubicacion-mi-ubicacion"));
 
-    await act(async () => resolveOld(covered));
-
-    expect(screen.getByTestId("ubicacion-fuera-de-zona")).toBeInTheDocument();
-    expect(screen.queryByText(/Llegamos a tu zona/)).not.toBeInTheDocument();
+    expect(screen.getByTestId("mapa-punto")).toHaveTextContent("18.47,-69.88");
+    expect(api.quoteVisit).not.toHaveBeenCalled();
   });
 
-  it("continues with everything the next step needs when the point is covered (TAR-04)", async () => {
-    api.quoteVisit.mockResolvedValue(covered);
+  it("«Continuar» asks once for the point, shows «Calculando…» with the button disabled, and then continues with everything the next step needs (TAR-04)", async () => {
+    let answer: (quote: VisitQuoteDto) => void = () => {};
+    api.quoteVisit.mockImplementation(() => new Promise<VisitQuoteDto>((resolve) => (answer = resolve)));
     render(<LocationStep onContinue={onContinue} />);
     await fillForm();
     await fill("ubicacion-referencias", "Portón negro");
     await userEvent.click(screen.getByTestId("mapa-mover"));
-    await screen.findByText(/Llegamos a tu zona/);
 
     await userEvent.click(screen.getByTestId("ubicacion-continuar"));
 
+    const button = screen.getByTestId("ubicacion-continuar");
+    expect(button).toHaveTextContent("Calculando…");
+    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute("aria-busy", "true");
+    expect(onContinue).not.toHaveBeenCalled();
+
+    answer(covered);
+    await vi.waitFor(() => expect(onContinue).toHaveBeenCalledTimes(1));
+
+    expect(api.quoteVisit).toHaveBeenCalledTimes(1);
+    expect(api.quoteVisit).toHaveBeenCalledWith(18.5, -69.9);
     expect(onContinue).toHaveBeenCalledWith({
       address: "Calle Uno 12, apto 3",
       city: "Santo Domingo Este",
@@ -148,48 +144,145 @@ describe("LocationStep — the distance", () => {
     });
   });
 
-  it("does not continue while the distance is still being calculated", async () => {
+  it("keeps the result in the tab by point (4 decimals)", async () => {
+    api.quoteVisit.mockResolvedValue(covered);
+    render(<LocationStep onContinue={onContinue} />);
+    await fillForm();
+    await userEvent.click(screen.getByTestId("mapa-mover"));
+
+    await userEvent.click(screen.getByTestId("ubicacion-continuar"));
+    await vi.waitFor(() => expect(onContinue).toHaveBeenCalled());
+
+    expect(getStoredQuote(18.5, -69.9)).toEqual(covered);
+    expect(getStoredQuote(18.50004, -69.90003)).toEqual(covered);
+    expect(getStoredQuote(18.9, -70.4)).toBeNull();
+  });
+
+  it("if the point did not change, «Continuar» again does not ask again (TAR-09)", async () => {
+    api.quoteVisit.mockResolvedValue(covered);
+    const { unmount } = render(<LocationStep onContinue={onContinue} />);
+    await fillForm();
+    await userEvent.click(screen.getByTestId("mapa-mover"));
+    await userEvent.click(screen.getByTestId("ubicacion-continuar"));
+    await vi.waitFor(() => expect(onContinue).toHaveBeenCalledTimes(1));
+    unmount();
+
+    // Se vuelve a este paso (con otra pantalla en medio) y el punto casi no se movió.
+    render(<LocationStep onContinue={onContinue} />);
+    await fillForm();
+    await userEvent.click(screen.getByTestId("mapa-mover-casi"));
+    await userEvent.click(screen.getByTestId("ubicacion-continuar"));
+
+    await vi.waitFor(() => expect(onContinue).toHaveBeenCalledTimes(2));
+    expect(api.quoteVisit).toHaveBeenCalledTimes(1);
+    expect(onContinue).toHaveBeenLastCalledWith(expect.objectContaining({ quote: covered }));
+  });
+
+  it("coming back with the saved location does not ask until the point changes", async () => {
+    storeQuote(18.5, -69.9, covered);
+    render(<LocationStep onContinue={onContinue} initial={{ address: "Calle Uno", city: "SDE", references: "", latitude: 18.5, longitude: -69.9, quote: covered }} />);
+
+    await userEvent.click(screen.getByTestId("ubicacion-continuar"));
+
+    expect(api.quoteVisit).not.toHaveBeenCalled();
+    expect(onContinue).toHaveBeenCalledWith(expect.objectContaining({ latitude: 18.5, longitude: -69.9, quote: covered }));
+  });
+
+  it("a failure of the route service is not remembered: coming back to the same point asks again, since a failure spends nothing (TAR-06, TAR-09)", async () => {
+    storeQuote(18.5, -69.9, unavailable);
+    api.quoteVisit.mockResolvedValue(covered);
+    render(<LocationStep onContinue={onContinue} initial={{ address: "Calle Uno", city: "SDE", references: "", latitude: 18.5, longitude: -69.9, quote: unavailable }} />);
+
+    await userEvent.click(screen.getByTestId("ubicacion-continuar"));
+
+    await vi.waitFor(() => expect(onContinue).toHaveBeenCalledWith(expect.objectContaining({ quote: covered })));
+    expect(api.quoteVisit).toHaveBeenCalledTimes(1);
+  });
+
+  it("the limit reached is remembered: coming back to the same point does not ask again (TAR-09)", async () => {
+    storeQuote(18.5, -69.9, limitReached);
+    render(<LocationStep onContinue={onContinue} initial={{ address: "Calle Uno", city: "SDE", references: "", latitude: 18.5, longitude: -69.9, quote: limitReached }} />);
+
+    await userEvent.click(screen.getByTestId("ubicacion-continuar"));
+
+    expect(api.quoteVisit).not.toHaveBeenCalled();
+    expect(onContinue).toHaveBeenCalledWith(expect.objectContaining({ quote: limitReached }));
+  });
+
+  it("a different point asks again", async () => {
+    storeQuote(18.5, -69.9, covered);
+    api.quoteVisit.mockResolvedValue(unavailable);
+    render(<LocationStep onContinue={onContinue} />);
+    await fillForm();
+    await userEvent.click(screen.getByTestId("mapa-mover-lejos"));
+
+    await userEvent.click(screen.getByTestId("ubicacion-continuar"));
+
+    await vi.waitFor(() => expect(onContinue).toHaveBeenCalled());
+    expect(api.quoteVisit).toHaveBeenCalledWith(18.9, -70.4);
+  });
+
+  it("a second click while calculating does not ask twice", async () => {
     api.quoteVisit.mockReturnValue(new Promise(() => {}));
     render(<LocationStep onContinue={onContinue} />);
     await fillForm();
     await userEvent.click(screen.getByTestId("mapa-mover"));
 
     await userEvent.click(screen.getByTestId("ubicacion-continuar"));
+    await userEvent.click(screen.getByTestId("ubicacion-continuar"));
 
+    expect(api.quoteVisit).toHaveBeenCalledTimes(1);
     expect(onContinue).not.toHaveBeenCalled();
   });
 
-  it("when the route service fails it lets the person continue: the technician will coordinate (TAR-06)", async () => {
+  it("when the route service fails it still goes on: the next screen explains it (TAR-06)", async () => {
     api.quoteVisit.mockResolvedValue(unavailable);
     render(<LocationStep onContinue={onContinue} />);
     await fillForm();
     await userEvent.click(screen.getByTestId("mapa-mover"));
 
-    expect(await screen.findByText(/No pudimos calcular la distancia/)).toBeInTheDocument();
     await userEvent.click(screen.getByTestId("ubicacion-continuar"));
 
-    expect(onContinue).toHaveBeenCalledWith(expect.objectContaining({ quote: unavailable }));
+    await vi.waitFor(() => expect(onContinue).toHaveBeenCalledWith(expect.objectContaining({ quote: unavailable })));
+    expect(screen.queryByText(/No pudimos calcular/)).not.toBeInTheDocument();
   });
 
-  it("when our API fails it shows its message, does not continue and tries again at the next move", async () => {
-    api.quoteVisit.mockRejectedValueOnce(new ApiError("SIN_CONEXION", "No hay conexión con el servicio. Revisa tu internet e intenta de nuevo.")).mockResolvedValueOnce(covered);
+  it("when the limit was reached it also goes on, with the quote that says so (TAR-09)", async () => {
+    api.quoteVisit.mockResolvedValue(limitReached);
     render(<LocationStep onContinue={onContinue} />);
     await fillForm();
     await userEvent.click(screen.getByTestId("mapa-mover"));
 
-    expect(await screen.findByTestId("ubicacion-estado-error")).toHaveTextContent("No hay conexión");
     await userEvent.click(screen.getByTestId("ubicacion-continuar"));
-    expect(onContinue).not.toHaveBeenCalled();
 
-    await userEvent.click(screen.getByTestId("mapa-mover-lejos"));
-    expect(await screen.findByText(/Llegamos a tu zona/)).toBeInTheDocument();
+    await vi.waitFor(() => expect(onContinue).toHaveBeenCalledWith(expect.objectContaining({ quote: limitReached })));
+  });
+
+  it("when our API fails it shows its message, stays here and lets the person try again", async () => {
+    api.quoteVisit.mockRejectedValueOnce(new ApiError("SIN_CONEXION", "No hay conexión con el servicio. Revisa tu internet e intenta de nuevo.")).mockResolvedValueOnce(covered);
+    render(<LocationStep onContinue={onContinue} />);
+    await fillForm();
+    await userEvent.click(screen.getByTestId("mapa-mover"));
+    await userEvent.click(screen.getByTestId("ubicacion-continuar"));
+
+    expect(await screen.findByTestId("ubicacion-estado-error")).toHaveTextContent("No hay conexión");
+    expect(onContinue).not.toHaveBeenCalled();
+    expect(screen.getByTestId("ubicacion-continuar")).toBeEnabled();
+    expect(getStoredQuote(18.5, -69.9)).toBeNull();
+
+    await userEvent.click(screen.getByTestId("ubicacion-continuar"));
+
+    await vi.waitFor(() => expect(onContinue).toHaveBeenCalledWith(expect.objectContaining({ quote: covered })));
+    expect(screen.queryByTestId("ubicacion-estado-error")).not.toBeInTheDocument();
   });
 
   it("a 429 shows the wait", async () => {
     api.quoteVisit.mockRejectedValue(new ApiError("DEMASIADAS_SOLICITUDES", "Hiciste muchas solicitudes. Espera 30 segundos e intenta de nuevo.", 30));
     render(<LocationStep onContinue={onContinue} />);
-
+    await fillForm();
     await userEvent.click(screen.getByTestId("mapa-mover"));
+
+    await userEvent.click(screen.getByTestId("ubicacion-continuar"));
 
     expect(await screen.findByTestId("ubicacion-estado-error")).toHaveTextContent("Espera 30 segundos");
   });
@@ -201,12 +294,14 @@ describe("LocationStep — more than the coverage (TAR-04)", () => {
     render(<LocationStep onContinue={onContinue} />);
     await fillForm();
     await userEvent.click(screen.getByTestId("mapa-mover-lejos"));
+    await userEvent.click(screen.getByTestId("ubicacion-continuar"));
     return screen.findByTestId("ubicacion-fuera-de-zona");
   }
 
-  it("offers WhatsApp with the location, shows no «Continuar», and hides the form", async () => {
+  it("offers WhatsApp with the location, does not continue, shows no «Continuar», and hides the form", async () => {
     const panel = await goFar();
 
+    expect(onContinue).not.toHaveBeenCalled();
     expect(panel).toHaveTextContent("Estás a más de 15 km");
     expect(panel).toHaveTextContent("Para esta zona coordinamos por WhatsApp. El mensaje ya lleva tu servicio y tu ubicación.");
     const link = screen.getByTestId("ubicacion-whatsapp");
@@ -227,12 +322,15 @@ describe("LocationStep — more than the coverage (TAR-04)", () => {
     expect(screen.queryByTestId("ubicacion-fuera-de-zona")).not.toBeInTheDocument();
     expect(screen.getByTestId("ubicacion-direccion")).toHaveValue("Calle Uno 12, apto 3");
     expect(screen.getByTestId("ubicacion-direccion")).toBeVisible();
+    expect(screen.getByTestId("ubicacion-continuar")).toBeEnabled();
   });
 
   it("without a WhatsApp number from the business there is no button, and it says so", async () => {
     api.quoteVisit.mockResolvedValue({ ...outOfZone, whatsApp: null });
     render(<LocationStep onContinue={onContinue} />);
+    await fillForm();
     await userEvent.click(screen.getByTestId("mapa-mover-lejos"));
+    await userEvent.click(screen.getByTestId("ubicacion-continuar"));
 
     const panel = await screen.findByTestId("ubicacion-fuera-de-zona");
 
@@ -240,31 +338,31 @@ describe("LocationStep — more than the coverage (TAR-04)", () => {
     expect(panel).toHaveTextContent("número de WhatsApp");
   });
 
-  it("moving back inside the zone leaves the out-of-zone view", async () => {
+  it("moving the pin back inside the zone and continuing goes on", async () => {
     api.quoteVisit.mockResolvedValueOnce(outOfZone).mockResolvedValueOnce(covered);
     render(<LocationStep onContinue={onContinue} />);
+    await fillForm();
     await userEvent.click(screen.getByTestId("mapa-mover-lejos"));
+    await userEvent.click(screen.getByTestId("ubicacion-continuar"));
     await screen.findByTestId("ubicacion-fuera-de-zona");
 
     await userEvent.click(screen.getByTestId("ubicacion-cambiar"));
     await userEvent.click(screen.getByTestId("mapa-mover"));
+    await userEvent.click(screen.getByTestId("ubicacion-continuar"));
 
-    expect(await screen.findByText(/Llegamos a tu zona/)).toBeInTheDocument();
+    await vi.waitFor(() => expect(onContinue).toHaveBeenCalledWith(expect.objectContaining({ quote: covered })));
     expect(screen.queryByTestId("ubicacion-fuera-de-zona")).not.toBeInTheDocument();
   });
 });
 
 describe("LocationStep — «Usar mi ubicación actual»", () => {
-  it("puts the map on the position of the device and asks for the quote", async () => {
+  it("puts the map on the position of the device", async () => {
     geolocation.getCurrentPosition.mockImplementation((ok: (p: unknown) => void) => ok({ coords: { latitude: 18.47, longitude: -69.88 } }));
-    api.quoteVisit.mockResolvedValue(covered);
     render(<LocationStep onContinue={onContinue} />);
 
     await userEvent.click(screen.getByTestId("ubicacion-mi-ubicacion"));
 
     expect(screen.getByTestId("mapa-punto")).toHaveTextContent("18.47,-69.88");
-    expect(await screen.findByText(/Llegamos a tu zona/)).toBeInTheDocument();
-    expect(api.quoteVisit).toHaveBeenCalledWith(18.47, -69.88);
   });
 
   it("when the position is denied it says to move the map instead", async () => {

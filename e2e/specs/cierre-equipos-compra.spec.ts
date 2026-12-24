@@ -45,7 +45,6 @@ async function reachReview({ catalog, equipmentCartPage: cart, visitLocationPage
   await expect(location.map).toBeVisible();
   await location.fillAddress("Calle de Prueba 3, Los Mameyes", "Santo Domingo Este");
   await location.moveMap("ArrowLeft", 1);
-  await expect(location.status).toContainText(/Llegamos a tu zona/);
   await location.continueButton.click();
 
   await appointment.expectOpen();
@@ -109,7 +108,6 @@ test.describe("Compra de equipos con instalación (E2E-05, EQU-02, EQU-03, EQU-0
     await location.fillAddress("Calle de Prueba 3, Los Mameyes", "Santo Domingo Este");
     await location.references.fill("Portón negro");
     await location.moveMap("ArrowLeft", 1);
-    await expect(location.status).toContainText(/Llegamos a tu zona/);
     expect(await location.overflowsHorizontally()).toBe(false);
     await location.continueButton.click();
 

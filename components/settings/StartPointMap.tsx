@@ -89,6 +89,8 @@ export function StartPointMap({ latitude, longitude, onChange, testIdPrefix = "t
         <div
           ref={container}
           data-testid={testIdPrefix}
+          // Solo para las pruebas E2E: dónde quedó el punto, sin mostrarlo (la pantalla de ubicación no lleva textos bajo el mapa).
+          data-point={latitude !== null && longitude !== null ? `${latitude.toFixed(6)},${longitude.toFixed(6)}` : ""}
           role="application"
           aria-label={ariaLabel}
           className="size-full"
