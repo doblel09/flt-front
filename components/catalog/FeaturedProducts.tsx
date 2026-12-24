@@ -30,7 +30,7 @@ export function FeaturedProducts() {
       <p className="mt-2 text-gris">Todos incluyen instalación.</p>
       <ul className="mt-6 grid list-none grid-cols-1 gap-5 p-0 sm:grid-cols-2 lg:grid-cols-3">
         {products.map((p) => (
-          <ProductCard key={p.id} product={p} prefix="inicio-destacado" />
+          <ProductCard key={p.id} product={p} prefix="inicio-destacado" showPrice={false} />
         ))}
       </ul>
     </section>

@@ -46,6 +46,14 @@ describe("Inicio", () => {
     expect(screen.getByTestId("inicio-destacado-enlace-b")).toHaveAttribute("href", "/equipos/b");
   });
 
+  it("does not show prices in the featured equipment", async () => {
+    getProducts.mockResolvedValue([product("b", true), product("c", true)]);
+    renderWithBusiness(<HomePage />);
+
+    expect(await screen.findByTestId("inicio-destacado-tarjeta-b")).toBeInTheDocument();
+    expect(screen.queryByTestId(/^inicio-destacado-precio-/)).not.toBeInTheDocument();
+  });
+
   it("hides the featured section when the catalog fails to load", async () => {
     getProducts.mockRejectedValue(new Error("x"));
     renderWithBusiness(<HomePage />);

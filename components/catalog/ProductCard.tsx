@@ -6,7 +6,7 @@ import { money, usageLabel } from "@/lib/catalog/format";
  * Tarjeta de un equipo (catálogo e Inicio) o de un electrónico (023, con `basePath="/electronicos"`).
  * `prefix` da los `data-testid`: «equipos», «inicio-destacado» o «electronicos».
  */
-export function ProductCard({ product, prefix, basePath = "/equipos", linkLabel = "Ver equipo" }: { product: ProductSummaryDto; prefix: string; basePath?: string; linkLabel?: string }) {
+export function ProductCard({ product, prefix, basePath = "/equipos", linkLabel = "Ver equipo", showPrice = true }: { product: ProductSummaryDto; prefix: string; basePath?: string; linkLabel?: string; showPrice?: boolean }) {
   const href = `${basePath}/${product.id}`;
   const subtitle = product.description || [product.brandName, product.model].filter(Boolean).join(" ") || product.categoryName;
   return (
@@ -42,9 +42,11 @@ export function ProductCard({ product, prefix, basePath = "/equipos", linkLabel 
           </p>
         ) : null}
         <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-2">
-          <p data-testid={`${prefix}-precio-${product.id}`} className="font-titulo text-lg font-bold text-azul-oscuro">
-            {money(product.price)}
-          </p>
+          {showPrice ? (
+            <p data-testid={`${prefix}-precio-${product.id}`} className="font-titulo text-lg font-bold text-azul-oscuro">
+              {money(product.price)}
+            </p>
+          ) : null}
           <Link data-testid={`${prefix}-enlace-${product.id}`} href={href} className="inline-flex min-h-11 items-center font-semibold text-azul hover:text-azul-oscuro">
             {linkLabel}
           </Link>
