@@ -59,7 +59,7 @@ export function AppointmentStep({
   const [error, setError] = useState<string | null>(null);
 
   const fetchAll = useCallback(async (): Promise<{ state: Load; days: SlotDayDto[] }> => {
-    const quote = getStoredQuote(latitude, longitude);
+    const quote = getStoredQuote(latitude, longitude, kind === "equipment" ? "Equipment" : undefined);
     if (!quote) return { state: { kind: "missing" }, days: [] };
     // Sin cobertura o sin medir no hay horas que pedir.
     if (quote.status !== "Covered") return { state: { kind: "ready", quote, days: [], status: quote.status }, days: [] };
@@ -69,7 +69,7 @@ export function AppointmentStep({
     } catch (e) {
       return { state: { kind: "error", message: e instanceof ApiError ? e.message : GENERIC }, days: [] };
     }
-  }, [latitude, longitude, items]);
+  }, [latitude, longitude, items, kind]);
 
   const apply = useCallback((result: { state: Load; days: SlotDayDto[] }) => {
     setDays(result.days);
@@ -274,19 +274,8 @@ export function AppointmentStep({
         </>
       )}
 
+      {kind === "equipment" ? null : (
       <section data-testid="cita-cobro" className="rounded-xl border border-borde bg-white p-5">
-        {kind === "equipment" ? (
-          <>
-            <h2 className="font-titulo text-lg font-semibold text-azul-oscuro">Tarifa por distancia</h2>
-            <dl className="mt-3 flex flex-col gap-2 text-gris">
-              <div data-testid="cita-cobro-distancia" className="flex justify-between">
-                <dt>Distancia, {quote.distanceKm.toFixed(1)} km</dt>
-                <dd>{pesos(quote.distanceFee)}</dd>
-              </div>
-            </dl>
-            <p className="mt-3 text-gris">La instalación está incluida: solo se suma la distancia al precio de los equipos. Verás el total en el último paso.</p>
-          </>
-        ) : (
           <>
             <h2 className="font-titulo text-lg font-semibold text-azul-oscuro">Cobro de la visita</h2>
             <dl className="mt-3 flex flex-col gap-2 text-gris">
@@ -303,10 +292,10 @@ export function AppointmentStep({
                 <dd>{pesos(quote.total)}</dd>
               </div>
             </dl>
-            <p className="mt-3 text-gris">Puedes pagar al recibir la visita. Si apruebas la reparación, te descontamos este monto completo.</p>
+            <p className="mt-3 text-gris">Puedes pagar después de recibir la visita. Si decides proceder con la reparación luego de una cotización, te descontamos este monto completo.</p>
           </>
-        )}
       </section>
+      )}
 
       <p data-testid="cita-pendiente" className="font-semibold text-ocre">
         La cita queda pendiente hasta que la aprobemos.

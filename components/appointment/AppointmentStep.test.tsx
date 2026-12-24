@@ -121,7 +121,7 @@ describe("AppointmentStep — the charge (REP-03)", () => {
     expect(screen.getByTestId("cita-cobro-distancia")).toHaveTextContent("Distancia, 8.4 km");
     expect(screen.getByTestId("cita-cobro-distancia")).toHaveTextContent("RD$420");
     expect(screen.getByTestId("cita-cobro-total")).toHaveTextContent("RD$1,420");
-    expect(card).toHaveTextContent("Puedes pagar al recibir la visita. Si apruebas la reparación, te descontamos este monto completo.");
+    expect(card).toHaveTextContent("Puedes pagar después de recibir la visita. Si decides proceder con la reparación luego de una cotización, te descontamos este monto completo.");
   });
 });
 
@@ -295,6 +295,8 @@ describe("AppointmentStep — when there are no hours to offer", () => {
 
 describe("AppointmentStep — compra de equipos (021)", () => {
   const items = [{ productId: "p1", quantity: 2 }];
+  // La ubicación de la compra guarda su cálculo aparte, con el propósito «Equipment».
+  beforeEach(() => storeQuote(LAT, LON, covered, "Equipment"));
   // La instalación de dos equipos de 60 minutos dura 120: cada hora trae su fin.
   const twoHours = (): SlotsDto => ({
     status: "Covered",
@@ -322,16 +324,16 @@ describe("AppointmentStep — compra de equipos (021)", () => {
     expect(screen.getByTestId("cita-duracion")).toHaveTextContent("2 h");
   });
 
-  it("charges only the distance: no base fee and no visit total", async () => {
+  it("shows no fee at all: no base fee, no distance fee and no visit total", async () => {
     api.findSlots.mockResolvedValue(twoHours());
     renderEquipment();
     await ready();
 
-    expect(screen.getByTestId("cita-cobro-distancia")).toHaveTextContent("8.4 km");
-    expect(screen.getByTestId("cita-cobro-distancia")).toHaveTextContent("RD$420");
+    expect(screen.queryByTestId("cita-cobro-distancia")).not.toBeInTheDocument();
     expect(screen.queryByTestId("cita-cobro-base")).not.toBeInTheDocument();
     expect(screen.queryByTestId("cita-cobro-total")).not.toBeInTheDocument();
-    expect(screen.getByTestId("cita-cobro")).toHaveTextContent("instalación está incluida");
+    expect(screen.queryByTestId("cita-cobro")).not.toBeInTheDocument();
+    expect(screen.queryByText(/RD\$|tarifa/i)).not.toBeInTheDocument();
   });
 
   it("continues with the held hour", async () => {
@@ -348,7 +350,7 @@ describe("AppointmentStep — compra de equipos (021)", () => {
 
   it("offers to change the location in the purchase flow", async () => {
     api.findSlots.mockResolvedValue({ status: "OutOfZone", days: [] });
-    saveQuote({ ...covered, status: "OutOfZone" });
+    storeQuote(LAT, LON, { ...covered, status: "OutOfZone" }, "Equipment");
     renderEquipment();
 
     expect(await screen.findByTestId("cita-cambiar-ubicacion")).toHaveAttribute("href", "/comprar/ubicacion");

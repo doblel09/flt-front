@@ -25,7 +25,7 @@ const tab = (on: boolean) =>
 /**
  * Tu carrito (021 y 025, diseño carrito): pestañas Equipos y Electrónicos, cada una se compra por separado (los equipos se instalan
  * y los electrónicos se recogen). Al abrir revisa cada línea contra el catálogo (EQU-02): un producto inactivo, agotado o sin instalación
- * en línea se marca y no deja continuar. La tarifa por distancia de los equipos se conoce con la dirección.
+ * en línea se marca y no deja continuar.
  */
 export function CartView() {
   const all = useCart();
@@ -112,12 +112,6 @@ function CartPane({ kind }: { kind: CartKind }) {
             <dt>{electronics ? "Electrónicos" : "Equipos"}</dt>
             <dd>{pesos(subtotal)}</dd>
           </div>
-          {electronics ? null : (
-            <div data-testid="carrito-distancia" className="flex justify-between gap-4 py-1">
-              <dt>Tarifa por distancia</dt>
-              <dd className="text-right text-gris">Según tu dirección</dd>
-            </div>
-          )}
           <div data-testid="carrito-subtotal" className="mt-2 flex justify-between border-t border-borde pt-3 text-xl font-semibold text-azul-oscuro">
             <dt>{electronics ? "Total" : "Subtotal"}</dt>
             <dd>{pesos(subtotal)}</dd>

@@ -17,7 +17,6 @@ let total = 0;
 let invoiceId = "";
 
 const pesosText = (amount: number) => `RD$${amount.toLocaleString("en-US")}`;
-const amountIn = (text: string | null) => Number((text ?? "").match(/RD\$([\d,]+)\s*$/)?.[1].replaceAll(",", ""));
 
 test.describe("Pago inicial y saldo de una compra de equipos (E2E-12, EQU-06, EQU-07)", () => {
   test("el administrador crea un equipo con instalación y publica horas en un día lejano", async ({ signInAs, catalogPanel, productsApi, availabilityPage }) => {
@@ -54,7 +53,6 @@ test.describe("Pago inicial y saldo de una compra de equipos (E2E-12, EQU-06, EQ
     await appointment.expectOpen();
     const hours = await appointment.hourTimes();
     await appointment.hour(hours[0]).click();
-    const distanceFee = amountIn(await appointment.distance.textContent());
     await appointment.continueButton.click();
     await confirm.expectOpen();
     await confirm.fillContact({ name: "Marta Reyes", phone: "809 555 0140", email: "equipos.pago@correo.com" });
@@ -62,12 +60,13 @@ test.describe("Pago inicial y saldo de una compra de equipos (E2E-12, EQU-06, EQ
     await confirm.send.click();
     await expect(confirm.orderNumber).toHaveText(/^Orden \d{4}$/);
     orderNumber = ((await confirm.orderNumber.textContent()) ?? "").replace("Orden ", "");
-    total = PRICE * 2 + distanceFee;
+    total = PRICE * 2;
 
     await confirm.viewOrder.click();
     await tracking.expectLoaded();
     trackingLink = page.url();
     await expect(tracking.total).toContainText(pesosText(total));
+    await expect(tracking.distance).toHaveCount(0);
     await expect(tracking.step("camino")).toHaveAttribute("data-done", "false");
   });
 
@@ -113,6 +112,8 @@ test.describe("Pago inicial y saldo de una compra de equipos (E2E-12, EQU-06, EQ
     await expect(panel.initialAmount).toHaveCount(0);
     await expect(panel.summaryPaid).toContainText(pesosText(INITIAL));
     await expect(panel.summaryBalance).toContainText(pesosText(total - INITIAL));
+    await expect(panel.summaryTotal).toContainText("RD$13,000");
+    await expect(panel.summaryBalance).toContainText("RD$8,000");
     await expect(panel.invoiceStatus).toHaveText("Pago parcial");
     await expect(panel.onTheWay).toBeEnabled();
     await expect(panel.onTheWayReason).toHaveCount(0);

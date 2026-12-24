@@ -23,6 +23,7 @@ export function EquipmentLocationPage() {
         <EmptyCart testId="ubicacion-carrito-vacio" />
       ) : (
         <LocationStep
+          purpose="Equipment"
           initial={draft.location}
           onContinue={(l) => {
             const moved = !draft.location || draft.location.latitude !== l.latitude || draft.location.longitude !== l.longitude;

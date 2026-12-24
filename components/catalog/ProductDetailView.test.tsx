@@ -33,6 +33,7 @@ describe("ProductDetailView", () => {
     expect(screen.getByTestId("equipo-marca-modelo")).toHaveTextContent("Kocom KC-1");
     expect(screen.getByTestId("equipo-precio")).toHaveTextContent("RD$6,500");
     expect(screen.getByTestId("equipo-instalacion-incluida")).toHaveTextContent("Instalación incluida");
+    expect(screen.getByTestId("equipo-instalacion-incluida")).not.toHaveTextContent(/distancia/i);
     expect(screen.getByTestId("equipo-descripcion")).toHaveTextContent("Mira quién toca.");
     expect(screen.getByTestId("equipo-incluye")).toHaveTextContent("Pantalla y estación");
     expect(screen.getByTestId("equipo-instalacion")).toHaveTextContent("90 min");

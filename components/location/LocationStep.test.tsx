@@ -133,7 +133,7 @@ describe("LocationStep — the quote is asked on «Continuar» (TAR-08)", () => 
     await vi.waitFor(() => expect(onContinue).toHaveBeenCalledTimes(1));
 
     expect(api.quoteVisit).toHaveBeenCalledTimes(1);
-    expect(api.quoteVisit).toHaveBeenCalledWith(18.5, -69.9);
+    expect(api.quoteVisit).toHaveBeenCalledWith(18.5, -69.9, undefined);
     expect(onContinue).toHaveBeenCalledWith({
       address: "Calle Uno 12, apto 3",
       city: "Santo Domingo Este",
@@ -142,6 +142,23 @@ describe("LocationStep — the quote is asked on «Continuar» (TAR-08)", () => 
       longitude: -69.9,
       quote: covered,
     });
+  });
+
+  it("asks for an equipment quote with purpose Equipment, and keeps it apart from a repair quote of the same point", async () => {
+    storeQuote(18.5, -69.9, covered);
+    const free: VisitQuoteDto = { ...covered, baseFee: 0, distanceFee: 0, total: 0 };
+    api.quoteVisit.mockResolvedValue(free);
+    render(<LocationStep purpose="Equipment" onContinue={onContinue} />);
+    await fillForm();
+    await userEvent.click(screen.getByTestId("mapa-mover"));
+
+    await userEvent.click(screen.getByTestId("ubicacion-continuar"));
+    await vi.waitFor(() => expect(onContinue).toHaveBeenCalled());
+
+    expect(api.quoteVisit).toHaveBeenCalledWith(18.5, -69.9, "Equipment");
+    expect(onContinue).toHaveBeenCalledWith(expect.objectContaining({ quote: free }));
+    expect(getStoredQuote(18.5, -69.9, "Equipment")).toEqual(free);
+    expect(getStoredQuote(18.5, -69.9)).toEqual(covered);
   });
 
   it("keeps the result in the tab by point (4 decimals)", async () => {
@@ -219,7 +236,7 @@ describe("LocationStep — the quote is asked on «Continuar» (TAR-08)", () => 
     await userEvent.click(screen.getByTestId("ubicacion-continuar"));
 
     await vi.waitFor(() => expect(onContinue).toHaveBeenCalled());
-    expect(api.quoteVisit).toHaveBeenCalledWith(18.9, -70.4);
+    expect(api.quoteVisit).toHaveBeenCalledWith(18.9, -70.4, undefined);
   });
 
   it("a second click while calculating does not ask twice", async () => {

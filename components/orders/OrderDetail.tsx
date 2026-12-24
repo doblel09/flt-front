@@ -420,7 +420,7 @@ export function OrderDetail({ id }: { id: string }) {
             ) : (
               <Row testId="detalle-cobro-evaluacion" label="Evaluación" value={pesos(order.baseFee ?? 0)} />
             )}
-            {isStore ? null : <Row testId="detalle-cobro-distancia" label={`Distancia, ${order.distanceKm ?? 0} km`} value={pesos(order.distanceFee ?? 0)} />}
+            {isStore || (isEquipment && !order.distanceFee) ? null : <Row testId="detalle-cobro-distancia" label={`Distancia, ${order.distanceKm ?? 0} km`} value={pesos(order.distanceFee ?? 0)} />}
             <Row testId="detalle-cobro-total" label="Total" value={pesos(order.total)} />
           </>
         ) : (
@@ -428,7 +428,7 @@ export function OrderDetail({ id }: { id: string }) {
             Sin cobro: la distancia no se pudo medir.
           </p>
         )}
-        <Row testId="detalle-pago-metodo" label="Pago" value={order.paymentMethod === "Cash" ? (isStore ? "Efectivo, al recoger" : isEquipment ? "Efectivo" : "Efectivo, al recibir la visita") : "Transferencia"} />
+        <Row testId="detalle-pago-metodo" label="Pago" value={order.paymentMethod === "Cash" ? (isStore ? "Efectivo, al recoger" : isEquipment ? "Efectivo" : "Efectivo, después de recibir la visita") : "Transferencia"} />
         {order.payments.map((p) => (
           <Row key={p.id} testId={`detalle-pago-${p.id}`} label={`Pago registrado, ${momentText(p.createdAt)}`} value={pesos(p.amount)} />
         ))}

@@ -61,9 +61,10 @@ describe("EquipmentConfirmStep — Revisa y envía (EQU-03)", () => {
     expect(await screen.findByTestId("confirmar-linea-a")).toHaveTextContent("Equipo a");
     expect(screen.getByTestId("confirmar-linea-a")).toHaveTextContent("2 × RD$6,500");
     expect(screen.getByTestId("confirmar-linea-a")).toHaveTextContent("RD$13,000");
-    expect(screen.getByTestId("confirmar-distancia")).toHaveTextContent("8.4 km");
-    expect(screen.getByTestId("confirmar-distancia")).toHaveTextContent("RD$420");
-    expect(screen.getByTestId("confirmar-total")).toHaveTextContent("RD$13,420");
+    expect(screen.getByTestId("confirmar-total")).toHaveTextContent("RD$13,000");
+    expect(screen.queryByTestId("confirmar-distancia")).not.toBeInTheDocument();
+    expect(screen.queryByText(/distancia/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/RD\$420/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Evaluación/)).not.toBeInTheDocument();
     expect(screen.getByTestId("confirmar-direccion")).toHaveTextContent("Calle Duarte 12, Santo Domingo Este");
     expect(screen.getByTestId("confirmar-cita")).toHaveTextContent("Miércoles 23, 11:00 a. m.");
@@ -199,11 +200,11 @@ describe("EquipmentConfirmStep — Revisa y envía (EQU-03)", () => {
     expect(screen.getByTestId("confirmar-corregir-carrito")).toHaveAttribute("href", "/carrito");
   });
 
-  it("without a measured distance it keeps the equipment total and says the distance is confirmed later", async () => {
+  it("without a measured distance the server saves no total, so the screen says it is confirmed and shows no distance fee", async () => {
     renderStep({ appointment: { hold: null, quote: { ...quote, status: "Unavailable", distanceKm: 0, distanceFee: 0, baseFee: 0, total: 0 } } });
 
-    expect(await screen.findByTestId("confirmar-distancia")).toHaveTextContent("Lo confirmamos contigo");
-    expect(screen.getByTestId("confirmar-total")).toHaveTextContent("Lo confirmamos contigo");
+    expect(await screen.findByTestId("confirmar-total")).toHaveTextContent("Lo confirmamos contigo");
+    expect(screen.queryByTestId("confirmar-distancia")).not.toBeInTheDocument();
     expect(screen.getByTestId("confirmar-cita")).toHaveTextContent("Te escribiremos para coordinar la instalación");
   });
 });

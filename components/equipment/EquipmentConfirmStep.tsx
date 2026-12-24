@@ -32,8 +32,8 @@ type Failure = { message: string; fix?: { label: string; href: string }; shortag
 const shortageText = (s: StockShortageDto) => (s.available === 0 ? `${s.name}: ya no quedan` : `${s.name}: quedan ${s.available}`);
 
 /**
- * Último paso de la compra de equipos (021, diseño reparar-4-confirmar): los equipos con el precio de ahora, la distancia, la cita y el total
- * (equipos + distancia, sin tarifa base). El servidor vuelve a calcular todo. Si algo falla, lo escrito y el carrito se conservan.
+ * Último paso de la compra de equipos (021, diseño reparar-4-confirmar): los equipos con el precio de ahora, la cita y el total
+ * (solo los equipos: sin tarifa base ni por distancia, EQU-06). El servidor vuelve a calcular todo. Si algo falla, lo escrito y el carrito se conservan.
  */
 export function EquipmentConfirmStep() {
   const { draft, update, clear, ready } = useRepairDraft();
@@ -86,13 +86,13 @@ export function EquipmentConfirmStep() {
     );
 
   const hold = appointment.hold;
-  const covered = appointment.quote.status === "Covered";
   const staleHour = hold !== null && draft.cartSignature !== cartSignature(lines);
   const loading = entries.some((e) => e.state.kind === "loading");
   const failedRead = entries.find((e) => e.state.kind === "error");
   const blocked = entries.some((e) => e.state.kind !== "ok" || lineProblem(e) !== null);
   const equipment = equipmentSubtotal(entries);
-  const total = covered ? equipment + appointment.quote.distanceFee : null;
+  // El servidor guarda el total solo si pudo medir la distancia (cobertura); si no, la orden queda sin total y se coordina.
+  const total = appointment.quote.status === "Covered" ? equipment : null;
 
   const submit = async () => {
     const found = contactErrors(draft);
@@ -186,10 +186,6 @@ export function EquipmentConfirmStep() {
           />
         </dl>
 
-        <div data-testid="confirmar-distancia" className="mt-3 flex items-baseline justify-between border-t border-borde pt-4 text-gris">
-          <span>{covered ? `Tarifa por distancia, ${appointment.quote.distanceKm.toFixed(1)} km` : "Tarifa por distancia"}</span>
-          <span>{covered ? pesos(appointment.quote.distanceFee) : "Lo confirmamos contigo"}</span>
-        </div>
         <div data-testid="confirmar-total" className="mt-3 flex items-baseline justify-between border-t border-borde pt-4">
           <span className="font-titulo text-xl font-bold text-azul-oscuro">Total</span>
           <span className="text-xl font-bold text-azul-oscuro">{total === null ? "Lo confirmamos contigo" : pesos(total)}</span>

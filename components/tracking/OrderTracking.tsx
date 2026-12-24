@@ -216,7 +216,7 @@ export function OrderTracking({ code }: { code: string }) {
               </dd>
             </div>
           ) : null}
-          {isEquipment && order.distanceFee != null ? (
+          {isEquipment && order.distanceFee ? (
             <div data-testid="orden-distancia" className="flex items-baseline justify-between border-b border-borde py-3">
               <dt className="text-gris">Tarifa por distancia{order.distanceKm != null ? `, ${order.distanceKm} km` : ""}</dt>
               <dd className="font-semibold">{pesos(order.distanceFee)}</dd>
@@ -224,7 +224,7 @@ export function OrderTracking({ code }: { code: string }) {
           ) : null}
           {order.total !== null ? (
             <div data-testid="orden-total" className="flex items-baseline justify-between pt-3">
-              <dt className="font-semibold">{isEquipment ? "Total" : order.paymentMethod === "Cash" ? "Pagas al recibir la visita" : "Pagas por transferencia"}</dt>
+              <dt className="font-semibold">{isEquipment ? "Total" : order.paymentMethod === "Cash" ? "Pagas después de recibir la visita" : "Pagas por transferencia"}</dt>
               <dd className="text-xl font-bold">{pesos(order.total)}</dd>
             </div>
           ) : null}

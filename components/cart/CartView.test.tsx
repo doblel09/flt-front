@@ -47,7 +47,9 @@ describe("CartView — the cart of equipment (EQU-02)", () => {
     expect(screen.getByTestId("carrito-precio-a")).toHaveTextContent("RD$13,000");
     expect(screen.getByTestId("carrito-precio-b")).toHaveTextContent("RD$6,500");
     expect(screen.getByTestId("carrito-equipos")).toHaveTextContent("RD$19,500");
-    expect(screen.getByTestId("carrito-distancia")).toHaveTextContent("Según tu dirección");
+    expect(screen.queryByTestId("carrito-distancia")).not.toBeInTheDocument();
+    expect(screen.queryByText(/distancia/i)).not.toBeInTheDocument();
+    expect(screen.getByTestId("carrito-subtotal")).toHaveTextContent("Subtotal");
     expect(screen.getByTestId("carrito-subtotal")).toHaveTextContent("RD$19,500");
   });
 

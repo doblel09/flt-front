@@ -26,7 +26,7 @@ type Point = { latitude: number; longitude: number };
  * Dentro de la cobertura sigue al calendario. Más lejos ofrece WhatsApp aquí mismo. Si no se pudo medir o se alcanzó el límite
  * (TAR-06, TAR-09) también sigue: la pantalla siguiente lo explica y el técnico coordina con el cliente.
  */
-export function LocationStep({ onContinue, initial }: { onContinue: (location: VisitLocation) => void; /** Lo que ya se llenó, al volver a este paso. */ initial?: VisitLocation | null }) {
+export function LocationStep({ onContinue, initial, purpose }: { onContinue: (location: VisitLocation) => void; /** Lo que ya se llenó, al volver a este paso. */ initial?: VisitLocation | null; /** «Equipment»: la compra de equipos no cobra distancia (EQU-06). Sin él, una reparación. */ purpose?: "Equipment" }) {
   const [address, setAddress] = useState(initial?.address ?? "");
   const [city, setCity] = useState(initial?.city ?? "");
   const [references, setReferences] = useState(initial?.references ?? "");
@@ -68,13 +68,13 @@ export function LocationStep({ onContinue, initial }: { onContinue: (location: V
     // El mismo punto no se calcula dos veces: el resultado guardado de la pestaña se reutiliza.
     // Un fallo del servicio de rutas no se recuerda: no gasta cupo en el servidor, así que volver a intentar es seguro y no queda atascado.
     // El límite alcanzado sí se recuerda: volver a preguntar no cambiaría nada.
-    let quote = getStoredQuote(point.latitude, point.longitude);
+    let quote = getStoredQuote(point.latitude, point.longitude, purpose);
     if (quote?.status === "Unavailable" && quote.reason !== "LimitReached") quote = null;
     if (!quote) {
       setCalculating(true);
       try {
-        quote = await quoteVisit(point.latitude, point.longitude);
-        storeQuote(point.latitude, point.longitude, quote);
+        quote = await quoteVisit(point.latitude, point.longitude, purpose);
+        storeQuote(point.latitude, point.longitude, quote, purpose);
       } catch (e) {
         setQuoteError(e instanceof ApiError ? e.message : GENERIC);
         return;

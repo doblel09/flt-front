@@ -68,7 +68,7 @@ export function CatalogView() {
       <h1 data-testid="equipos-titulo" className="font-titulo text-3xl font-extrabold text-azul-oscuro md:text-5xl">
         Intercomunicadores y control de acceso
       </h1>
-      <p className="mt-3 text-lg text-gris">Todos incluyen instalación. Al precio solo se suma la tarifa por distancia.</p>
+      <p className="mt-3 text-lg text-gris">Todos incluyen instalación.</p>
 
       <div className="mt-8 flex flex-col gap-8 md:flex-row">
         <form onSubmit={(e) => e.preventDefault()} aria-label="Filtros" data-testid="equipos-filtros" className="flex w-full flex-col gap-5 md:w-[250px] md:shrink-0">

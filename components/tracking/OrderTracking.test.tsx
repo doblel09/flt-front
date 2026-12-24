@@ -238,7 +238,7 @@ describe("OrderTracking", () => {
   describe("compra de equipos (021)", () => {
     const equipment = (change: Partial<TrackingDto> = {}) =>
       order({
-        type: "Equipment", service: "Compra de equipos con instalación", brand: "", total: 13420, distanceKm: 8.4, distanceFee: 420,
+        type: "Equipment", service: "Compra de equipos con instalación", brand: "", total: 13000, distanceKm: 8.4, distanceFee: 0,
         lines: [{ name: "Videoportero para casa", quantity: 2, unitPrice: 6500, subtotal: 13000 }], ...change,
       });
 
@@ -251,7 +251,16 @@ describe("OrderTracking", () => {
       expect(screen.getByTestId("orden-linea-0")).toHaveTextContent("Videoportero para casa");
       expect(screen.getByTestId("orden-linea-0")).toHaveTextContent("2 × RD$6,500");
       expect(screen.getByTestId("orden-linea-0")).toHaveTextContent("RD$13,000");
-      expect(screen.getByTestId("orden-distancia")).toHaveTextContent("8.4 km");
+      expect(screen.queryByTestId("orden-distancia")).not.toBeInTheDocument();
+      expect(screen.queryByText(/distancia/i)).not.toBeInTheDocument();
+      expect(screen.getByTestId("orden-total")).toHaveTextContent("RD$13,000");
+    });
+
+    it("keeps the distance fee of an older equipment order that was charged one", async () => {
+      api.getTracking.mockResolvedValue(equipment({ distanceFee: 420, total: 13420 }));
+      render(<OrderTracking code="abc" />);
+
+      expect(await screen.findByTestId("orden-distancia")).toHaveTextContent("8.4 km");
       expect(screen.getByTestId("orden-distancia")).toHaveTextContent("RD$420");
       expect(screen.getByTestId("orden-total")).toHaveTextContent("RD$13,420");
     });

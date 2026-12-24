@@ -29,6 +29,8 @@ describe("CatalogView", () => {
     expect(screen.getByTestId("equipos-precio-a")).toHaveTextContent("RD$6,500");
     expect(screen.getByTestId("equipos-precio-b")).toHaveTextContent("RD$1,200.5");
     expect(screen.getByTestId("equipos-instalacion-a")).toHaveTextContent("Incluye instalación");
+    expect(screen.getByText("Todos incluyen instalación.")).toBeInTheDocument();
+    expect(screen.queryByText(/distancia/i)).not.toBeInTheDocument();
     expect(screen.getByTestId("equipos-enlace-a")).toHaveAttribute("href", "/equipos/a");
     expect(screen.queryByTestId("equipos-agotado-a")).not.toBeInTheDocument();
     expect(screen.getByTestId("equipos-agotado-b")).toHaveTextContent("Agotado");

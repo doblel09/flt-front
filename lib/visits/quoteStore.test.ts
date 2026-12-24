@@ -19,6 +19,16 @@ describe("quoteStore (TAR-08)", () => {
     expect(getStoredQuote(18.4862, -69.8312)).toBeNull();
   });
 
+  it("keeps an equipment quote apart from a repair quote of the same point", () => {
+    const free: VisitQuoteDto = { ...quote, baseFee: 0, distanceFee: 0, total: 0 };
+    storeQuote(18.4861, -69.8312, quote);
+    expect(getStoredQuote(18.4861, -69.8312, "Equipment")).toBeNull();
+
+    storeQuote(18.4861, -69.8312, free, "Equipment");
+    expect(getStoredQuote(18.4861, -69.8312, "Equipment")).toEqual(free);
+    expect(getStoredQuote(18.4861, -69.8312)).toEqual(quote);
+  });
+
   it("ignores a damaged value", () => {
     window.sessionStorage.setItem("flt-visit-quote:18.4861,-69.8312", "{no es json");
 

@@ -238,8 +238,9 @@ export const getPickupHours = (id: string) => request<PickupHoursDto>(`/v1/picku
 
 // --- cobro de la visita (009) ---
 
-export const quoteVisit = (latitude: number, longitude: number) =>
-  request<VisitQuoteDto>("/v1/visits/quote", { method: "POST", body: { latitude, longitude }, refreshOn401: false });
+/** Con `purpose: "Equipment"` (EQU-06) los montos vuelven en 0: la instalación no cobra distancia. Sin él, es la visita de reparación. */
+export const quoteVisit = (latitude: number, longitude: number, purpose?: "Equipment" | "Repair") =>
+  request<VisitQuoteDto>("/v1/visits/quote", { method: "POST", body: purpose ? { latitude, longitude, purpose } : { latitude, longitude }, refreshOn401: false });
 
 // --- horas, apartados y agenda (010) ---
 

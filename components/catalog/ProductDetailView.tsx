@@ -153,7 +153,7 @@ export function ProductDetailView({ id, kind = "equipment" }: { id: string; kind
             </p>
           ) : product.installationIncluded ? (
             <p data-testid={`${p}-instalacion-incluida`} className="mt-1">
-              Instalación incluida. Solo se suma la tarifa por distancia.
+              Instalación incluida.
             </p>
           ) : null}
           {product.description ? (

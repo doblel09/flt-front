@@ -45,7 +45,7 @@ describe("OrderDetail", () => {
     expect(screen.getByTestId("detalle-cobro-evaluacion")).toHaveTextContent("RD$1,000");
     expect(screen.getByTestId("detalle-cobro-distancia")).toHaveTextContent("Distancia, 8.4 km");
     expect(screen.getByTestId("detalle-cobro-total")).toHaveTextContent("RD$1,420");
-    expect(screen.getByTestId("detalle-pago-metodo")).toHaveTextContent("Efectivo, al recibir la visita");
+    expect(screen.getByTestId("detalle-pago-metodo")).toHaveTextContent("Efectivo, después de recibir la visita");
   });
 
   it("an order without appointment says to coordinate with the customer and offers no answer buttons", async () => {
@@ -221,7 +221,7 @@ describe("OrderDetail", () => {
     const equipment = (change: Partial<OrderDetailDto> = {}) =>
       detail({
         type: "Equipment", service: "Compra de equipos con instalación", brand: "", model: null, symptoms: [], propertyType: "House",
-        baseFee: 0, distanceKm: 8.4, distanceFee: 420, total: 13420, lines: [{ name: "Videoportero para casa", quantity: 2, unitPrice: 6500, subtotal: 13000 }], ...change,
+        baseFee: 0, distanceKm: 8.4, distanceFee: 0, total: 13000, lines: [{ name: "Videoportero para casa", quantity: 2, unitPrice: 6500, subtotal: 13000 }], ...change,
       });
 
     it("shows the lines, the distance and the total, with no base fee, repair data or evaluation", async () => {
@@ -233,14 +233,23 @@ describe("OrderDetail", () => {
       expect(screen.getByTestId("detalle-linea-0")).toHaveTextContent("2 × RD$6,500");
       expect(screen.getByTestId("detalle-linea-0")).toHaveTextContent("RD$13,000");
       expect(screen.getByTestId("detalle-cobro-equipos")).toHaveTextContent("RD$13,000");
-      expect(screen.getByTestId("detalle-cobro-distancia")).toHaveTextContent("Distancia, 8.4 km");
-      expect(screen.getByTestId("detalle-cobro-total")).toHaveTextContent("RD$13,420");
+      expect(screen.queryByTestId("detalle-cobro-distancia")).not.toBeInTheDocument();
+      expect(screen.getByTestId("detalle-cobro-total")).toHaveTextContent("RD$13,000");
       expect(screen.queryByTestId("detalle-cobro-evaluacion")).not.toBeInTheDocument();
       expect(screen.queryByTestId("detalle-equipo")).not.toBeInTheDocument();
       expect(screen.queryByTestId("detalle-sintomas")).not.toBeInTheDocument();
       expect(screen.queryByTestId("detalle-evaluar")).not.toBeInTheDocument();
       expect(screen.queryByTestId("detalle-cerrar")).not.toBeInTheDocument();
       expect(screen.queryByTestId("detalle-pago-registrar")).not.toBeInTheDocument();
+    });
+
+    it("keeps the distance fee of an older equipment order that was charged one", async () => {
+      api.getOrder.mockResolvedValue(equipment({ distanceFee: 420, total: 13420 }));
+      render(<OrderDetail id="o1" />);
+
+      expect(await screen.findByTestId("detalle-cobro-distancia")).toHaveTextContent("Distancia, 8.4 km");
+      expect(screen.getByTestId("detalle-cobro-distancia")).toHaveTextContent("RD$420");
+      expect(screen.getByTestId("detalle-cobro-total")).toHaveTextContent("RD$13,420");
     });
 
     it("still lets the team approve, reject and propose another hour", async () => {

@@ -20,7 +20,6 @@ let productId = "";
 let acceptedNumber = "";
 
 const pesosText = (amount: number) => `RD$${amount.toLocaleString("en-US")}`;
-const amountIn = (text: string | null) => Number((text ?? "").match(/RD\$([\d,]+)\s*$/)?.[1].replaceAll(",", ""));
 const clock = (minutes: number) => `${Math.floor(minutes / 60) % 12 || 12}:${String(minutes % 60).padStart(2, "0")} ${minutes >= 12 * 60 ? "p. m." : "a. m."}`;
 const minutesOf = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
 
@@ -51,10 +50,9 @@ async function reachReview({ catalog, equipmentCartPage: cart, visitLocationPage
   const hours = await appointment.hourTimes();
   const start = hour === "first" ? hours[0] : hours[hours.length - 1];
   await appointment.hour(start).click();
-  const distanceFee = amountIn(await appointment.distance.textContent());
   await appointment.continueButton.click();
   await confirm.expectOpen();
-  return { start, distanceFee };
+  return { start };
 }
 
 test.describe("Compra de equipos con instalación (E2E-05, EQU-02, EQU-03, EQU-04, EQU-05)", () => {
@@ -79,14 +77,14 @@ test.describe("Compra de equipos con instalación (E2E-05, EQU-02, EQU-03, EQU-0
     await expect(availabilityPage.notice).toContainText("Horas guardadas");
   });
 
-  test("el cliente agrega dos equipos, ve el carrito, pone su dirección, elige la hora y envía: total = equipos + distancia, sin tarifa base (E2E-05, EQU-03, EQU-04)", async ({
+  test("el cliente agrega dos equipos, ve el carrito, pone su dirección, elige la hora y envía: total = solo los equipos, sin tarifa base ni por distancia (E2E-05, EQU-03, EQU-04, EQU-06)", async ({
     catalog, equipmentCartPage: cart, visitLocationPage: location, appointmentPage: appointment, equipmentConfirmPage: confirm, orderTrackingPage: tracking, page,
   }) => {
     await catalog.openDetail(productId);
     await catalog.quantityMore.click();
     await catalog.order.click();
 
-    // El carrito: línea con foto, precio, cantidad e instalación incluida; la distancia se conoce con la dirección.
+    // El carrito: línea con foto, precio, cantidad e instalación incluida; sin tarifa por distancia.
     await cart.expectOpen();
     await expect(cart.line(EQUIPMENT)).toHaveCount(1);
     await expect(cart.quantity(EQUIPMENT)).toHaveText("2");
@@ -94,7 +92,7 @@ test.describe("Compra de equipos con instalación (E2E-05, EQU-02, EQU-03, EQU-0
     await expect(cart.installation(EQUIPMENT)).toContainText("Instalación incluida");
     await expect(cart.image(EQUIPMENT)).toBeVisible();
     await expect(cart.equipmentTotal).toContainText(pesosText(PRICE * 2));
-    await expect(cart.distance).toContainText("Según tu dirección");
+    await expect(cart.distance).toHaveCount(0);
     await expect(cart.subtotal).toContainText(pesosText(PRICE * 2));
     await expect(cart.payment).toContainText("pago inicial");
     await expect(cart.counter).toHaveText("2");
@@ -111,28 +109,28 @@ test.describe("Compra de equipos con instalación (E2E-05, EQU-02, EQU-03, EQU-0
     expect(await location.overflowsHorizontally()).toBe(false);
     await location.continueButton.click();
 
-    // La cita dura lo que la instalación de dos equipos de 60 minutos: 2 horas. Solo se cobra la distancia.
+    // La cita dura lo que la instalación de dos equipos de 60 minutos: 2 horas. No se muestra ninguna tarifa (EQU-06).
     await appointment.expectOpen();
     await expect(appointment.duration).toContainText("2 h");
-    await expect(appointment.charge).toContainText("La instalación está incluida");
+    await expect(appointment.charge).toHaveCount(0);
     await expect(page.getByTestId("cita-cobro-base")).toHaveCount(0);
     await expect(appointment.total).toHaveCount(0);
+    await expect(appointment.distance).toHaveCount(0);
     const hours = await appointment.hourTimes();
     const start = hours[hours.length - 1];
     await appointment.hour(start).click();
-    const distanceFee = amountIn(await appointment.distance.textContent());
-    expect(distanceFee).toBeGreaterThan(0);
     expect(await appointment.overflowsHorizontally()).toBe(false);
     await appointment.continueButton.click();
 
-    // Revisa y envía: equipos + distancia, sin tarifa base; la hora muestra la duración correcta.
+    // Revisa y envía: solo los equipos; la hora muestra la duración correcta.
     await confirm.expectOpen();
     expect(await confirm.overflowsHorizontally()).toBe(false);
     await expect(confirm.line(EQUIPMENT)).toContainText(`2 × ${pesosText(PRICE)}`);
     await expect(confirm.equipment).toContainText(pesosText(PRICE * 2));
-    await expect(confirm.distance).toContainText(pesosText(distanceFee));
-    await expect(confirm.total).toContainText(pesosText(PRICE * 2 + distanceFee));
+    await expect(confirm.distance).toHaveCount(0);
+    await expect(confirm.total).toContainText(pesosText(PRICE * 2));
     await expect(confirm.summary).not.toContainText("Evaluación");
+    await expect(confirm.summary).not.toContainText(/distancia/i);
     await expect(confirm.appointment).toContainText(`${clock(minutesOf(start))} a ${clock(minutesOf(start) + 2 * MINUTES)}`);
     await confirm.fillContact({ name: "Ana Pérez", phone: "809 555 0100", email: "equipos.cliente@correo.com" });
     await confirm.terms.check();
@@ -141,11 +139,11 @@ test.describe("Compra de equipos con instalación (E2E-05, EQU-02, EQU-03, EQU-0
     await expect(confirm.orderNumber).toHaveText(/^Orden \d{4}$/);
     acceptedNumber = ((await confirm.orderNumber.textContent()) ?? "").replace("Orden ", "");
     await expect(confirm.done).toContainText("Tu cita de instalación está pendiente");
-    await expect(confirm.orderTotal).toContainText(pesosText(PRICE * 2 + distanceFee));
+    await expect(confirm.orderTotal).toContainText(pesosText(PRICE * 2));
     // Enviar vacía el carrito.
     await expect(cart.counter).toHaveText("0");
 
-    // Mi orden muestra los equipos, la distancia y el mismo total.
+    // Mi orden muestra los equipos y el mismo total, sin tarifa por distancia.
     await confirm.viewOrder.click();
     await tracking.expectLoaded();
     await expect(tracking.number).toHaveText(`Orden ${acceptedNumber}`);
@@ -153,8 +151,8 @@ test.describe("Compra de equipos con instalación (E2E-05, EQU-02, EQU-03, EQU-0
     await expect(tracking.lines).toHaveCount(1);
     await expect(tracking.lines.first()).toContainText(EQUIPMENT);
     await expect(tracking.lines.first()).toContainText(`2 × ${pesosText(PRICE)}`);
-    await expect(tracking.distance).toContainText(pesosText(distanceFee));
-    await expect(tracking.total).toContainText(pesosText(PRICE * 2 + distanceFee));
+    await expect(tracking.distance).toHaveCount(0);
+    await expect(tracking.total).toContainText(pesosText(PRICE * 2));
     await expect(tracking.step("visita")).toContainText("Instalación");
     expect(await tracking.overflowsHorizontally()).toBe(false);
   });
@@ -174,7 +172,8 @@ test.describe("Compra de equipos con instalación (E2E-05, EQU-02, EQU-03, EQU-0
     await expect(panel.lines.first()).toContainText(EQUIPMENT);
     await expect(panel.lines.first()).toContainText(`2 × ${pesosText(PRICE)}`);
     await expect(panel.equipmentSubtotal).toContainText(pesosText(PRICE * 2));
-    await expect(panel.distanceFee).toContainText("Distancia");
+    await expect(panel.distanceFee).toHaveCount(0);
+    await expect(panel.visitTotal).toContainText(pesosText(PRICE * 2));
     await expect(panel.repairEquipment).toHaveCount(0);
     // Una compra no se evalúa ni se cierra.
     await expect(panel.evaluate).toHaveCount(0);
