@@ -22,6 +22,7 @@ const NO_EMAIL = `Tableta sin correo ${suffix}`;
 const CONDITION = "Teclado gastado y batería al 70 %";
 const PRICE_USED = 9000;
 const MOBILE = { width: 360, height: 740 };
+const WHATSAPP = "+1 809 555 0100"; // ficticio
 
 const contact = (letter: string): Required<StoreContact> => ({ name: `Cliente ${letter} de Prueba`, phone: "8095550123", email: `cliente.${suffix}.${letter}@example.com` });
 
@@ -60,8 +61,9 @@ async function fillPickup(checkout: StoreCheckoutPage, who: StoreContact, start:
 }
 
 test.describe("Orden de tienda (E2E-06, TIE-02, TIE-05, TIE-07)", () => {
-  test("preparación: el administrador crea una cuenta bancaria ficticia y un punto de recogida con horas", async ({ signInAs, storeSetup }) => {
+  test("preparación: el administrador crea una cuenta bancaria ficticia y un punto de recogida con horas", async ({ signInAs, storeSetup, businessApi }) => {
     await signInAs("administrator");
+    await businessApi.setWhatsApp(WHATSAPP); // TIE-09: sin WhatsApp del negocio no sale «otro punto»
     await storeSetup.createBankAccount(BANK, "000999888", "Titular de Prueba");
     const point = await storeSetup.createPointWithHours(POINT, ADDRESS, 3, 3, "08:00", "12:00");
     shared.date = point.date;
@@ -131,6 +133,22 @@ test.describe("Orden de tienda (E2E-06, TIE-02, TIE-05, TIE-07)", () => {
     expect(await checkout.overflowsHorizontally()).toBe(false);
     await checkout.resizeTo(1280, 800);
     await expect(mapLink).toBeVisible();
+    expect(await checkout.overflowsHorizontally()).toBe(false);
+    await checkout.resizeTo(MOBILE.width, MOBILE.height);
+
+    // TIE-09: «otro punto por WhatsApp» siempre visible, sin montos; el enlace va al WhatsApp del negocio con los equipos (no se abre).
+    await expect(checkout.otherPoint).toContainText("¿Ningún punto te queda bien?");
+    await expect(checkout.otherPoint).toContainText("Tiene un costo adicional.");
+    await expect(checkout.otherPoint).not.toContainText(/RD\$/);
+    const message = `Hola, quiero recoger mi pedido de electrónicos en otro punto de encuentro. Equipos: 2 × ${USED}.`;
+    await expect(checkout.otherPointWhatsApp).toHaveAttribute("href", `https://wa.me/18095550100?text=${encodeURIComponent(message)}`);
+    await expect(checkout.otherPointWhatsApp).toHaveAttribute("target", "_blank");
+    await expect(checkout.otherPointWhatsApp).toHaveAttribute("rel", /noopener/);
+    await expect(checkout.otherPointWhatsApp).toContainText("Acordar otro punto por WhatsApp");
+    expect((await checkout.otherPointWhatsApp.boundingBox())?.height).toBeGreaterThanOrEqual(48);
+    expect(await checkout.overflowsHorizontally()).toBe(false);
+    await checkout.resizeTo(1280, 800);
+    await expect(checkout.otherPointWhatsApp).toBeVisible();
     expect(await checkout.overflowsHorizontally()).toBe(false);
     await checkout.resizeTo(MOBILE.width, MOBILE.height);
     await expect(checkout.total).toContainText("RD$18,000");

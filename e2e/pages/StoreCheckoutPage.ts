@@ -18,6 +18,8 @@ export class StoreCheckoutPage {
   readonly cartEmpty: Locator;
   // Recoge tu orden
   readonly pickupTitle: Locator;
+  readonly otherPoint: Locator;
+  readonly otherPointWhatsApp: Locator;
   readonly name: Locator;
   readonly phone: Locator;
   readonly email: Locator;
@@ -61,6 +63,8 @@ export class StoreCheckoutPage {
     this.cartBlocked = this.byId("carrito-bloqueado");
     this.cartEmpty = this.byId("carrito-vacio");
     this.pickupTitle = this.page.getByRole("heading", { name: "Recoge tu orden" }).filter({ visible: true });
+    this.otherPoint = this.byId("recogida-otro-punto");
+    this.otherPointWhatsApp = this.byId("recogida-otro-punto-whatsapp");
     this.name = this.byId("recogida-nombre");
     this.phone = this.byId("recogida-celular");
     this.email = this.byId("recogida-correo");

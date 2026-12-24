@@ -1,5 +1,34 @@
 import { describe, expect, it } from "vitest";
-import { pageSubject, siteWhatsAppLink } from "./whatsapp";
+import { otherPickupPointMessage, pageSubject, siteWhatsAppLink, whatsAppTextLink } from "./whatsapp";
+
+describe("whatsAppTextLink (texto propio, sin el saludo del sitio)", () => {
+  it("encodes the text as it is and uses only the digits of the number", () => {
+    const link = whatsAppTextLink("+1 (829) 555-0100", "Hola, ¿qué tal? Quiero 2 & 3.")!;
+
+    expect(link.startsWith("https://wa.me/18295550100?text=")).toBe(true);
+    expect(decodeURIComponent(link.split("?text=")[1])).toBe("Hola, ¿qué tal? Quiero 2 & 3.");
+    expect(link.split("?text=")[1]).not.toMatch(/[ &¿é]/);
+  });
+
+  it("has no link without a number", () => {
+    expect(whatsAppTextLink("", "Hola")).toBeNull();
+    expect(whatsAppTextLink(null, "Hola")).toBeNull();
+  });
+});
+
+describe("otherPickupPointMessage (TIE-09)", () => {
+  it("greets once and lists the equipment with quantities, without prices", () => {
+    const text = otherPickupPointMessage([{ name: "Laptop A", quantity: 2 }, { name: "Consola B", quantity: 1 }]);
+
+    expect(text).toBe("Hola, quiero recoger mi pedido de electrónicos en otro punto de encuentro. Equipos: 2 × Laptop A; 1 × Consola B.");
+    expect(text.match(/Hola/g)).toHaveLength(1);
+    expect(text).not.toMatch(/RD\$|\d,\d{3}/);
+  });
+
+  it("is only the request when there are no names to list", () => {
+    expect(otherPickupPointMessage([])).toBe("Hola, quiero recoger mi pedido de electrónicos en otro punto de encuentro.");
+  });
+});
 
 describe("pageSubject", () => {
   it("names each customer page", () => {

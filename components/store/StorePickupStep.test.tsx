@@ -6,9 +6,10 @@ import type { PickupHoursDto, ProductDetailDto, StoreOrderCreatedDto } from "@/l
 import { addToCart, readCart } from "@/lib/cart/cart";
 import { RepairDraftProvider, STORE_STORAGE_KEY } from "@/lib/repair/draft";
 import { readStoreResult } from "@/lib/store/result";
+import { BusinessProvider } from "@/lib/site/business";
 import { StorePickupStep } from "./StorePickupStep";
 
-const api = vi.hoisted(() => ({ getProduct: vi.fn(), getPublicPickupPoints: vi.fn(), getPickupHours: vi.fn(), getTransferAccounts: vi.fn(), createStoreOrder: vi.fn() }));
+const api = vi.hoisted(() => ({ getPublicBusiness: vi.fn(), getProduct: vi.fn(), getPublicPickupPoints: vi.fn(), getPickupHours: vi.fn(), getTransferAccounts: vi.fn(), createStoreOrder: vi.fn() }));
 vi.mock("@/lib/api/client", async (original) => ({ ...(await original<typeof import("@/lib/api/client")>()), ...api }));
 const push = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push, back: vi.fn() }) }));
@@ -35,9 +36,11 @@ const created = (change: Partial<StoreOrderCreatedDto> = {}): StoreOrderCreatedD
 });
 
 const wrap = () => (
-  <RepairDraftProvider storageKey={STORE_STORAGE_KEY}>
-    <StorePickupStep />
-  </RepairDraftProvider>
+  <BusinessProvider>
+    <RepairDraftProvider storageKey={STORE_STORAGE_KEY}>
+      <StorePickupStep />
+    </RepairDraftProvider>
+  </BusinessProvider>
 );
 
 async function fillContact(terms = true) {
@@ -58,6 +61,7 @@ beforeEach(() => {
   for (const fn of Object.values(api)) fn.mockReset();
   push.mockReset();
   addToCart("t1", 2, "electronics");
+  api.getPublicBusiness.mockResolvedValue({ name: "FLT Technologies", phone: "809-555-0100", whatsApp: "+1 809 555 0101", email: "ventas@flt.example", city: "Santo Domingo Este" });
   api.getProduct.mockImplementation(async (id: string) => laptop(id));
   api.getPublicPickupPoints.mockResolvedValue([
     { id: "p1", name: "Punto Centro", address: "Calle 1", latitude: 18.4861, longitude: -69.8312 },
@@ -241,6 +245,75 @@ describe("StorePickupStep — Recoge tu orden (025)", () => {
     expect(await screen.findByTestId("recogida-puntos-error")).toHaveTextContent("Falló.");
     await userEvent.click(screen.getByTestId("recogida-puntos-reintentar"));
     expect(await screen.findByTestId("recogida-sin-puntos")).toBeInTheDocument();
+  });
+
+  it("the no-points notice no longer mentions WhatsApp", async () => {
+    api.getPublicPickupPoints.mockResolvedValue([]);
+    render(wrap());
+
+    expect(await screen.findByTestId("recogida-sin-puntos")).toHaveTextContent(/^Por ahora no hay puntos de recogida con horas disponibles\. Vuelve más tarde\.$/);
+  });
+});
+
+const OTHER_MESSAGE = "Hola, quiero recoger mi pedido de electrónicos en otro punto de encuentro. Equipos: 2 × Laptop t1.";
+
+describe("StorePickupStep — otro punto por WhatsApp (TIE-09)", () => {
+  it("with points, the block shows the exact texts and a link to the business WhatsApp with the message and the cart's equipment", async () => {
+    render(wrap());
+
+    const block = await screen.findByTestId("recogida-otro-punto");
+    expect(block).toHaveTextContent("¿Ningún punto te queda bien?");
+    expect(block).toHaveTextContent("Escríbenos por WhatsApp para acordar otro punto de encuentro. Tiene un costo adicional.");
+    const link = await screen.findByTestId("recogida-otro-punto-whatsapp");
+    await waitFor(() => expect(link).toHaveAttribute("href", `https://wa.me/18095550101?text=${encodeURIComponent(OTHER_MESSAGE)}`));
+    expect(link).toHaveTextContent("Acordar otro punto por WhatsApp");
+    expect(link).toHaveTextContent("(se abre en otra pestaña)");
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    expect(block).not.toHaveTextContent(/RD\$|\d,\d{3}/);
+  });
+
+  it("it sits after the points (and their map hint) and before the day, outside the points' fieldset", async () => {
+    render(wrap());
+
+    const block = await screen.findByTestId("recogida-otro-punto");
+    const hint = screen.getByText("Mira dónde queda cada punto antes de elegirlo.");
+    expect(block.closest("fieldset")).toBeNull();
+    expect(hint.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(block.compareDocumentPosition(await screen.findByTestId("recogida-dia-2026-12-24")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("without points with hours it shows the new notice and the block too", async () => {
+    api.getPublicPickupPoints.mockResolvedValue([]);
+    render(wrap());
+
+    expect(await screen.findByTestId("recogida-sin-puntos")).toBeInTheDocument();
+    expect(await screen.findByTestId("recogida-otro-punto-whatsapp")).toHaveAttribute("href", expect.stringContaining("https://wa.me/18095550101?text="));
+  });
+
+  it("without a WhatsApp number configured the block does not appear", async () => {
+    api.getPublicBusiness.mockResolvedValue({ name: "FLT Technologies", phone: "", whatsApp: "", email: "", city: "Santo Domingo Este" });
+    render(wrap());
+
+    await screen.findByTestId("recogida-punto-p1");
+    await waitFor(() => expect(api.getPublicBusiness).toHaveBeenCalled());
+    expect(screen.queryByTestId("recogida-otro-punto")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("recogida-otro-punto-whatsapp")).not.toBeInTheDocument();
+  });
+
+  it("touching the button chooses no point", async () => {
+    render(wrap());
+    const link = await screen.findByTestId("recogida-otro-punto-whatsapp");
+    await waitFor(() => expect(screen.getByTestId("recogida-punto-p1").querySelector("input")).toBeChecked());
+
+    link.addEventListener("click", (e) => e.preventDefault());
+    await userEvent.click(link);
+
+    expect(screen.getByTestId("recogida-punto-p1").querySelector("input")).toBeChecked();
+    expect(screen.getByTestId("recogida-punto-p2").querySelector("input")).not.toBeChecked();
+    expect(screen.getByTestId("recogida-punto-p3").querySelector("input")).not.toBeChecked();
+    expect(api.getPickupHours).not.toHaveBeenCalledWith("p2");
+    expect(screen.getByTestId("recogida-punto-p1").contains(link)).toBe(false);
   });
 });
 

@@ -11,7 +11,10 @@ import { ApiError, createStoreOrder, getPublicPickupPoints, getTransferAccounts 
 import type { PublicPickupPointDto, StockShortageDto } from "@/lib/api/types";
 import { clearElectronicsCart, useCart } from "@/lib/cart/cart";
 import { equipmentSubtotal, lineProblem, useCartProducts } from "@/lib/cart/useCartProducts";
+import { WhatsAppIcon } from "@/components/site/WhatsAppButton";
 import { pickupMapLink } from "@/lib/pickup/mapLink";
+import { useBusiness } from "@/lib/site/business";
+import { otherPickupPointMessage, whatsAppTextLink } from "@/lib/site/whatsapp";
 import { usePickupHours } from "@/lib/pickup/usePickupHours";
 import { useRepairDraft } from "@/lib/repair/draft";
 import { contactErrors } from "@/lib/repair/validation";
@@ -34,6 +37,7 @@ const shortageText = (s: StockShortageDto) => (s.available === 0 ? `${s.name}: a
 export function StorePickupStep() {
   const router = useRouter();
   const { draft, update, clear, ready } = useRepairDraft();
+  const { state: business } = useBusiness();
   const lines = useCart("electronics");
   const { entries, reload: reloadCart } = useCartProducts(lines);
   const [points, setPoints] = useState<Points>({ kind: "loading" });
@@ -108,6 +112,13 @@ export function StorePickupStep() {
   const date = days.some((d) => d.date === draft.pickup?.date) ? (draft.pickup?.date ?? "") : (days[0]?.date ?? "");
   const start = days.find((d) => d.date === date)?.slots.some((s) => s.start === draft.pickup?.start) ? (draft.pickup?.start ?? "") : "";
   const method = hasAccounts ? draft.paymentMethod : "Cash";
+  // TIE-09: sin WhatsApp del negocio no hay enlace ni bloque. El mensaje lleva los equipos del carrito, sin precios.
+  const otherPointLink = business.kind === "ok"
+    ? whatsAppTextLink(
+        business.business.whatsApp,
+        otherPickupPointMessage(entries.flatMap((e) => (e.state.kind === "ok" ? [{ name: e.state.product.name, quantity: e.line.quantity }] : []))),
+      )
+    : null;
 
   const choosePoint = (id: string) => {
     setPickupError(undefined);
@@ -172,7 +183,7 @@ export function StorePickupStep() {
           </div>
         ) : points.points.length === 0 ? (
           <p data-testid="recogida-sin-puntos" role="status" className="rounded-lg border border-borde bg-white p-4 text-azul-oscuro">
-            Por ahora no hay puntos de recogida con horas disponibles. Vuelve más tarde o escríbenos por WhatsApp.
+            Por ahora no hay puntos de recogida con horas disponibles. Vuelve más tarde.
           </p>
         ) : (
           points.points.map((p) => {
@@ -211,6 +222,29 @@ export function StorePickupStep() {
         )}
         {points.kind === "ready" && points.points.some((p) => pickupMapLink(p.latitude, p.longitude) !== null) ? <p className="mt-2 text-gris">Mira dónde queda cada punto antes de elegirlo.</p> : null}
       </fieldset>
+
+      {otherPointLink ? (
+        <section data-testid="recogida-otro-punto" aria-labelledby="recogida-otro-punto-titulo" className="flex flex-col gap-3 rounded-lg border border-dashed border-azul bg-azul-claro p-4 md:flex-row md:items-center md:justify-between md:gap-6">
+          <div>
+            <h2 id="recogida-otro-punto-titulo" className="mb-1 text-base font-semibold text-azul-oscuro">¿Ningún punto te queda bien?</h2>
+            <p className="text-azul-oscuro">Escríbenos por WhatsApp para acordar otro punto de encuentro. Tiene un costo adicional.</p>
+          </div>
+          <a
+            data-testid="recogida-otro-punto-whatsapp"
+            href={otherPointLink}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-12 w-full shrink-0 items-center justify-center gap-2 rounded-md border border-azul bg-white px-4 py-2 text-center font-semibold text-azul hover:bg-azul-claro focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-azul md:w-auto"
+          >
+            <WhatsAppIcon />
+            Acordar otro punto por WhatsApp
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
+            </svg>
+            <span className="sr-only"> (se abre en otra pestaña)</span>
+          </a>
+        </section>
+      ) : null}
 
       <PickupHoursPicker
         prefix="recogida"

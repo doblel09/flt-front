@@ -19,6 +19,19 @@ export function pageSubject(pathname: string): string {
   return PAGES.find(([prefix]) => pathname === prefix || pathname.startsWith(`${prefix}/`))?.[1] ?? "el sitio";
 }
 
+/** Enlace a WhatsApp con un texto propio, tal cual (sin el saludo del sitio). Sin número no hay enlace. */
+export function whatsAppTextLink(number: string | null | undefined, text: string): string | null {
+  const digits = whatsAppDigits(number);
+  return digits ? `https://wa.me/${digits}?text=${encodeURIComponent(text)}` : null;
+}
+
+/** TIE-09: pedir otro punto de encuentro, con los equipos del carrito (nombres y cantidades, nunca precios). */
+export function otherPickupPointMessage(items: { name: string; quantity: number }[]): string {
+  const base = "Hola, quiero recoger mi pedido de electrónicos en otro punto de encuentro.";
+  if (items.length === 0) return base;
+  return `${base} Equipos: ${items.map((i) => `${i.quantity} × ${i.name}`).join("; ")}.`;
+}
+
 /** Enlace a WhatsApp con un mensaje que menciona la página o el equipo. Sin número no hay enlace: no se inventa uno. */
 export function siteWhatsAppLink(number: string | null | undefined, subject: string): string | null {
   const digits = whatsAppDigits(number);
