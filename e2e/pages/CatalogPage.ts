@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { PhotoViewerComponent } from "../components/PhotoViewerComponent";
 
 type Category = "VideoIntercom" | "AudioIntercom" | "AccessControl";
 type PropertyType = "House" | "Apartment" | "Building";
@@ -18,6 +19,7 @@ export class CatalogPage {
   readonly name: Locator;
   readonly price: Locator;
   readonly mainImage: Locator;
+  readonly viewer: PhotoViewerComponent;
   readonly quantity: Locator;
   readonly quantityMore: Locator;
   readonly addToCart: Locator;
@@ -45,6 +47,7 @@ export class CatalogPage {
     this.name = this.byId("equipo-nombre");
     this.price = this.byId("equipo-precio");
     this.mainImage = this.byId("equipo-imagen-principal");
+    this.viewer = new PhotoViewerComponent(page, "equipo");
     this.quantity = this.byId("equipo-cantidad");
     this.quantityMore = this.byId("equipo-cantidad-mas");
     this.addToCart = this.byId("equipo-agregar");

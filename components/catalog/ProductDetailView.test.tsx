@@ -61,6 +61,52 @@ describe("ProductDetailView", () => {
     expect(screen.getByTestId("equipo-imagen-principal")).toHaveAttribute("src", "http://x/2.png");
   });
 
+  it("EQU-09: the main photo is shown whole and is a button «Ampliar foto» that opens the viewer on that photo", async () => {
+    api.getProduct.mockResolvedValue(detail());
+    render(<ProductDetailView id="p1" />);
+    const main = await screen.findByTestId("equipo-imagen-principal");
+    expect(main).toHaveClass("object-contain");
+    expect(main).not.toHaveClass("object-cover");
+    expect(screen.queryByTestId("equipo-ampliada")).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByTestId("equipo-miniatura-i2"));
+    const open = screen.getByRole("button", { name: "Ampliar foto" });
+    expect(open).toBe(screen.getByTestId("equipo-ampliar"));
+    await userEvent.click(open);
+
+    expect(screen.getByRole("dialog", { name: "Foto ampliada" })).toBeInTheDocument();
+    expect(screen.getByTestId("equipo-ampliada-imagen")).toHaveAttribute("src", "http://x/2.png");
+    expect(screen.getByTestId("equipo-ampliada-contador")).toHaveTextContent("2 de 2");
+  });
+
+  it("EQU-09: closing the viewer returns the focus to the photo, and the page shows the photo reached", async () => {
+    api.getProduct.mockResolvedValue(detail());
+    render(<ProductDetailView id="p1" />);
+    await userEvent.click(await screen.findByTestId("equipo-ampliar"));
+    await userEvent.click(screen.getByTestId("equipo-ampliada-siguiente"));
+    await userEvent.keyboard("{Escape}");
+
+    expect(screen.queryByTestId("equipo-ampliada")).not.toBeInTheDocument();
+    expect(screen.getByTestId("equipo-ampliar")).toHaveFocus();
+    expect(screen.getByTestId("equipo-imagen-principal")).toHaveAttribute("src", "http://x/2.png");
+  });
+
+  it("EQU-09: a product without photos has no «Ampliar foto»", async () => {
+    api.getProduct.mockResolvedValue(detail({ images: [] }));
+    render(<ProductDetailView id="p1" />);
+    expect(await screen.findByTestId("equipo-sin-foto")).toBeInTheDocument();
+    expect(screen.queryByTestId("equipo-ampliar")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Ampliar foto" })).not.toBeInTheDocument();
+  });
+
+  it("EQU-09: electronics use the same viewer with their own prefix", async () => {
+    api.getProduct.mockResolvedValue(detail({ usage: "New" }));
+    render(<ProductDetailView id="p1" kind="electronics" />);
+    await userEvent.click(await screen.findByTestId("electronico-ampliar"));
+    expect(screen.getByTestId("electronico-ampliada")).toBeInTheDocument();
+    expect(screen.getByTestId("electronico-ampliada-cerrar")).toBeInTheDocument();
+  });
+
   it("keeps the quantity between 1 and 10", async () => {
     api.getProduct.mockResolvedValue(detail());
     render(<ProductDetailView id="p1" />);

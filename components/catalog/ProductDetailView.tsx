@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, getProduct } from "@/lib/api/client";
 import type { ProductDetailDto } from "@/lib/api/types";
 import { addToCart, MAX_QUANTITY, MIN_QUANTITY } from "@/lib/cart/cart";
@@ -10,6 +10,7 @@ import { installText, money } from "@/lib/catalog/format";
 import { useWhatsAppSubject } from "@/lib/site/subject";
 import { Button } from "@/components/ui/Button";
 import { ErrorMessage } from "@/components/ui/ErrorMessage";
+import { PhotoViewer } from "./PhotoViewer";
 
 type State = { kind: "loading" } | { kind: "ok"; product: ProductDetailDto } | { kind: "missing"; message: string } | { kind: "error"; message: string };
 
@@ -44,6 +45,8 @@ export function ProductDetailView({ id, kind = "equipment" }: { id: string; kind
   const [selected, setSelected] = useState(0);
   const [quantity, setQuantity] = useState(MIN_QUANTITY);
   const [added, setAdded] = useState(false);
+  const [viewing, setViewing] = useState(false);
+  const openRef = useRef<HTMLButtonElement>(null);
   const router = useRouter();
 
   const load = useCallback(async () => {
@@ -106,14 +109,29 @@ export function ProductDetailView({ id, kind = "equipment" }: { id: string; kind
       <BackLink p={p} electronics={electronics} />
       <div className="mt-6 grid gap-8 md:grid-cols-[1.4fr_1fr] md:gap-12">
         <div className="min-w-0">
-          <div className="flex aspect-[4/3] items-center justify-center overflow-hidden rounded-xl bg-azul-claro text-gris">
-            {main ? (
-              // eslint-disable-next-line @next/next/no-img-element -- URL temporal firmada que cambia en cada consulta
-              <img data-testid={`${p}-imagen-principal`} src={main.url} alt={product.name} className="size-full object-cover" />
-            ) : (
+          {main ? (
+            <button
+              ref={openRef}
+              type="button"
+              data-testid={`${p}-ampliar`}
+              aria-label="Ampliar foto"
+              onClick={() => setViewing(true)}
+              className="relative block aspect-[4/3] w-full cursor-zoom-in overflow-hidden rounded-xl bg-azul-claro focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-azul"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element -- URL temporal firmada que cambia en cada consulta */}
+              <img data-testid={`${p}-imagen-principal`} src={main.url} alt={product.name} className="size-full object-contain" />
+              <span aria-hidden="true" className="absolute right-2.5 bottom-2.5 flex size-11 items-center justify-center rounded-lg border border-borde bg-white/95 shadow-md">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#04143C" strokeWidth="2" strokeLinecap="round">
+                  <circle cx="10.5" cy="10.5" r="6.5" />
+                  <path d="M15.5 15.5L21 21M10.5 8v5M8 10.5h5" />
+                </svg>
+              </span>
+            </button>
+          ) : (
+            <div className="flex aspect-[4/3] items-center justify-center overflow-hidden rounded-xl bg-azul-claro text-gris">
               <span data-testid={`${p}-sin-foto`}>Sin foto</span>
-            )}
-          </div>
+            </div>
+          )}
           {product.images.length > 1 ? (
             <ul className="mt-3 grid list-none grid-cols-4 gap-3 p-0">
               {product.images.map((img, i) => (
@@ -257,6 +275,19 @@ export function ProductDetailView({ id, kind = "equipment" }: { id: string; kind
           </dl>
         </div>
       </div>
+      {viewing && product.images.length > 0 ? (
+        <PhotoViewer
+          p={p}
+          images={product.images}
+          index={Math.min(selected, product.images.length - 1)}
+          name={product.name}
+          onIndex={setSelected}
+          onClose={() => {
+            setViewing(false);
+            openRef.current?.focus();
+          }}
+        />
+      ) : null}
     </main>
   );
 }

@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { PhotoViewerComponent } from "../components/PhotoViewerComponent";
 
 /** La tienda pública de electrónicos (/electronicos) y el detalle de un producto (023). */
 export class ElectronicsShopPage {
@@ -19,6 +20,7 @@ export class ElectronicsShopPage {
   readonly order: Locator;
   readonly addToCart: Locator;
   readonly mainImage: Locator;
+  readonly viewer: PhotoViewerComponent;
   readonly notFound: Locator;
   readonly backLink: Locator;
   /** Cantidad, carrito y agotado del detalle (025). */
@@ -49,6 +51,7 @@ export class ElectronicsShopPage {
     this.order = this.byId("electronico-ordenar");
     this.addToCart = this.byId("electronico-agregar");
     this.mainImage = this.byId("electronico-imagen-principal");
+    this.viewer = new PhotoViewerComponent(page, "electronico");
     this.notFound = this.byId("electronico-no-encontrado");
     this.backLink = this.byId("electronico-volver");
     this.quantity = this.byId("electronico-cantidad");

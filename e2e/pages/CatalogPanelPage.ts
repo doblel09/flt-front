@@ -1,5 +1,5 @@
 import { PanelMenuComponent } from "../components/PanelMenuComponent";
-import type { Locator, Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 type Category = "VideoIntercom" | "AudioIntercom" | "AccessControl" | "SparePart";
 type PropertyType = "House" | "Apartment" | "Building";
@@ -14,8 +14,10 @@ export type NewProduct = {
   description: string;
   propertyTypes: PropertyType[];
   active: boolean;
-  photo?: { name: string; mimeType: string; buffer: Buffer };
+  photo?: Photo | Photo[];
 };
+
+type Photo = { name: string; mimeType: string; buffer: Buffer };
 
 type ElectronicsCategory = "Mobile" | "Laptop" | "Console" | "Accessory";
 
@@ -32,7 +34,7 @@ export type NewElectronic = {
   condition?: string;
   description: string;
   active: boolean;
-  photo?: { name: string; mimeType: string; buffer: Buffer };
+  photo?: Photo | Photo[];
 };
 
 /** Catálogo del panel (019 intercomunicación, 023 electrónicos): las pestañas, la lista, Agregar producto y Editar producto. */
@@ -132,8 +134,9 @@ export class CatalogPanelPage {
     if (product.active) await this.byId("producto-activo").check();
     if (product.photo) {
       await this.photoInput.setInputFiles(product.photo);
+      const count = Array.isArray(product.photo) ? product.photo.length : 1;
       // La foto se sube sola; se guarda cuando termina (sin esperas fijas).
-      await this.page.locator("[data-testid^='fotos-foto-'][data-status='ready']").filter({ visible: true }).first().waitFor();
+      await expect(this.page.locator("[data-testid^='fotos-foto-'][data-status='ready']").filter({ visible: true })).toHaveCount(count);
     }
   }
 
@@ -157,7 +160,8 @@ export class CatalogPanelPage {
     if (product.active) await this.byId("producto-activo").check();
     if (product.photo) {
       await this.photoInput.setInputFiles(product.photo);
-      await this.page.locator("[data-testid^='fotos-foto-'][data-status='ready']").filter({ visible: true }).first().waitFor();
+      const count = Array.isArray(product.photo) ? product.photo.length : 1;
+      await expect(this.page.locator("[data-testid^='fotos-foto-'][data-status='ready']").filter({ visible: true })).toHaveCount(count);
     }
   }
 

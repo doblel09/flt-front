@@ -14,7 +14,7 @@ const CONDITION = "Pantalla con un rayón fino y batería al 85 %";
 
 test.describe("Catálogo de electrónicos (TIE-06)", () => {
   test("el vendedor publica un nuevo y un usado (el usado exige su condición) y el cliente los distingue, filtra y abre", async ({
-    signInAs, catalogPanel, electronicsShop: shop,
+    page, signInAs, catalogPanel, electronicsShop: shop,
   }) => {
     await signInAs("salesperson");
 
@@ -43,7 +43,10 @@ test.describe("Catálogo de electrónicos (TIE-06)", () => {
     await catalogPanel.fillElectronic({
       name: USED_NAME, model: `MU-${suffix}`, category: "Mobile", price: "9000", stock: "1", usage: "Used", condition: "   ",
       description: "Capacidad y color de prueba.", active: true,
-      photo: { name: "movil.png", mimeType: "image/png", buffer: solidPng(64, 48, [200, 90, 30]) },
+      photo: [
+        { name: "movil.png", mimeType: "image/png", buffer: solidPng(64, 48, [200, 90, 30]) },
+        { name: "movil-vertical.png", mimeType: "image/png", buffer: solidPng(48, 64, [30, 140, 90]) },
+      ],
     });
     await catalogPanel.save.click();
     await expect(catalogPanel.conditionError).toContainText("Describe la condición");
@@ -87,6 +90,27 @@ test.describe("Catálogo de electrónicos (TIE-06)", () => {
     await expect(shop.state).toContainText(CONDITION);
     await expect(shop.payment).toContainText("Efectivo o transferencia");
     expect(await shop.mainImageLoaded()).toBe(true);
+
+    // EQU-09: la foto se amplía, se acerca, se pasa a la otra y se cierra con Escape, en celular y en escritorio.
+    for (const size of [{ width: 360, height: 740 }, { width: 1280, height: 800 }]) {
+      await page.setViewportSize(size);
+      await shop.viewer.open.click();
+      await expect(shop.viewer.dialog).toBeVisible();
+      await expect(shop.viewer.counter).toHaveText("1 de 2");
+      expect(await shop.viewer.imageLoaded()).toBe(true);
+      await shop.viewer.zoomIn.click();
+      expect(await shop.viewer.scale()).toBeGreaterThan(1);
+      await shop.viewer.previous.click();
+      await expect(shop.viewer.counter).toHaveText("2 de 2");
+      await shop.viewer.previous.click();
+      await expect(shop.viewer.counter).toHaveText("1 de 2");
+      expect(await shop.viewer.scale()).toBe(1);
+      expect(await shop.viewer.overflowsHorizontally()).toBe(false);
+      await page.keyboard.press("Escape");
+      await expect(shop.viewer.dialog).toHaveCount(0);
+      await expect(shop.viewer.open).toBeFocused();
+    }
+    await page.setViewportSize({ width: 360, height: 740 });
     // 025: ya se puede ordenar y agregar al carrito.
     await expect(shop.order).toBeEnabled();
     await expect(shop.order).toContainText("Ordenar");

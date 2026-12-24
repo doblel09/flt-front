@@ -34,7 +34,10 @@ test.describe("Catálogo de equipos (EQU-01, EQU-08)", () => {
       description: "Producto ficticio para la prueba.",
       propertyTypes: ["Apartment"],
       active: true,
-      photo: { name: "equipo.png", mimeType: "image/png", buffer: solidPng(64, 48, [30, 60, 200]) },
+      photo: [
+        { name: "equipo.png", mimeType: "image/png", buffer: solidPng(64, 48, [30, 60, 200]) },
+        { name: "equipo-vertical.png", mimeType: "image/png", buffer: solidPng(48, 64, [200, 90, 30]) },
+      ],
     });
     await expect(catalogPanel.title).toBeVisible();
     await expect(catalogPanel.status(NAME)).toHaveText("Activo");
@@ -71,6 +74,30 @@ test.describe("Catálogo de equipos (EQU-01, EQU-08)", () => {
     await expect(catalog.name).toHaveText(NAME);
     await expect(catalog.price).toHaveText("RD$6,500");
     expect(await catalog.mainImageLoaded()).toBe(true);
+
+    // EQU-09: la foto se amplía, se acerca, se pasa a la otra y se cierra con Escape, en celular y en escritorio.
+    for (const size of [{ width: 360, height: 740 }, { width: 1280, height: 800 }]) {
+      await page.setViewportSize(size);
+      await catalog.viewer.open.click();
+      await expect(catalog.viewer.dialog).toBeVisible();
+      await expect(catalog.viewer.counter).toHaveText("1 de 2");
+      expect(await catalog.viewer.imageLoaded()).toBe(true);
+      expect(await catalog.viewer.scale()).toBe(1);
+      await expect(catalog.viewer.zoomOut).toBeDisabled();
+      await catalog.viewer.zoomIn.click();
+      await expect(catalog.viewer.hint).toBeVisible();
+      expect(await catalog.viewer.scale()).toBeGreaterThan(1);
+      await catalog.viewer.next.click();
+      await expect(catalog.viewer.counter).toHaveText("2 de 2");
+      expect(await catalog.viewer.scale()).toBe(1);
+      await catalog.viewer.next.click();
+      await expect(catalog.viewer.counter).toHaveText("1 de 2");
+      expect(await catalog.viewer.overflowsHorizontally()).toBe(false);
+      await page.keyboard.press("Escape");
+      await expect(catalog.viewer.dialog).toHaveCount(0);
+      await expect(catalog.viewer.open).toBeFocused();
+    }
+    await page.setViewportSize({ width: 360, height: 740 });
     await expect(catalog.order).toBeEnabled();
     await expect(catalog.order).not.toContainText("Disponible pronto");
     await expect(catalog.warranty).toHaveCount(0); // la garantía de equipos nuevos no está configurada: no se inventa
