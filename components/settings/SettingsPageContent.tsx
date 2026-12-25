@@ -1,11 +1,12 @@
 "use client";
 
+import { ChatbotKeySection } from "@/components/chatbot/ChatbotKeySection";
 import { WarrantiesSection } from "@/components/invoices/WarrantiesSection";
 import { UsersView } from "@/components/users/UsersView";
 import { useSession } from "@/lib/auth/SessionProvider";
 import { SettingsView } from "./SettingsView";
 
-/** Ajustes: las secciones del negocio y, solo para el administrador, Usuarios (005). */
+/** Ajustes: las secciones del negocio y, solo para el administrador, Usuarios (005) y la clave del chatbot (027). */
 export function SettingsPageContent() {
   const { user } = useSession();
   return (
@@ -21,6 +22,9 @@ export function SettingsPageContent() {
       {user?.role === "Administrator" ? (
         <div>
           <UsersView />
+          <div className="mt-6">
+            <ChatbotKeySection />
+          </div>
         </div>
       ) : null}
     </div>

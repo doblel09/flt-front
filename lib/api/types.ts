@@ -613,3 +613,22 @@ export type ProductFilters = {
   propertyType?: PropertyType;
   q?: string;
 };
+
+// --- clave del chatbot (027, solo administrador) ---
+
+/** Una clave en la lista (GET /v1/panel/api-keys). Nunca trae la clave completa: solo su inicio. */
+export type ApiKeyDto = {
+  id: string;
+  name: string;
+  /** Las primeras letras, para reconocerla (por ejemplo «flt_bot_k3F2»). */
+  prefix: string;
+  isActive: boolean;
+  createdAtUtc: string;
+  lastUsedAtUtc: string | null;
+  revokedAtUtc: string | null;
+};
+
+export type CreateApiKeyRequest = { name: string };
+
+/** La respuesta de crear (POST /v1/panel/api-keys): la única vez que llega la clave completa. */
+export type ApiKeyCreatedDto = ApiKeyDto & { secret: string };

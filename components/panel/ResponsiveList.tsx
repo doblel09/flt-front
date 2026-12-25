@@ -6,7 +6,8 @@ import { useIsWide } from "./useMediaQuery";
 
 export type ListColumn<T> = {
   key: string;
-  header: string;
+  /** Un texto, o un `<span className="sr-only">` para una columna sin encabezado visible. */
+  header: ReactNode;
   /** «right» alinea cifras a la derecha. */
   align?: "right";
   /** Clases extra de la columna (p. ej. `hidden min-[1024px]:table-cell` para ocultarla en tableta). */

@@ -1,4 +1,6 @@
 import type {
+  ApiKeyCreatedDto,
+  ApiKeyDto,
   UploadedFileDto,
   ProductAdminDto,
   ProductDetailDto,
@@ -177,6 +179,14 @@ export const getUsers = () => request<UserListItemDto[]>("/v1/panel/users");
 
 export const setUserStatus = (id: string, isActive: boolean) =>
   request<UserListItemDto>(`/v1/panel/users/${id}/status`, { method: "PUT", body: { isActive } });
+
+// --- clave del chatbot (027, solo administrador) ---
+
+export const getApiKeys = () => request<ApiKeyDto[]>("/v1/panel/api-keys");
+
+export const createApiKey = (name: string) => request<ApiKeyCreatedDto>("/v1/panel/api-keys", { method: "POST", body: { name } });
+
+export const revokeApiKey = (id: string) => request<void>(`/v1/panel/api-keys/${id}`, { method: "DELETE" });
 
 // --- ajustes del negocio (007) ---
 

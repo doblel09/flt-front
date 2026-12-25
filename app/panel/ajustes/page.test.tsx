@@ -7,6 +7,7 @@ import type { Role } from "@/lib/api/types";
 
 const api = vi.hoisted(() => ({
   getUsers: vi.fn(),
+  getApiKeys: vi.fn(),
   getRates: vi.fn(),
   getBrands: vi.fn(),
   getBusinessProfile: vi.fn(),
@@ -27,6 +28,7 @@ function renderAs(role: Role) {
 beforeEach(() => {
   Object.values(api).forEach((m) => m.mockReset());
   api.getUsers.mockResolvedValue([{ id: "a1", name: "Rosa", email: "r@flt.example", role: "Administrator", isActive: true, isCurrent: true }]);
+  api.getApiKeys.mockResolvedValue([]);
   api.getRates.mockResolvedValue({ baseFee: 0, perKmFee: 0, coverageKm: 15, bufferMinutes: 15, startLatitude: null, startLongitude: null, hasStartPoint: false });
   api.getBrands.mockResolvedValue([]);
   api.getBusinessProfile.mockResolvedValue({ name: "FLT Technologies", email: null, phone: null, whatsApp: null, invoiceAddress: null });
@@ -50,6 +52,10 @@ describe("/panel/ajustes", () => {
     expect(columns).toContainElement(screen.getByTestId("negocio-seccion"));
     expect(columns).toContainElement(screen.getByTestId("tarifas-seccion"));
     expect(columns).not.toContainElement(screen.getByTestId("usuarios-seccion"));
+    // 027: la clave del chatbot también es solo del administrador y va debajo de Usuarios.
+    expect(await screen.findByTestId("clave-vacio")).toBeInTheDocument();
+    expect(screen.getByTestId("clave-seccion")).toHaveTextContent("Clave del chatbot");
+    expect(columns).not.toContainElement(screen.getByTestId("clave-seccion"));
   });
 
   it("shows the technician rates and brands, without Usuarios, business data or accounts, and never asks for them", async () => {
@@ -57,8 +63,9 @@ describe("/panel/ajustes", () => {
 
     expect(await screen.findByTestId("tarifas-seccion")).toBeInTheDocument();
     expect(screen.getByTestId("marcas-seccion")).toBeInTheDocument();
-    for (const id of ["negocio-seccion", "cuentas-seccion", "usuarios-seccion"]) expect(screen.queryByTestId(id)).not.toBeInTheDocument();
+    for (const id of ["negocio-seccion", "cuentas-seccion", "usuarios-seccion", "clave-seccion"]) expect(screen.queryByTestId(id)).not.toBeInTheDocument();
     expect(api.getUsers).not.toHaveBeenCalled();
+    expect(api.getApiKeys).not.toHaveBeenCalled();
     expect(api.getBusinessProfile).not.toHaveBeenCalled();
     expect(api.getBankAccounts).not.toHaveBeenCalled();
   });
