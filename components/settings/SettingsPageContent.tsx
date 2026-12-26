@@ -1,5 +1,6 @@
 "use client";
 
+import { DraftsSection } from "@/components/chatbot/DraftsSection";
 import { ChatbotKeySection } from "@/components/chatbot/ChatbotKeySection";
 import { WarrantiesSection } from "@/components/invoices/WarrantiesSection";
 import { UsersView } from "@/components/users/UsersView";
@@ -24,6 +25,9 @@ export function SettingsPageContent() {
           <UsersView />
           <div className="mt-6">
             <ChatbotKeySection />
+          </div>
+          <div className="mt-6">
+            <DraftsSection />
           </div>
         </div>
       ) : null}

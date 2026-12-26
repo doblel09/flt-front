@@ -332,6 +332,9 @@ export type ProofFileDto = { url: string; fileName: string; contentType: string;
 
 export type OrderType = "Repair" | "Equipment" | "Store";
 
+/** 028.5: «Chatbot» si la orden nació de un borrador del chatbot; «Web» si la creó el cliente en el sitio. */
+export type OrderChannel = "Web" | "Chatbot";
+
 export type OrderStatus = "Pending" | "Confirmed" | "EnRoute" | "Installed" | "Evaluated" | "Closed" | "Cancelled";
 
 export type OrderListItemDto = {
@@ -346,6 +349,8 @@ export type OrderListItemDto = {
   /** 025: la hora de recogida (UTC) y el punto de una orden de tienda. */
   pickupStart?: string | null;
   pickupPoint?: string | null;
+  /** 028.5 (BOR-09): de dónde nació la orden. Sin dato se toma como Web. */
+  channel?: OrderChannel;
 };
 
 export type PanelAppointmentDto = {
@@ -401,6 +406,8 @@ export type OrderDetailDto = {
   pickup?: { pointId: string; pointName: string; pointAddress: string; date: string; start: string; end: string; releaseAt: string } | null;
   /** 026: el comprobante vigente de una transferencia; nulo si todavía no hay. */
   proof?: PanelProofDto | null;
+  /** 028.5 (BOR-09): el canal de la orden. Sin dato se toma como Web. */
+  channel?: OrderChannel;
 };
 
 /** 022: total, pagado y saldo de una compra de equipos; el pago inicial y la factura están vacíos hasta recibir el pago inicial. */
@@ -632,3 +639,61 @@ export type CreateApiKeyRequest = { name: string };
 
 /** La respuesta de crear (POST /v1/panel/api-keys): la única vez que llega la clave completa. */
 export type ApiKeyCreatedDto = ApiKeyDto & { secret: string };
+
+// --- borradores de orden del chatbot (028.5, enlace privado /completar/<código>) ---
+
+export type DraftType = "Repair" | "Installation" | "Electronics";
+
+export type DraftRepairDto = { brandName: string; model: string | null; symptoms: string[]; description: string | null; photoCount: number };
+
+/** Una línea del borrador con el precio de hoy. Si el producto ya no se vende, `available` es false y no trae precio. */
+export type DraftLineDto = { productId: string; name: string; quantity: number; unitPrice: number | null; available: boolean };
+
+export type DraftPickupPointDto = { id: string; name: string; address: string };
+
+/** GET /v1/drafts/{code}: el resumen preparado en el chat. Sin datos personales y sin el precio de la visita (se calcula con la dirección). */
+export type PublicDraftDto = {
+  type: DraftType;
+  expiresAt: string;
+  /** El día que el cliente prefirió en el chat, «2026-03-11». Nunca una hora. */
+  requestedDate: string | null;
+  repair: DraftRepairDto | null;
+  lines: DraftLineDto[] | null;
+  pickupPoint: DraftPickupPointDto | null;
+};
+
+/** POST /v1/drafts/{code}/complete: reparación e instalación llevan dirección y `holdId`; electrónicos, `date` y `start`. */
+export type CompleteDraftRequest = {
+  name: string;
+  phone: string;
+  email?: string;
+  paymentMethod: PaymentMethod;
+  acceptedTerms: boolean;
+  propertyType?: PropertyType;
+  address?: string;
+  city?: string;
+  reference?: string | null;
+  latitude?: number;
+  longitude?: number;
+  holdId?: string | null;
+  date?: string;
+  start?: string;
+};
+
+export type DraftCompletedDto = { orderId: string; number: string; status: string; trackingCode: string; total: number | null };
+
+/** BOR-12: una fila de «Borradores del chatbot» en Ajustes (GET /v1/panel/drafts). Sin datos personales ni el código del enlace. */
+export type DraftStatus = "Open" | "Expired" | "Revoked";
+
+export type AdminDraftDto = {
+  id: string;
+  type: DraftType;
+  /** «Reparación: portero no abre», «Intercomunicador, 2 equipos»… */
+  summary: string;
+  /** La conversación abreviada («wa-…4f2a»). */
+  conversation: string;
+  createdAt: string;
+  expiresAt: string;
+  status: DraftStatus;
+  requestedDate: string | null;
+};

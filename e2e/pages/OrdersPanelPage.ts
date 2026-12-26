@@ -84,6 +84,10 @@ export class OrdersPanelPage {
   readonly deliver: Locator;
   readonly deliverReason: Locator;
   readonly deliverError: Locator;
+  /** El canal de la orden (028.5, BOR-09): la insignia del detalle, el texto de «Origen de la orden» y la tarjeta (solo si es Chatbot). */
+  readonly channelBadge: Locator;
+  readonly channelText: Locator;
+  readonly originCard: Locator;
 
   /** Solo lo que se ve: Next deja ocultas las pantallas anteriores en el documento, con los mismos identificadores. */
   private visible(id: string): Locator {
@@ -166,6 +170,9 @@ export class OrdersPanelPage {
     this.deliver = this.visible("detalle-entregar");
     this.deliverReason = this.visible("detalle-entregar-motivo");
     this.deliverError = this.visible("detalle-entregar-error");
+    this.channelBadge = this.visible("orden-canal");
+    this.channelText = this.visible("orden-canal-texto");
+    this.originCard = this.visible("detalle-origen");
   }
 
   filter(key: "all" | "pending" | "confirmed" | "enroute" | "installed" | "evaluated" | "closed" | "cancelled"): Locator {
@@ -211,6 +218,16 @@ export class OrdersPanelPage {
   /** La fila de la lista con ese número de orden. */
   rowByNumber(number: string): Locator {
     return this.page.locator("[data-testid^='ordenes-fila-']").filter({ hasText: number });
+  }
+
+  /** Las filas de la lista de un cliente (por su nombre). */
+  rowsOfCustomer(name: string): Locator {
+    return this.page.locator("[data-testid^='ordenes-fila-']").filter({ hasText: name });
+  }
+
+  /** La insignia de canal («Chatbot» o «Web») de la fila de esa orden en la lista. */
+  channelOfRow(number: string): Locator {
+    return this.rowByNumber(number).locator("[data-testid^='ordenes-canal-']");
   }
 
   /** El identificador de la orden con ese número, tomado de su fila en la lista. */

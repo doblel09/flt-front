@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
 import { ErrorMessage } from "@/components/ui/ErrorMessage";
 import { ApiError, findSlots, holdSlot } from "@/lib/api/client";
@@ -39,6 +39,7 @@ const mondayFirst = (weekday: number) => (weekday + 6) % 7;
  */
 export function AppointmentStep({
   latitude, longitude, onContinue, items, kind = "repair", locationHref = "/reparar/ubicacion", city,
+  preferredDate, extra, continueLabel = "Continuar", continueBusy = false, continueDisabled = false, onChangeLocation,
 }: {
   latitude: number;
   longitude: number;
@@ -50,6 +51,16 @@ export function AppointmentStep({
   locationHref?: string;
   /** La ciudad escrita en la ubicación, para el resumen de la visita. */
   city?: string;
+  /** 028.5: el día que el cliente eligió en el chat. Se abre en él si tiene horas; si no, se avisa y se muestran los demás días. */
+  preferredDate?: string | null;
+  /** 028.5: lo que la pantalla agrega antes del botón (forma de pago y términos). */
+  extra?: ReactNode;
+  continueLabel?: string;
+  continueBusy?: boolean;
+  /** 028.5: la pantalla puede frenar el envío (por ejemplo, un producto agotado). */
+  continueDisabled?: boolean;
+  /** 028.5: si la ubicación vive en la misma pantalla, «Cambiar la ubicación» llama a esto en vez de navegar. */
+  onChangeLocation?: () => void;
 }) {
   const [state, setState] = useState<Load>({ kind: "loading" });
   const [days, setDays] = useState<SlotDayDto[]>([]);
@@ -73,9 +84,11 @@ export function AppointmentStep({
 
   const apply = useCallback((result: { state: Load; days: SlotDayDto[] }) => {
     setDays(result.days);
-    setSelected(firstWithHours(result.days));
+    const wanted = preferredDate && result.days.find((d) => d.date === preferredDate)?.slots.length ? preferredDate : null;
+    // Con día del chat sin horas no se elige ninguno: el aviso pide escoger otro.
+    setSelected(wanted ?? (preferredDate ? null : firstWithHours(result.days)));
     setState(result.state);
-  }, []);
+  }, [preferredDate]);
 
   useEffect(() => {
     let cancelled = false;
@@ -131,9 +144,9 @@ export function AppointmentStep({
     return (
       <p data-testid="cita-sin-calculo" className="rounded-lg border border-borde bg-white p-4 text-azul-oscuro">
         Primero marca dónde es la visita.{" "}
-        <Link data-testid="cita-cambiar-ubicacion" href={locationHref} className="font-semibold text-azul underline">
+        <ChangeLocation href={locationHref} onClick={onChangeLocation} className="font-semibold text-azul underline">
           Ir a la ubicación
-        </Link>
+        </ChangeLocation>
       </p>
     );
 
@@ -144,9 +157,9 @@ export function AppointmentStep({
       <section data-testid="cita-fuera-de-zona" className="flex flex-col gap-4 rounded-xl border border-borde bg-white p-5">
         <h1 className="font-titulo text-2xl font-bold text-azul-oscuro">Elige fecha y hora</h1>
         <p className="text-gris">Tu ubicación queda fuera de la zona de visitas. Cambia la ubicación para ver las horas, o coordina por WhatsApp.</p>
-        <Link data-testid="cita-cambiar-ubicacion" href={locationHref} className="font-semibold text-azul underline">
+        <ChangeLocation href={locationHref} onClick={onChangeLocation} className="font-semibold text-azul underline">
           Cambiar la ubicación
-        </Link>
+        </ChangeLocation>
       </section>
     );
 
@@ -169,8 +182,9 @@ export function AppointmentStep({
             <p className="mt-1 text-azul-oscuro">No podemos ofrecerte horas ahora. Puedes continuar: el técnico coordinará contigo la visita.</p>
           </div>
         )}
-        <Button testId="cita-continuar" onClick={() => onContinue({ hold: null, quote })}>
-          Continuar
+        {extra}
+        <Button testId="cita-continuar" loading={continueBusy} disabled={continueDisabled} onClick={() => onContinue({ hold: null, quote })}>
+          {continueLabel}
         </Button>
       </section>
     );
@@ -180,6 +194,9 @@ export function AppointmentStep({
   const hasHours = firstWithHours(days) !== null;
   const lead = days.length > 0 ? mondayFirst(parseIsoDate(days[0].date).weekday) : 0;
   const trail = days.length > 0 ? (7 - ((lead + days.length) % 7)) % 7 : 0;
+  // 028.5: el día del chat se marca; si ya no tiene horas, se avisa.
+  const chatDay = preferredDate ? days.find((d) => d.date === preferredDate) : undefined;
+  const chatDayLost = Boolean(preferredDate) && !chatDay?.slots.length;
   const today = selected ? days.find((d) => d.date === selected) : null;
   // Cada hora trae su fin: la duración de la instalación es la misma en todas.
   const firstSlot = days.flatMap((d) => d.slots)[0];
@@ -187,6 +204,12 @@ export function AppointmentStep({
 
   return (
     <div className="flex flex-col gap-6">
+      {chatDayLost ? (
+        <div data-testid="cita-dia-chat-sin-horas" role="alert" className="rounded-lg border border-ocre bg-[#FFF6E5] p-4">
+          <p className="font-semibold text-azul-oscuro">El día que elegiste en el chat ya no tiene horas</p>
+          <p className="text-azul-oscuro">Elige otro de los días disponibles.</p>
+        </div>
+      ) : null}
       <div>
         <h1 className="font-titulo text-3xl font-bold text-azul-oscuro">Elige fecha y hora</h1>
         <p className="mt-2 text-gris">Puedes agendar dentro de los próximos 14 días.</p>
@@ -202,9 +225,9 @@ export function AppointmentStep({
           {city ? <p className="text-sm text-gris">Visita en {city}</p> : null}
           <p className="font-semibold text-verde">Estás a {quote.distanceKm.toFixed(1)} km · Llegamos a tu zona</p>
         </div>
-        <Link data-testid="cita-cambiar-ubicacion" href={locationHref} className="whitespace-nowrap py-2.5 pl-1.5 font-semibold text-azul underline">
+        <ChangeLocation href={locationHref} onClick={onChangeLocation} className="whitespace-nowrap py-2.5 pl-1.5 font-semibold text-azul underline">
           Cambiar
-        </Link>
+        </ChangeLocation>
       </div>
 
       {!hasHours ? (
@@ -233,9 +256,10 @@ export function AppointmentStep({
                   data-testid={`cita-dia-${d.date}`}
                   aria-pressed={d.date === selected}
                   aria-label={dayName(d.date)}
+                  data-chat-day={d.date === preferredDate ? "true" : undefined}
                   disabled={d.slots.length === 0}
                   onClick={() => setSelected(d.date)}
-                  className="min-h-12 rounded-md border border-borde bg-white font-semibold text-azul-oscuro aria-pressed:border-azul aria-pressed:bg-azul aria-pressed:text-white disabled:border-transparent disabled:bg-transparent disabled:font-normal disabled:text-gris disabled:line-through focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-azul"
+                  className="min-h-12 rounded-md border border-borde bg-white font-semibold text-azul-oscuro aria-pressed:border-azul aria-pressed:bg-azul aria-pressed:text-white disabled:border-transparent disabled:bg-transparent disabled:font-normal disabled:text-gris disabled:line-through focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-azul data-[chat-day=true]:border-2 data-[chat-day=true]:border-dashed data-[chat-day=true]:border-ocre"
                 >
                   {parseIsoDate(d.date).day}
                 </button>
@@ -245,6 +269,13 @@ export function AppointmentStep({
               ))}
             </div>
           </section>
+
+          {preferredDate && chatDay ? (
+            <p data-testid="cita-leyenda-dia-chat" className="-mt-4 text-gris">
+              <span aria-hidden="true" className="mr-2 inline-block size-3.5 rounded-sm border-2 border-dashed border-ocre align-middle" />
+              Día que elegiste en el chat
+            </p>
+          ) : null}
 
           {today ? (
             <section>
@@ -267,7 +298,12 @@ export function AppointmentStep({
                 ))}
               </div>
             </section>
-          ) : null}
+          ) : (
+            <section>
+              <h2 className="mb-3 font-semibold text-azul-oscuro">Horas disponibles</h2>
+              <p data-testid="cita-elige-dia" className="rounded-lg border border-dashed border-borde-campo p-4 text-gris">Elige un día para ver las horas.</p>
+            </section>
+          )}
 
           {error ? <ErrorMessage testId="cita-error">{error}</ErrorMessage> : null}
           <p className="text-gris">Apartamos la hora por 10 minutos mientras terminas.</p>
@@ -301,9 +337,11 @@ export function AppointmentStep({
         La cita queda pendiente hasta que la aprobemos.
       </p>
 
+      {extra}
+
       {hasHours ? (
-        <Button testId="cita-continuar" disabled={!held} onClick={() => onContinue({ hold: held, quote })}>
-          Continuar
+        <Button testId="cita-continuar" disabled={!held || continueDisabled} loading={continueBusy} onClick={() => onContinue({ hold: held, quote })}>
+          {continueLabel}
         </Button>
       ) : null}
     </div>
@@ -316,5 +354,20 @@ function Outside({ date }: { date: string }) {
     <span aria-hidden="true" className="flex min-h-12 items-center justify-center text-gris line-through">
       {parseIsoDate(date).day}
     </span>
+  );
+}
+
+/** «Cambiar la ubicación»: un enlace al paso de la ubicación o, si vive en la misma pantalla, un botón. */
+function ChangeLocation({ href, onClick, className, children }: { href: string; onClick?: () => void; className: string; children: ReactNode }) {
+  if (onClick)
+    return (
+      <button type="button" data-testid="cita-cambiar-ubicacion" onClick={onClick} className={className}>
+        {children}
+      </button>
+    );
+  return (
+    <Link data-testid="cita-cambiar-ubicacion" href={href} className={className}>
+      {children}
+    </Link>
   );
 }

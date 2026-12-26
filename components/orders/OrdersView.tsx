@@ -10,6 +10,7 @@ import type { OrderListItemDto } from "@/lib/api/types";
 import { SessionContext } from "@/lib/auth/SessionProvider";
 import { momentText } from "@/lib/tracking/moment";
 import { pesos } from "@/lib/visits/money";
+import { ChannelBadge } from "./ChannelBadge";
 import { STATUS_STYLE, statusLabel } from "./labels";
 
 /** El vendedor solo ve compras de electrónicos (025): sin confirmadas, en camino, instaladas ni evaluadas. */
@@ -43,6 +44,7 @@ const COLUMNS: ListColumn<OrderListItemDto>[] = [
   { key: "number", header: "Orden", cell: (o) => <span data-testid={`ordenes-numero-${o.id}`}>{o.number}</span> },
   { key: "customer", header: "Cliente", cell: (o) => o.customer },
   { key: "type", header: "Tipo", cell: (o) => <span data-testid={`ordenes-tipo-${o.id}`}>{TYPE_LABEL[o.type] ?? "Reparación"}</span> },
+  { key: "channel", header: "Canal", cell: (o) => <ChannelBadge channel={o.channel} testId={`ordenes-canal-${o.id}`} /> },
   {
     key: "appointment",
     header: "Cita",
@@ -139,9 +141,12 @@ export function OrdersView() {
           card={(o) => (
             <>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="font-titulo text-lg font-bold text-azul-oscuro">
-                  <span data-testid={`ordenes-numero-${o.id}`}>{o.number}</span> · {o.customer}
-                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="font-titulo text-lg font-bold text-azul-oscuro">
+                    <span data-testid={`ordenes-numero-${o.id}`}>{o.number}</span> · {o.customer}
+                  </p>
+                  <ChannelBadge channel={o.channel} testId={`ordenes-canal-${o.id}`} />
+                </div>
                 <StatusBadge order={o} />
               </div>
               <p className="mt-1 text-gris">

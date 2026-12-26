@@ -48,6 +48,30 @@ describe("OrderDetail", () => {
     expect(screen.getByTestId("detalle-pago-metodo")).toHaveTextContent("Efectivo, después de recibir la visita");
   });
 
+  it("BOR-09: a chatbot order shows the Chatbot badge with text and the origin card", async () => {
+    api.getOrder.mockResolvedValue(detail({ channel: "Chatbot" }));
+    render(<OrderDetail id="o1" />);
+
+    expect(await screen.findByTestId("orden-canal")).toHaveTextContent("Chatbot");
+    expect(screen.getByTestId("orden-canal-texto")).toHaveTextContent("Chatbot");
+    expect(screen.getByTestId("detalle-origen")).toHaveTextContent("Origen de la orden");
+    expect(screen.getByTestId("detalle-origen")).toHaveTextContent("La preparó el chat y la completó el cliente en su enlace. Los datos los escribió él.");
+  });
+
+  it("BOR-09: a web order shows the Web badge and no origin card (also when the server sends no channel)", async () => {
+    api.getOrder.mockResolvedValue(detail({ channel: "Web" }));
+    const { unmount } = render(<OrderDetail id="o1" />);
+
+    expect(await screen.findByTestId("orden-canal")).toHaveTextContent("Web");
+    expect(screen.queryByTestId("detalle-origen")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("orden-canal-texto")).not.toBeInTheDocument();
+    unmount();
+
+    api.getOrder.mockResolvedValue(detail());
+    render(<OrderDetail id="o1" />);
+    expect(await screen.findByTestId("orden-canal")).toHaveTextContent("Web");
+  });
+
   it("an order without appointment says to coordinate with the customer and offers no answer buttons", async () => {
     api.getOrder.mockResolvedValue(detail({ appointment: null, total: null, distanceKm: null }));
     render(<OrderDetail id="o1" />);

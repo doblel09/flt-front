@@ -1,4 +1,5 @@
 import type {
+  AdminDraftDto,
   ApiKeyCreatedDto,
   ApiKeyDto,
   UploadedFileDto,
@@ -25,6 +26,9 @@ import type {
   PickupPointDto,
   PublicPickupPointDto,
   CreateStoreOrderRequest,
+  CompleteDraftRequest,
+  DraftCompletedDto,
+  PublicDraftDto,
   StoreOrderCreatedDto,
   TransferAccountsDto,
   SavePickupPointRequest,
@@ -186,6 +190,11 @@ export const getApiKeys = () => request<ApiKeyDto[]>("/v1/panel/api-keys");
 
 export const createApiKey = (name: string) => request<ApiKeyCreatedDto>("/v1/panel/api-keys", { method: "POST", body: { name } });
 
+/** BOR-12 (solo administrador): los borradores del chatbot y anular uno (repetirlo también da 204). */
+export const getPanelDrafts = () => request<AdminDraftDto[]>("/v1/panel/drafts");
+
+export const revokePanelDraft = (id: string) => request<void>(`/v1/panel/drafts/${id}`, { method: "DELETE" });
+
 export const revokeApiKey = (id: string) => request<void>(`/v1/panel/api-keys/${id}`, { method: "DELETE" });
 
 // --- ajustes del negocio (007) ---
@@ -302,6 +311,13 @@ export const createStoreOrder = (body: CreateStoreOrderRequest) =>
 
 /** Las cuentas activas donde transferir (TIE-02): públicas, solo banco, titular y número. */
 export const getTransferAccounts = () => request<TransferAccountsDto>("/v1/bank-accounts", { refreshOn401: false });
+
+// --- completar un borrador del chatbot (028.5): el código solo va en la ruta, nunca se guarda ---
+
+export const getDraft = (code: string) => request<PublicDraftDto>(`/v1/drafts/${encodeURIComponent(code)}`, { refreshOn401: false });
+
+export const completeDraft = (code: string, body: CompleteDraftRequest) =>
+  request<DraftCompletedDto>(`/v1/drafts/${encodeURIComponent(code)}/complete`, { method: "POST", body, refreshOn401: false });
 
 // --- seguimiento de la orden (013, enlace privado: sin sesión que renovar) ---
 

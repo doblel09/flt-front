@@ -30,7 +30,17 @@ type Point = { latitude: number; longitude: number };
  * Dentro de la cobertura sigue al calendario. Más lejos ofrece WhatsApp aquí mismo. Si no se pudo medir o se alcanzó el límite
  * (TAR-06, TAR-09) también sigue: la pantalla siguiente lo explica y el técnico coordina con el cliente.
  */
-export function LocationStep({ onContinue, initial, purpose }: { onContinue: (location: VisitLocation) => void; /** Lo que ya se llenó, al volver a este paso. */ initial?: VisitLocation | null; /** «Equipment»: la compra de equipos no cobra distancia (EQU-06). Sin él, una reparación. */ purpose?: "Equipment" }) {
+export function LocationStep({ onContinue, initial, purpose, embedded = false, beforeContinue }: {
+  onContinue: (location: VisitLocation) => void;
+  /** Lo que ya se llenó, al volver a este paso. */
+  initial?: VisitLocation | null;
+  /** «Equipment»: la compra de equipos no cobra distancia (EQU-06). Sin él, una reparación. */
+  purpose?: "Equipment";
+  /** 028.5: dentro de otra pantalla (completar un borrador). Sin título de página, y fuera de zona avisa sin esconder lo escrito. */
+  embedded?: boolean;
+  /** 028.5: revisa lo que la pantalla trae por fuera (los datos del cliente). Si devuelve false no se continúa; aquí se siguen señalando los campos propios. */
+  beforeContinue?: () => boolean;
+}) {
   const [address, setAddress] = useState(initial?.address ?? "");
   const [city, setCity] = useState(initial?.city ?? "");
   const [references, setReferences] = useState(initial?.references ?? "");
@@ -46,6 +56,7 @@ export function LocationStep({ onContinue, initial, purpose }: { onContinue: (lo
     setErrors((current) => ({ ...current, point: undefined }));
     setGeoError(null);
     setQuoteError(null);
+    if (embedded) setOutOfZoneQuote(null);
   };
 
   const useMyLocation = () => {
@@ -58,16 +69,18 @@ export function LocationStep({ onContinue, initial, purpose }: { onContinue: (lo
     );
   };
 
-  const outOfZone = outOfZoneQuote !== null;
+  // Dentro de otra pantalla el formulario nunca se esconde: el aviso va debajo y se cambia la dirección arriba.
+  const outOfZone = outOfZoneQuote !== null && !embedded;
 
   const next = async () => {
+    const outsideOk = beforeContinue ? beforeContinue() : true;
     const found = {
       address: address.trim() ? undefined : "Escribe la dirección de la visita.",
       city: city.trim() ? undefined : "Escribe tu ciudad.",
       point: point ? undefined : "Marca en el mapa el punto de la visita.",
     };
     setErrors(found);
-    if (found.address || found.city || found.point || !point || calculating) return;
+    if (!outsideOk || found.address || found.city || found.point || !point || calculating) return;
     setQuoteError(null);
 
     // El mismo punto no se calcula dos veces: el resultado guardado de la pestaña se reutiliza.
@@ -93,10 +106,14 @@ export function LocationStep({ onContinue, initial, purpose }: { onContinue: (lo
 
   return (
     <div className="flex flex-col gap-5">
-      <div>
-        <h1 className="font-titulo text-3xl font-bold text-azul-oscuro">¿Dónde es la visita?</h1>
-        <p className="mt-2 text-gris">{outOfZone ? "Mueve el mapa hasta que el marcador quede en tu puerta." : "Con esto llegamos sin perdernos."}</p>
-      </div>
+      {embedded ? (
+        <h2 className="font-titulo text-2xl font-bold text-azul-oscuro">¿Dónde es la visita?</h2>
+      ) : (
+        <div>
+          <h1 className="font-titulo text-3xl font-bold text-azul-oscuro">¿Dónde es la visita?</h1>
+          <p className="mt-2 text-gris">{outOfZone ? "Mueve el mapa hasta que el marcador quede en tu puerta." : "Con esto llegamos sin perdernos."}</p>
+        </div>
+      )}
 
       {/* Oculto, no quitado: lo escrito se conserva al cambiar la ubicación. */}
       <div hidden={outOfZone} className="flex flex-col gap-5">
@@ -137,7 +154,7 @@ export function LocationStep({ onContinue, initial, purpose }: { onContinue: (lo
         </p>
       ) : null}
 
-      {outOfZoneQuote && point ? (
+      {outOfZoneQuote && point && !embedded ? (
         <OutOfZone quote={outOfZoneQuote} point={point} onChange={() => setOutOfZoneQuote(null)} />
       ) : (
         <>
@@ -156,19 +173,22 @@ export function LocationStep({ onContinue, initial, purpose }: { onContinue: (lo
             </p>
           ) : null}
 
-          <Button testId="ubicacion-continuar" loading={calculating} onClick={() => void next()}>
+          {embedded && outOfZoneQuote && point ? <OutOfZone quote={outOfZoneQuote} point={point} embedded /> : null}
+
+          <Button testId="ubicacion-continuar" loading={calculating} disabled={embedded && outOfZoneQuote !== null} onClick={() => void next()}>
             {calculating ? "Calculando…" : "Continuar"}
           </Button>
+          {embedded && outOfZoneQuote ? <p data-testid="ubicacion-cambia-direccion" className="-mt-3 text-center text-gris">Cambia la dirección para continuar.</p> : null}
         </>
       )}
     </div>
   );
 }
 
-function OutOfZone({ quote, point, onChange }: { quote: VisitQuoteDto; point: Point; onChange: () => void }) {
+function OutOfZone({ quote, point, onChange, embedded = false }: { quote: VisitQuoteDto; point: Point; onChange?: () => void; embedded?: boolean }) {
   const link = whatsAppLink(quote.whatsApp, point.latitude, point.longitude);
   return (
-    <section data-testid="ubicacion-fuera-de-zona" className="flex flex-col gap-4 rounded-xl border border-borde bg-white p-5">
+    <section data-testid="ubicacion-fuera-de-zona" className={`flex flex-col gap-4 rounded-xl border p-5 ${embedded ? "border-ocre bg-[#FFF6E5]" : "border-borde bg-white"}`}>
       <h2 className="font-titulo text-xl font-semibold text-azul-oscuro">Estás a más de {quote.coverageKm} km</h2>
       <p className="text-gris">Para esta zona coordinamos por WhatsApp. El mensaje ya lleva tu servicio y tu ubicación.</p>
       {link ? (
@@ -186,9 +206,13 @@ function OutOfZone({ quote, point, onChange }: { quote: VisitQuoteDto; point: Po
           El negocio aún no publicó su número de WhatsApp.
         </p>
       )}
-      <LinkButton testId="ubicacion-cambiar" className="self-center" onClick={onChange}>
-        Cambiar la ubicación
-      </LinkButton>
+      {embedded || !onChange ? (
+        <p data-testid="ubicacion-no-se-crea" className="text-center text-azul-oscuro">Puedes cambiar la dirección arriba. No creamos la orden.</p>
+      ) : (
+        <LinkButton testId="ubicacion-cambiar" className="self-center" onClick={onChange}>
+          Cambiar la ubicación
+        </LinkButton>
+      )}
     </section>
   );
 }

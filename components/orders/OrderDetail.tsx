@@ -19,6 +19,7 @@ import { pesos } from "@/lib/visits/money";
 import { STATUS_LABEL as INVOICE_STATUS_LABEL } from "@/components/invoices/labels";
 import { DeliverCard, PaymentProofCard } from "./ProofParts";
 import { StoreCancelCard, StorePickupCard } from "./StoreOrderParts";
+import { ChannelBadge } from "./ChannelBadge";
 import { Card, Row } from "./parts";
 import { PROPERTY_LABEL, STATUS_STYLE, statusLabel, SYMPTOM_LABEL } from "./labels";
 
@@ -213,15 +214,28 @@ export function OrderDetail({ id }: { id: string }) {
             {order.service} para {order.customer.name}
           </h1>
         </div>
-        <span data-testid="detalle-estado" className={`rounded-full px-3 py-1 text-sm font-semibold ${STATUS_STYLE[order.status]}`}>
-          {statusLabel(order.status, order.type)}
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <span data-testid="detalle-estado" className={`rounded-full px-3 py-1 text-sm font-semibold ${STATUS_STYLE[order.status]}`}>
+            {statusLabel(order.status, order.type)}
+          </span>
+          <ChannelBadge channel={order.channel} testId="orden-canal" />
+        </div>
       </div>
 
       {error ? <ErrorMessage testId="detalle-error">{error}</ErrorMessage> : null}
 
       {/* Una columna en celular y tableta; dos desde 1024 px (RSP-04). */}
       <div data-testid="detalle-columnas" className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
+      {order.channel === "Chatbot" ? (
+        <section data-testid="detalle-origen" className="flex flex-col rounded-xl border border-borde bg-white p-5">
+          <h2 className="mb-2 font-titulo text-lg font-semibold text-azul-oscuro">Origen de la orden</h2>
+          <div className="flex items-baseline justify-between gap-4 border-b border-borde py-2">
+            <span className="text-gris">Canal</span>
+            <span data-testid="orden-canal-texto" className="font-semibold text-azul-oscuro">Chatbot</span>
+          </div>
+          <p className="mt-2 text-sm text-gris">La preparó el chat y la completó el cliente en su enlace. Los datos los escribió él.</p>
+        </section>
+      ) : null}
       {canRegisterInitial && summary ? (
         <section data-testid="detalle-pago-inicial" className="flex flex-col rounded-xl border-2 border-azul bg-white p-5 lg:col-span-2">
           <h2 className="font-titulo text-lg font-semibold text-azul-oscuro">Registrar el pago inicial</h2>

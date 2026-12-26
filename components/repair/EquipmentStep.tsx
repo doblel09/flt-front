@@ -6,24 +6,11 @@ import { Button } from "@/components/ui/Button";
 import { ErrorMessage } from "@/components/ui/ErrorMessage";
 import { Field } from "@/components/ui/Field";
 import { ApiError, getPublicBrands } from "@/lib/api/client";
-import type { PropertyType, PublicBrandDto, RepairSymptom } from "@/lib/api/types";
+import type { PublicBrandDto, RepairSymptom } from "@/lib/api/types";
+import { PROPERTIES, SYMPTOMS } from "@/lib/repair/labels";
 import { useRepairDraft } from "@/lib/repair/draft";
 import { equipmentErrors } from "@/lib/repair/validation";
 import type { EquipmentErrors } from "@/lib/repair/validation";
-
-const SYMPTOMS: { value: RepairSymptom; label: string }[] = [
-  { value: "NoRing", label: "No suena al tocar el timbre" },
-  { value: "NoAudio", label: "No se escucha o se oye mal" },
-  { value: "DoesNotOpen", label: "No abre la puerta" },
-  { value: "NoImage", label: "No se ve la imagen" },
-  { value: "Other", label: "Otro problema" },
-];
-
-const PROPERTIES: { value: PropertyType; label: string }[] = [
-  { value: "House", label: "Casa" },
-  { value: "Apartment", label: "Apartamento" },
-  { value: "Building", label: "Edificio" },
-];
 
 type Brands = { kind: "loading" } | { kind: "error"; message: string } | { kind: "ready"; brands: PublicBrandDto[] };
 

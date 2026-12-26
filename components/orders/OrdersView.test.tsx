@@ -34,6 +34,24 @@ describe("OrdersView", () => {
     expect(api.getOrders).toHaveBeenCalledWith(undefined);
   });
 
+  it("BOR-09: each order shows its channel as text, Chatbot or Web, in the card and in the table", async () => {
+    api.getOrders.mockResolvedValue([row({ channel: "Chatbot" }), row({ id: "o2", number: "0002", channel: "Web" }), row({ id: "o3", number: "0003" })]);
+    setViewport(360);
+    const { unmount } = render(<OrdersView />);
+
+    expect(await screen.findByTestId("ordenes-canal-o1")).toHaveTextContent("Chatbot");
+    expect(screen.getByTestId("ordenes-canal-o2")).toHaveTextContent("Web");
+    expect(screen.getByTestId("ordenes-canal-o3")).toHaveTextContent("Web");
+    expect(screen.getByTestId("ordenes-fila-o1")).toHaveAccessibleName(/Chatbot/);
+    unmount();
+
+    setViewport(1024);
+    render(<OrdersView />);
+    expect(await screen.findByRole("columnheader", { name: "Canal" })).toBeInTheDocument();
+    expect(within(screen.getByTestId("ordenes-fila-o1")).getByTestId("ordenes-canal-o1")).toHaveTextContent("Chatbot");
+    expect(within(screen.getByTestId("ordenes-fila-o2")).getByTestId("ordenes-canal-o2")).toHaveTextContent("Web");
+  });
+
   it("filters by status asking the server", async () => {
     api.getOrders.mockResolvedValue([row()]);
     render(<OrdersView />);
@@ -160,7 +178,7 @@ describe("OrdersView — table on wide screens (026.5, RSP-03)", () => {
     render(<OrdersView />);
 
     const table = await screen.findByRole("table", { name: "Órdenes" });
-    expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Orden", "Cliente", "Tipo", "Cita", "Total", "Estado"]);
+    expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Orden", "Cliente", "Tipo", "Canal", "Cita", "Total", "Estado"]);
     expect(within(table).getAllByRole("row")).toHaveLength(3);
     expect(screen.getByTestId("ordenes-fila-o1")).toHaveTextContent("0001");
     expect(screen.getByTestId("ordenes-fila-o1")).toHaveTextContent("Ana Pérez");

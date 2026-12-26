@@ -1,5 +1,7 @@
 import { test as base } from "@playwright/test";
-import { ChatbotApiPage } from "../pages/ChatbotApiPage";
+import { ChatbotApiPage, ChatbotDraftsApiPage } from "../pages/ChatbotApiPage";
+import { CompleteDraftPage } from "../pages/CompleteDraftPage";
+import { DraftsSection } from "../pages/DraftsSection";
 import { ChatbotKeySection } from "../pages/ChatbotKeySection";
 import { AgendaPage } from "../pages/AgendaPage";
 import { AppointmentPage } from "../pages/AppointmentPage";
@@ -65,6 +67,9 @@ type Fixtures = {
   ordersApi: OrdersApiPage;
   chatbotKeys: ChatbotKeySection;
   chatbotApi: ChatbotApiPage;
+  chatbotDrafts: ChatbotDraftsApiPage;
+  completeDraft: CompleteDraftPage;
+  draftsSection: DraftsSection;
   productsApi: ProductsApiPage;
   pickupPoints: PickupPointsPage;
   pickupApi: PickupApiPage;
@@ -120,6 +125,13 @@ export const test = base.extend<Fixtures>({
     await use(new ChatbotApiPage(request));
     await request.dispose();
   },
+  chatbotDrafts: async ({ playwright }, use) => {
+    const request = await playwright.request.newContext();
+    await use(new ChatbotDraftsApiPage(request));
+    await request.dispose();
+  },
+  completeDraft: async ({ page }, use) => use(new CompleteDraftPage(page)),
+  draftsSection: async ({ page }, use) => use(new DraftsSection(page)),
   repairEquipmentPage: async ({ page }, use) => use(new RepairEquipmentPage(page)),
   repairConfirmPage: async ({ page }, use) => use(new RepairConfirmPage(page)),
   equipmentCartPage: async ({ page }, use) => use(new EquipmentCartPage(page)),

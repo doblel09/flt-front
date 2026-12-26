@@ -14,7 +14,7 @@ const off = "border-borde-campo bg-white text-azul-oscuro";
  * y el vendedor al cambiar la hora (TIE-07). `prefix` pone los data-testid: «prefijo-dia-2026-03-11», «prefijo-hora-10:00».
  */
 export function PickupHoursPicker({
-  prefix, state, date, start, onDate, onStart, onReload,
+  prefix, state, date, start, onDate, onStart, onReload, chatDate,
 }: {
   prefix: string;
   state: PickupHoursState;
@@ -23,6 +23,8 @@ export function PickupHoursPicker({
   onDate: (date: string) => void;
   onStart: (start: string) => void;
   onReload: () => void;
+  /** 028.5: el día que el cliente eligió en el chat; se marca con su leyenda. */
+  chatDate?: string | null;
 }) {
   if (state.kind === "idle") return null;
 
@@ -57,11 +59,17 @@ export function PickupHoursPicker({
         <h2 className="mb-2 font-semibold text-azul-oscuro">Día</h2>
         <div className="grid grid-cols-4 gap-2">
           {state.days.map((d) => (
-            <button key={d.date} type="button" data-testid={`${prefix}-dia-${d.date}`} aria-pressed={d.date === date} onClick={() => onDate(d.date)} className={`${choice} ${d.date === date ? on : off}`}>
+            <button key={d.date} type="button" data-testid={`${prefix}-dia-${d.date}`} aria-pressed={d.date === date} data-chat-day={d.date === chatDate ? "true" : undefined} onClick={() => onDate(d.date)} className={`${choice} ${d.date === date ? on : off} data-[chat-day=true]:border-2 data-[chat-day=true]:border-dashed data-[chat-day=true]:border-ocre`}>
               {dayLabel(d.date)}
             </button>
           ))}
         </div>
+        {chatDate && state.days.some((d) => d.date === chatDate) ? (
+          <p data-testid={`${prefix}-leyenda-dia-chat`} className="mt-2 text-gris">
+            <span aria-hidden="true" className="mr-2 inline-block size-3.5 rounded-sm border-2 border-dashed border-ocre align-middle" />
+            Día que elegiste en el chat
+          </p>
+        ) : null}
       </section>
       {date && slots.length > 0 ? (
         <section>

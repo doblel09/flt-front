@@ -24,3 +24,40 @@ export class ChatbotApiPage {
     return response.status();
   }
 }
+
+/** Un borrador recién creado por el chatbot (028.5): su id, el tipo y el enlace privado que recibe el cliente. */
+export type CreatedDraft = { id: string; type: string; link: string; code: string; path: string };
+
+type DraftItems = { productId: string; quantity: number }[];
+
+/**
+ * El chatbot creando borradores (028.5), como lo haría n8n con su clave: `POST /v1/bot/drafts/...` con `X-Api-Key` y
+ * `X-Conversation-Id` opaco. El modelo no se usa: las peticiones son fijas. Cada borrador lleva su propia conversación
+ * (el máximo es 3 abiertos por conversación) y su código de creación.
+ */
+export class ChatbotDraftsApiPage {
+  constructor(private readonly request: APIRequestContext) {}
+
+  private async create(secret: string, kind: "repair" | "installation" | "electronics", conversation: string, body: Record<string, unknown>): Promise<CreatedDraft> {
+    const response = await this.request.post(`${API_URL}/v1/bot/drafts/${kind}`, {
+      headers: { "X-Api-Key": secret, "X-Conversation-Id": conversation },
+      data: { idempotencyKey: `${conversation}-1`, ...body },
+    });
+    if (response.status() !== 201) throw new Error(`No se pudo crear el borrador ${kind}: ${response.status()} ${await response.text()}`);
+    const created = (await response.json()) as { id: string; type: string; link: string };
+    const url = new URL(created.link);
+    return { ...created, code: url.pathname.split("/").pop()!, path: url.pathname };
+  }
+
+  repair(secret: string, conversation: string, extra: Record<string, unknown> = {}) {
+    return this.create(secret, "repair", conversation, { otherBrand: "Marca Ficticia", model: "KS-100", symptoms: ["NoRing"], ...extra });
+  }
+
+  installation(secret: string, conversation: string, items: DraftItems, requestedDate?: string) {
+    return this.create(secret, "installation", conversation, { items, ...(requestedDate ? { requestedDate } : {}) });
+  }
+
+  electronics(secret: string, conversation: string, pickupPointId: string, items: DraftItems, requestedDate?: string) {
+    return this.create(secret, "electronics", conversation, { pickupPointId, items, ...(requestedDate ? { requestedDate } : {}) });
+  }
+}
