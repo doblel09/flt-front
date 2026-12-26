@@ -24,6 +24,12 @@ export class CompleteDraftPage {
   readonly phone: Locator;
   readonly email: Locator;
   readonly propertyError: Locator;
+  /** «Cantidad de apartamentos» (028.7): solo con Edificio; «Del chat» si vino prellenada. */
+  readonly apartmentsField: Locator;
+  readonly apartments: Locator;
+  readonly apartmentsChatTag: Locator;
+  readonly apartmentsHelp: Locator;
+  readonly apartmentsError: Locator;
   // Ubicación (reparación e instalación)
   readonly address: Locator;
   readonly city: Locator;
@@ -76,6 +82,11 @@ export class CompleteDraftPage {
     this.phone = page.getByTestId("completar-celular");
     this.email = page.getByTestId("completar-correo");
     this.propertyError = page.getByTestId("completar-inmueble-error");
+    this.apartmentsField = page.getByTestId("completar-apartamentos-campo");
+    this.apartments = page.getByTestId("completar-apartamentos");
+    this.apartmentsChatTag = page.getByTestId("completar-apartamentos-chat");
+    this.apartmentsHelp = page.getByTestId("completar-apartamentos-ayuda");
+    this.apartmentsError = page.getByTestId("completar-apartamentos-error");
     this.address = page.getByTestId("ubicacion-direccion");
     this.city = page.getByTestId("ubicacion-ciudad");
     this.map = page.getByTestId("ubicacion-mapa");
@@ -124,7 +135,7 @@ export class CompleteDraftPage {
     await expect(this.summary).toHaveCount(0);
   }
 
-  property(value: "House" | "Apartment" | "Business"): Locator {
+  property(value: "House" | "Apartment" | "Building"): Locator {
     return this.page.getByTestId(`completar-inmueble-${value}`);
   }
 

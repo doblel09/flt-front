@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ProductSummaryDto } from "@/lib/api/types";
 import { money, usageLabel } from "@/lib/catalog/format";
+import { CapacityLine } from "./CapacityLine";
 
 /**
  * Tarjeta de un equipo (catálogo e Inicio) o de un electrónico (023, con `basePath="/electronicos"`).
@@ -37,6 +38,7 @@ export function ProductCard({ product, prefix, basePath = "/equipos", linkLabel 
           </p>
         ) : null}
         {subtitle ? <p className="text-gris">{subtitle}</p> : null}
+        <CapacityLine testId={`${prefix}-capacidad-${product.id}`} capacity={product.apartmentCapacity} />
         {product.installationIncluded ? (
           <p data-testid={`${prefix}-instalacion-${product.id}`} className="text-sm font-semibold text-verde">
             Incluye instalación

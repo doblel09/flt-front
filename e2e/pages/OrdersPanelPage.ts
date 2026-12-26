@@ -88,6 +88,8 @@ export class OrdersPanelPage {
   readonly channelBadge: Locator;
   readonly channelText: Locator;
   readonly originCard: Locator;
+  /** «Apartamentos del edificio» del detalle (028.7): solo si la reparación la trae. */
+  readonly apartmentCount: Locator;
 
   /** Solo lo que se ve: Next deja ocultas las pantallas anteriores en el documento, con los mismos identificadores. */
   private visible(id: string): Locator {
@@ -173,6 +175,7 @@ export class OrdersPanelPage {
     this.channelBadge = this.visible("orden-canal");
     this.channelText = this.visible("orden-canal-texto");
     this.originCard = this.visible("detalle-origen");
+    this.apartmentCount = this.visible("detalle-apartamentos");
   }
 
   filter(key: "all" | "pending" | "confirmed" | "enroute" | "installed" | "evaluated" | "closed" | "cancelled"): Locator {

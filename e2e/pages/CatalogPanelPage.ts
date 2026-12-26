@@ -13,6 +13,8 @@ export type NewProduct = {
   minutes: string;
   description: string;
   propertyTypes: PropertyType[];
+  /** Capacidad en apartamentos de una central (028.7, opcional). */
+  capacity?: string;
   active: boolean;
   photo?: Photo | Photo[];
 };
@@ -56,6 +58,11 @@ export class CatalogPanelPage {
   /** El campo «Marca» del formulario: texto en electrónicos, lista en intercomunicación. */
   readonly brand: Locator;
   readonly brandHelp: Locator;
+  /** «Capacidad (apartamentos)» (028.7): el campo con su etiqueta, el campo numérico, su ayuda y su error. */
+  readonly capacityField: Locator;
+  readonly capacity: Locator;
+  readonly capacityHelp: Locator;
+  readonly capacityError: Locator;
 
   /** Solo lo que se ve: Next deja ocultas las pantallas anteriores en el documento, con los mismos identificadores. */
   private byId(id: string): Locator {
@@ -79,6 +86,10 @@ export class CatalogPanelPage {
     this.usageError = this.byId("producto-estado-error");
     this.brand = this.byId("producto-marca");
     this.brandHelp = this.byId("producto-marca-ayuda");
+    this.capacityField = this.byId("producto-capacidad-campo");
+    this.capacity = this.byId("producto-capacidad");
+    this.capacityHelp = this.byId("producto-capacidad-ayuda");
+    this.capacityError = this.byId("producto-capacidad-error");
   }
 
   /** En celular abre el menú de áreas; con la barra lateral no hace nada. */
@@ -129,6 +140,7 @@ export class CatalogPanelPage {
     await this.byId("producto-precio").fill(product.price);
     await this.byId("producto-existencia").fill(product.stock);
     await this.byId("producto-minutos").fill(product.minutes);
+    if (product.capacity !== undefined) await this.capacity.fill(product.capacity);
     await this.byId("producto-descripcion").fill(product.description);
     for (const type of product.propertyTypes) await this.byId(`producto-inmueble-${type}`).check();
     if (product.active) await this.byId("producto-activo").check();

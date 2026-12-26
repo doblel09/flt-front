@@ -201,6 +201,8 @@ export type CreateRepairRequest = {
   paymentMethod: PaymentMethod | null;
   acceptedTerms: boolean;
   photoIds: string[];
+  /** 028.7: cantidad de apartamentos, solo con inmueble Edificio y entre 1 y 999. Se omite si no hay. */
+  apartmentCount?: number | null;
 };
 
 /** Una línea del carrito (021): solo el equipo y las unidades; el precio y la duración los pone el servidor. */
@@ -407,6 +409,8 @@ export type OrderDetailDto = {
   createdAt: string;
   /** 016: cuándo se borraron los datos del cliente (null si no se han borrado). */
   dataErasedAt: string | null;
+  /** 028.7: apartamentos del edificio; la fila sale solo si existe. */
+  apartmentCount?: number | null;
   /** 021: en una orden de equipos `lines` trae los equipos y `baseFee` es 0. */
   type?: OrderType;
   lines?: OrderLineDto[] | null;
@@ -547,6 +551,8 @@ export type ProductSummaryDto = {
   usage?: ProductUsage | null;
   /** Descripción corta, solo en electrónicos. */
   description?: string | null;
+  /** 028.7: apartamentos que soporta una central; no viene si el producto no la tiene. */
+  apartmentCapacity?: number | null;
 };
 
 export type ProductImageDto = { id: string; url: string };
@@ -574,6 +580,8 @@ export type ProductDetailDto = {
   usage?: ProductUsage | null;
   /** Solo en electrónicos usados. */
   condition?: string | null;
+  /** 028.7: solo en centrales. */
+  apartmentCapacity?: number | null;
 };
 
 export type ProductAdminDto = {
@@ -595,6 +603,8 @@ export type ProductAdminDto = {
   usage: ProductUsage | null;
   condition: string | null;
   photos: ProductImageDto[];
+  /** 028.7: apartamentos que soporta (solo centrales de intercomunicación). */
+  apartmentCapacity?: number | null;
 };
 
 export type SaveProductRequest = {
@@ -616,6 +626,8 @@ export type SaveProductRequest = {
   usage: ProductUsage | null;
   condition: string | null;
   photoIds: string[];
+  /** 028.7: entero de 1 a 999; se omite si no es una central. */
+  apartmentCapacity?: number | null;
 };
 
 export type ProductFilters = {
@@ -654,7 +666,7 @@ export type ApiKeyCreatedDto = ApiKeyDto & { secret: string };
 
 export type DraftType = "Repair" | "Installation" | "Electronics";
 
-export type DraftRepairDto = { brandName: string; model: string | null; symptoms: string[]; description: string | null; photoCount: number };
+export type DraftRepairDto = { brandName: string; model: string | null; symptoms: string[]; description: string | null; photoCount: number; apartmentCount?: number | null };
 
 /** Una línea del borrador con el precio de hoy. Si el producto ya no se vende, `available` es false y no trae precio. */
 export type DraftLineDto = { productId: string; name: string; quantity: number; unitPrice: number | null; available: boolean };
@@ -688,6 +700,8 @@ export type CompleteDraftRequest = {
   holdId?: string | null;
   date?: string;
   start?: string;
+  /** 028.7: con inmueble Edificio, siempre el valor (null si está vacío); en otro caso se omite. */
+  apartmentCount?: number | null;
 };
 
 export type DraftCompletedDto = { orderId: string; number: string; status: string; trackingCode: string; total: number | null };

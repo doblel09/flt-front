@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { ErrorMessage } from "@/components/ui/ErrorMessage";
 import { ContactFields, PaymentChoice, SummaryRow, TermsAccept } from "./ConfirmParts";
 import { ContactNote, OrderLinkBox } from "./OrderLinkBox";
+import { parseApartments } from "@/lib/repair/apartments";
 import { ApiError, createRepair } from "@/lib/api/client";
 import type { CreateRepairRequest, OrderCreatedDto } from "@/lib/api/types";
 import { pesos } from "@/lib/visits/money";
@@ -24,6 +25,7 @@ const FIELD_STEP: Record<string, { label: string; href: string }> = {
   symptoms: { label: "los síntomas", href: "/reparar" },
   description: { label: "la descripción del problema", href: "/reparar" },
   propertyType: { label: "dónde está instalado", href: "/reparar" },
+  apartmentCount: { label: "la cantidad de apartamentos", href: "/reparar" },
   photos: { label: "las fotos", href: "/reparar" },
   address: { label: "la dirección", href: "/reparar/ubicacion" },
   city: { label: "la ciudad", href: "/reparar/ubicacion" },
@@ -101,6 +103,7 @@ export function ConfirmStep() {
       paymentMethod: draft.paymentMethod,
       acceptedTerms: draft.acceptedTerms,
       photoIds: draft.photos.map((p) => p.id),
+      ...(draft.propertyType === "Building" && parseApartments(draft.apartmentCount) !== null ? { apartmentCount: parseApartments(draft.apartmentCount) } : {}),
     };
 
     setSending(true);

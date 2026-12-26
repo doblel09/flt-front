@@ -15,6 +15,8 @@ export type RepairDraft = {
   symptoms: RepairSymptom[];
   description: string;
   propertyType: PropertyType | "";
+  /** 028.7: cantidad de apartamentos, escrita; solo se usa con Edificio. */
+  apartmentCount: string;
   photos: DraftPhoto[];
   location: { address: string; city: string; references: string; latitude: number; longitude: number; quote: VisitQuoteDto } | null;
   /** La hora apartada en el paso 3; vacía si no se pudo medir la distancia. */
@@ -31,7 +33,7 @@ export type RepairDraft = {
 };
 
 export const EMPTY_DRAFT: RepairDraft = {
-  brand: "", brandName: "", otherBrand: "", model: "", symptoms: [], description: "", propertyType: "", photos: [], location: null, appointment: null,
+  brand: "", brandName: "", otherBrand: "", model: "", symptoms: [], description: "", propertyType: "", apartmentCount: "", photos: [], location: null, appointment: null,
   name: "", phone: "", email: "", paymentMethod: "Cash", acceptedTerms: false, cartSignature: "", pickup: null,
 };
 

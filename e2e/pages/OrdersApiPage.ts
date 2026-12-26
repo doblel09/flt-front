@@ -27,7 +27,8 @@ export class OrdersApiPage {
     return body.days.filter((d) => d.slots.length > 0).map((d) => d.date);
   }
 
-  async create(date: string, start: string, email: string): Promise<CreatedOrder> {
+  /** `extra` suma o cambia campos de la solicitud (por ejemplo, `propertyType: "Building"` y `apartmentCount`). */
+  async create(date: string, start: string, email: string, extra: Record<string, unknown> = {}): Promise<CreatedOrder> {
     const brands = (await (await this.request.get(`${API_URL}/v1/brands`)).json()) as { id: string; name: string }[];
     const brand = brands.find((b) => b.name === "Kocom") ?? brands[0];
     const hold = await this.request.post(`${API_URL}/v1/visits/holds`, { data: { ...POINT, date, start } });
@@ -37,7 +38,7 @@ export class OrdersApiPage {
     const response = await this.request.post(`${API_URL}/v1/repairs`, {
       data: {
         brandId: brand.id, model: "KS-100", symptoms: ["NoRing"], propertyType: "House", address: "Calle de Prueba 2, Los Mameyes", city: "Santo Domingo Este",
-        ...POINT, holdId, name: "Luis Prueba", phone: "809 555 0111", email, paymentMethod: "Cash", acceptedTerms: true, photoIds: [],
+        ...POINT, holdId, name: "Luis Prueba", phone: "809 555 0111", email, paymentMethod: "Cash", acceptedTerms: true, photoIds: [], ...extra,
       },
     });
     if (!response.ok()) throw new Error(`No se pudo crear la orden: ${response.status()} ${await response.text()}`);

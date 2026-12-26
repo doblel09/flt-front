@@ -15,6 +15,11 @@ export class RepairEquipmentPage {
   readonly photosInput: Locator;
   readonly addPhoto: Locator;
   readonly photosLimit: Locator;
+  /** «Cantidad de apartamentos» (028.7): solo con el inmueble Edificio. */
+  readonly apartmentsField: Locator;
+  readonly apartments: Locator;
+  readonly apartmentsHelp: Locator;
+  readonly apartmentsError: Locator;
 
   constructor(private readonly page: Page) {
     this.step = page.getByTestId("reparar-paso");
@@ -26,6 +31,10 @@ export class RepairEquipmentPage {
     this.photosInput = page.getByTestId("fotos-input");
     this.addPhoto = page.getByTestId("fotos-agregar");
     this.photosLimit = page.getByTestId("fotos-limite");
+    this.apartmentsField = page.getByTestId("reparar-apartamentos-campo");
+    this.apartments = page.getByTestId("reparar-apartamentos");
+    this.apartmentsHelp = page.getByTestId("reparar-apartamentos-ayuda");
+    this.apartmentsError = page.getByTestId("reparar-apartamentos-error");
   }
 
   async open() {

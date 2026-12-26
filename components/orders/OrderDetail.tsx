@@ -378,6 +378,7 @@ export function OrderDetail({ id }: { id: string }) {
         <Row testId="detalle-sintomas" label="Síntomas" value={order.symptoms.map((s) => SYMPTOM_LABEL[s]).join("; ")} />
         {order.description ? <Row testId="detalle-descripcion" label="Descripción" value={order.description} /> : null}
         <Row testId="detalle-inmueble" label="Instalado en" value={PROPERTY_LABEL[order.propertyType] ?? order.propertyType} />
+        {order.apartmentCount ? <Row testId="detalle-apartamentos" label="Apartamentos del edificio" value={String(order.apartmentCount)} /> : null}
         {order.photoUrls.length > 0 ? (
           <ul data-testid="detalle-fotos" className="mt-3 flex flex-wrap gap-3">
             {order.photoUrls.map((url, i) => (

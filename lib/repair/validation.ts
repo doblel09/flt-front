@@ -1,15 +1,20 @@
+import { apartmentError } from "./apartments";
 import type { RepairDraft } from "./draft";
 
-export type EquipmentErrors = Partial<Record<"brand" | "otherBrand" | "symptoms" | "description" | "propertyType", string>>;
+export type EquipmentErrors = Partial<Record<"brand" | "otherBrand" | "symptoms" | "description" | "propertyType" | "apartmentCount", string>>;
 
 /** Paso 1 (REP-01, REP-06, REP-07): lo que falta antes de continuar. El servidor lo repite. */
-export function equipmentErrors(d: Pick<RepairDraft, "brand" | "otherBrand" | "symptoms" | "description" | "propertyType">): EquipmentErrors {
+export function equipmentErrors(d: Pick<RepairDraft, "brand" | "otherBrand" | "symptoms" | "description" | "propertyType"> & Partial<Pick<RepairDraft, "apartmentCount">>): EquipmentErrors {
   const errors: EquipmentErrors = {};
   if (d.brand === "") errors.brand = "Elige la marca de tu equipo.";
   if (d.brand === "other" && d.otherBrand.trim() === "") errors.otherBrand = "Escribe la marca.";
   if (d.symptoms.length === 0) errors.symptoms = "Marca al menos un síntoma.";
   if (d.symptoms.includes("Other") && d.description.trim() === "") errors.description = "Describe el problema.";
   if (d.propertyType === "") errors.propertyType = "Elige dónde está instalado.";
+  if (d.propertyType === "Building") {
+    const apartments = apartmentError(d.apartmentCount ?? "");
+    if (apartments) errors.apartmentCount = apartments;
+  }
   return errors;
 }
 

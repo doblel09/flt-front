@@ -10,6 +10,7 @@ import { installText, money } from "@/lib/catalog/format";
 import { useWhatsAppSubject } from "@/lib/site/subject";
 import { Button } from "@/components/ui/Button";
 import { ErrorMessage } from "@/components/ui/ErrorMessage";
+import { CapacityLine } from "./CapacityLine";
 import { PhotoViewer } from "./PhotoViewer";
 
 type State = { kind: "loading" } | { kind: "ok"; product: ProductDetailDto } | { kind: "missing"; message: string } | { kind: "error"; message: string };
@@ -174,6 +175,7 @@ export function ProductDetailView({ id, kind = "equipment" }: { id: string; kind
               Instalación incluida.
             </p>
           ) : null}
+          <CapacityLine testId={`${p}-capacidad`} capacity={product.apartmentCapacity} large />
           {product.description ? (
             <p data-testid={`${p}-descripcion`} className="mt-5 whitespace-pre-line text-gris">
               {product.description}

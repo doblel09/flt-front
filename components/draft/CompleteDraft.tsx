@@ -10,12 +10,14 @@ import { LocationStep } from "@/components/location/LocationStep";
 import type { VisitLocation } from "@/components/location/LocationStep";
 import { PickupHoursPicker } from "@/components/pickup/PickupHoursPicker";
 import { ContactFields, PaymentChoice, TermsAccept } from "@/components/repair/ConfirmParts";
+import { ApartmentsField } from "@/components/repair/ApartmentsField";
 import { Button } from "@/components/ui/Button";
 import { ErrorMessage } from "@/components/ui/ErrorMessage";
 import { LinkButton } from "@/components/ui/LinkButton";
 import { ApiError, completeDraft, getTransferAccounts } from "@/lib/api/client";
 import type { CompleteDraftRequest, DraftCompletedDto, PaymentMethod, PropertyType, PublicDraftDto } from "@/lib/api/types";
 import { usePickupHours } from "@/lib/pickup/usePickupHours";
+import { apartmentError, parseApartments } from "@/lib/repair/apartments";
 import { EMPTY_DRAFT } from "@/lib/repair/draft";
 import type { RepairDraft } from "@/lib/repair/draft";
 import { PROPERTIES } from "@/lib/repair/labels";
@@ -26,7 +28,7 @@ import { otherPickupPointMessage, whatsAppTextLink } from "@/lib/site/whatsapp";
 import { pesos } from "@/lib/visits/money";
 
 const GENERIC = "No pudimos enviar tu orden. Intenta de nuevo; lo que escribiste sigue aquí.";
-const CONTACT_FIELDS = ["name", "phone", "email", "propertyType", "address", "city", "location"];
+const CONTACT_FIELDS = ["name", "phone", "email", "propertyType", "apartmentCount", "address", "city", "location"];
 
 type Failure = { message: string; detail?: string; retry?: boolean; toLocation?: boolean; toData?: boolean };
 type Shortage = { productId: string; available: number };
@@ -65,12 +67,14 @@ export function CompleteDraft({ code, draft, onInvalid }: { code: string; draft:
   const isElectronics = type === "Electronics";
   const { state: business } = useBusiness();
 
-  const [form, setForm] = useState<RepairDraft>(EMPTY_DRAFT);
+  const chatApartments = draft.repair?.apartmentCount ?? null;
+  const [form, setForm] = useState<RepairDraft>({ ...EMPTY_DRAFT, apartmentCount: chatApartments ? String(chatApartments) : "" });
   const update = useCallback((change: Partial<RepairDraft>) => setForm((current) => ({ ...current, ...change })), []);
   const [step, setStep] = useState<1 | 2>(1);
   const [location, setLocation] = useState<VisitLocation | null>(null);
   const [errors, setErrors] = useState<ContactErrors>({});
   const [propertyError, setPropertyError] = useState<string | undefined>();
+  const [apartmentsError, setApartmentsError] = useState<string | undefined>();
   const [pick, setPick] = useState<{ date: string; start: string }>({ date: "", start: "" });
   const [hourError, setHourError] = useState<string | undefined>();
   const [hasAccounts, setHasAccounts] = useState(false);
@@ -117,7 +121,9 @@ export function CompleteDraft({ code, draft, onInvalid }: { code: string; draft:
     setErrors(found);
     const property = type === "Repair" && form.propertyType === "" ? "Elige dónde está instalado." : undefined;
     setPropertyError(property);
-    return Object.keys(found).length === 0 && !property;
+    const apartments = type === "Repair" && form.propertyType === "Building" ? apartmentError(form.apartmentCount) : undefined;
+    setApartmentsError(apartments);
+    return Object.keys(found).length === 0 && !property && !apartments;
   };
 
   const goToStep = (next: 1 | 2) => {
@@ -191,6 +197,7 @@ export function CompleteDraft({ code, draft, onInvalid }: { code: string; draft:
       {
         ...baseBody(),
         ...(type === "Repair" ? { propertyType: form.propertyType as PropertyType } : {}),
+        ...(type === "Repair" && form.propertyType === "Building" ? { apartmentCount: parseApartments(form.apartmentCount) } : {}),
         address: location.address,
         city: location.city,
         reference: location.references || null,
@@ -407,6 +414,19 @@ export function CompleteDraft({ code, draft, onInvalid }: { code: string; draft:
           </div>
           {propertyError ? <p data-testid="completar-inmueble-error" className="text-sm text-rojo">{propertyError}</p> : null}
         </fieldset>
+      ) : null}
+
+      {type === "Repair" && form.propertyType === "Building" ? (
+        <ApartmentsField
+          testId="completar-apartamentos"
+          label="Cantidad de apartamentos"
+          help="Opcional. Nos ayuda a preparar la visita."
+          placeholder="Ejemplo: 24"
+          tag={chatApartments ? "Del chat" : undefined}
+          value={form.apartmentCount}
+          error={apartmentsError}
+          onChange={(apartmentCount) => { update({ apartmentCount }); setApartmentsError(undefined); }}
+        />
       ) : null}
 
       {isElectronics ? (

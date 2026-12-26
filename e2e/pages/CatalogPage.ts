@@ -28,6 +28,8 @@ export class CatalogPage {
   readonly warranty: Locator;
   readonly notFound: Locator;
   readonly backLink: Locator;
+  /** «Capacidad: hasta N apartamentos» de la ficha (028.7). */
+  readonly capacity: Locator;
 
   /** Solo lo que se ve: Next deja ocultas las pantallas anteriores en el documento, con los mismos identificadores. */
   private byId(id: string): Locator {
@@ -56,6 +58,7 @@ export class CatalogPage {
     this.warranty = this.byId("equipo-garantia");
     this.notFound = this.byId("equipo-no-encontrado");
     this.backLink = this.byId("equipo-volver");
+    this.capacity = this.byId("equipo-capacidad");
   }
 
   async open() {
@@ -69,6 +72,11 @@ export class CatalogPage {
 
   card(name: string): Locator {
     return this.list.getByRole("listitem").filter({ hasText: name });
+  }
+
+  /** La línea de capacidad de la tarjeta de un equipo (028.7), por su identificador. */
+  cardCapacity(id: string): Locator {
+    return this.page.getByTestId(`equipos-capacidad-${id}`);
   }
 
   /** El identificador del equipo, tomado del enlace «Ver equipo» de su tarjeta. */

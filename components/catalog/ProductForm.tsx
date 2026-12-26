@@ -7,13 +7,15 @@ import { ApiError, createProduct, getBrands, getPanelProduct, getPanelProducts, 
 import type { BrandDto, ProductAdminDto, ProductCategory, ProductUsage, PropertyType, SaveProductRequest } from "@/lib/api/types";
 import { ELECTRONICS_CATEGORIES, PANEL_CATEGORIES, PROPERTY_TYPES, USAGES } from "@/lib/catalog/format";
 import { PhotoPicker } from "@/components/photos/PhotoPicker";
+import { ApartmentsField } from "@/components/repair/ApartmentsField";
 import { ErrorMessage } from "@/components/ui/ErrorMessage";
 import { Field } from "@/components/ui/Field";
+import { APARTMENTS_ERROR, apartmentError, parseApartments } from "@/lib/repair/apartments";
 
 const MAX_PRODUCT_PHOTOS = 6;
 const control = "w-full rounded-md border bg-white px-3.5 text-azul-oscuro focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-azul";
 
-type Errors = Partial<Record<"name" | "category" | "price" | "stock" | "minutes" | "usage" | "condition", string>>;
+type Errors = Partial<Record<"name" | "category" | "price" | "stock" | "minutes" | "usage" | "condition" | "capacity", string>>;
 
 function Labeled({ label, error, testId, children }: { label: string; error?: string; testId: string; children: (id: string, errorId: string | undefined) => React.ReactNode }) {
   const id = useId();
@@ -63,6 +65,7 @@ export function ProductForm({ id, area: newArea = "Intercom" }: { id?: string; a
   const [photoIds, setPhotoIds] = useState<string[]>([]);
   const [usage, setUsage] = useState<ProductUsage | "">("");
   const [condition, setCondition] = useState("");
+  const [capacity, setCapacity] = useState("");
 
   const [errors, setErrors] = useState<Errors>({});
   const [saving, setSaving] = useState(false);
@@ -96,6 +99,7 @@ export function ProductForm({ id, area: newArea = "Intercom" }: { id?: string; a
           setPhotoIds(p.photos.map((f) => f.id));
           setUsage(p.usage ?? "");
           setCondition(p.condition ?? "");
+          setCapacity(p.apartmentCapacity ? String(p.apartmentCapacity) : "");
           setLoaded(true);
         })
         .catch((e) => alive && setLoadError(e instanceof ApiError ? e.message : "No pudimos cargar el producto. Intenta de nuevo."));
@@ -136,6 +140,10 @@ export function ProductForm({ id, area: newArea = "Intercom" }: { id?: string; a
     else if (active && p === 0) e.price = "Para mostrarlo en la web, el precio debe ser mayor que 0.";
     if (!whole(stock)) e.stock = "Escribe la existencia con un número entero.";
     if (!electronics && !whole(minutes)) e.minutes = "Escribe los minutos de instalación (0 si no se sabe).";
+    if (!electronics) {
+      const c = apartmentError(capacity);
+      if (c) e.capacity = c;
+    }
     return e;
   };
 
@@ -157,6 +165,7 @@ export function ProductForm({ id, area: newArea = "Intercom" }: { id?: string; a
           area, name: name.trim(), model: model.trim() || null, category: category || null, brandId: brandId || null, price: Number(price),
           stock: Number(stock), installMinutes: Number(minutes), isActive: active, description: description.trim() || null, includes: includes.trim() || null,
           propertyTypes: types, usage: null, condition: null, photoIds,
+          ...(parseApartments(capacity) === null ? {} : { apartmentCapacity: parseApartments(capacity) }),
         };
     setSaving(true);
     try {
@@ -169,7 +178,9 @@ export function ProductForm({ id, area: newArea = "Intercom" }: { id?: string; a
         router.push(listUrl);
       }
     } catch (e) {
-      setSaveError(e instanceof ApiError ? e.message : "No pudimos guardar el producto. Intenta de nuevo.");
+      const fields = e instanceof ApiError && e.code === "PRODUCTO_INVALIDO" ? ((e.data as { fields?: string[] } | undefined)?.fields ?? []) : [];
+      if (fields.includes("apartmentCapacity")) setErrors({ capacity: APARTMENTS_ERROR });
+      else setSaveError(e instanceof ApiError ? e.message : "No pudimos guardar el producto. Intenta de nuevo.");
     } finally {
       setSaving(false);
     }
@@ -308,7 +319,17 @@ export function ProductForm({ id, area: newArea = "Intercom" }: { id?: string; a
             ) : null}
           </>
         ) : (
-          <Field testId="producto-minutos" label="Minutos de instalación" type="number" inputMode="numeric" min={0} step={1} value={minutes} error={errors.minutes} onChange={(e) => setMinutes(e.target.value)} />
+          <>
+            <Field testId="producto-minutos" label="Minutos de instalación" type="number" inputMode="numeric" min={0} step={1} value={minutes} error={errors.minutes} onChange={(e) => setMinutes(e.target.value)} />
+            <ApartmentsField
+              testId="producto-capacidad"
+              label="Capacidad (apartamentos)"
+              help="Solo para centrales. Déjalo vacío si el equipo no es una central (por ejemplo, un teléfono)."
+              value={capacity}
+              error={errors.capacity}
+              onChange={(v) => { setCapacity(v); setErrors((c) => ({ ...c, capacity: undefined })); }}
+            />
+          </>
         )}
 
         <Labeled label="Descripción" testId="producto-descripcion">

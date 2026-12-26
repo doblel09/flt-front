@@ -5,6 +5,7 @@ import { PhotoPicker } from "@/components/photos/PhotoPicker";
 import { Button } from "@/components/ui/Button";
 import { ErrorMessage } from "@/components/ui/ErrorMessage";
 import { Field } from "@/components/ui/Field";
+import { ApartmentsField } from "./ApartmentsField";
 import { ApiError, getPublicBrands } from "@/lib/api/client";
 import type { PublicBrandDto, RepairSymptom } from "@/lib/api/types";
 import { PROPERTIES, SYMPTOMS } from "@/lib/repair/labels";
@@ -166,7 +167,7 @@ export function EquipmentStep({ onContinue }: { onContinue: () => void }) {
                 name="reparar-inmueble"
                 data-testid={`reparar-inmueble-${p.value}`}
                 checked={draft.propertyType === p.value}
-                onChange={() => { update({ propertyType: p.value }); clearError("propertyType"); }}
+                onChange={() => { update(p.value === "Building" ? { propertyType: p.value } : { propertyType: p.value, apartmentCount: "" }); clearError("propertyType"); clearError("apartmentCount"); }}
                 className="size-5 radio-flt"
               />
               {p.label}
@@ -175,6 +176,18 @@ export function EquipmentStep({ onContinue }: { onContinue: () => void }) {
         </div>
         {errors.propertyType ? <p data-testid="reparar-inmueble-error" className="text-sm text-rojo">{errors.propertyType}</p> : null}
       </fieldset>
+
+      {draft.propertyType === "Building" ? (
+        <ApartmentsField
+          testId="reparar-apartamentos"
+          label="Cantidad de apartamentos"
+          help="Opcional. Nos ayuda a preparar la visita."
+          placeholder="Ejemplo: 24"
+          value={draft.apartmentCount}
+          error={errors.apartmentCount}
+          onChange={(v) => { update({ apartmentCount: v }); clearError("apartmentCount"); }}
+        />
+      ) : null}
 
       <section className="flex flex-col gap-2">
         <h2 className="font-semibold text-azul-oscuro">
