@@ -111,6 +111,14 @@ describe("ChatbotKeySection — la lista (BOT-10)", () => {
   });
 });
 
+async function openSecretDialog() {
+  await open();
+  await userEvent.click(screen.getByTestId("clave-crear"));
+  await userEvent.type(screen.getByTestId("clave-nombre"), "n8n respaldo");
+  await userEvent.click(screen.getByTestId("clave-guardar"));
+  await screen.findByTestId("clave-secreto");
+}
+
 describe("ChatbotKeySection — crear y ver la clave una sola vez (BOT-10)", () => {
   it("asks for the name with its help and placeholder", async () => {
     await open();
@@ -154,36 +162,71 @@ describe("ChatbotKeySection — crear y ver la clave una sola vez (BOT-10)", () 
     expect(createApiKey).toHaveBeenCalledWith("n8n respaldo");
     const dialog = await screen.findByRole("dialog", { name: "Clave creada" });
     expect(within(dialog).getByText("Clave del chatbot: n8n respaldo")).toBeInTheDocument();
-    expect(within(dialog).getByTestId("clave-secreto")).toHaveTextContent(SECRET);
     expect(within(dialog).getByTestId("clave-secreto")).toHaveClass("font-mono");
     expect(dialog).toHaveTextContent("No se vuelve a mostrar. Guárdala en las credenciales de n8n.");
+    expect(within(dialog).getByTestId("clave-ver")).toHaveTextContent("Ver clave");
     expect(within(dialog).getByTestId("clave-copiar")).toHaveTextContent("Copiar");
     expect(within(dialog).getByTestId("clave-listo")).toHaveTextContent("Listo");
     expect(screen.queryByTestId("clave-nombre")).not.toBeInTheDocument();
+
+    await userEvent.click(within(dialog).getByTestId("clave-ver"));
+    expect(within(dialog).getByTestId("clave-secreto")).toHaveTextContent(SECRET);
   });
 
-  it("selects the whole secret with one tap", async () => {
-    await open();
-    await userEvent.click(screen.getByTestId("clave-crear"));
-    await userEvent.type(screen.getByTestId("clave-nombre"), "n8n respaldo");
-    await userEvent.click(screen.getByTestId("clave-guardar"));
-    const box = await screen.findByTestId("clave-secreto");
+  it("shows the secret hidden at first: 40 dots, «Clave oculta», and the real key is nowhere in the DOM", async () => {
+    await openSecretDialog();
 
-    await userEvent.click(box);
+    const box = screen.getByTestId("clave-secreto");
+    expect(box).toHaveTextContent(/^•{40}$/);
+    expect(box).toHaveAccessibleName("Clave oculta");
+    expect(box).toHaveClass("font-mono");
+    expect(document.body).not.toHaveTextContent(SECRET);
+    expect(document.body.innerHTML).not.toContain(SECRET);
+    expect(screen.getByTestId("clave-ver")).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("«Ver clave» shows it and «Ocultar clave» hides it again, with aria-pressed", async () => {
+    await openSecretDialog();
+
+    await userEvent.click(screen.getByTestId("clave-ver"));
+    expect(screen.getByTestId("clave-secreto")).toHaveTextContent(SECRET);
+    expect(screen.getByTestId("clave-ver")).toHaveTextContent("Ocultar clave");
+    expect(screen.getByTestId("clave-ver")).toHaveAttribute("aria-pressed", "true");
+
+    await userEvent.click(screen.getByTestId("clave-ver"));
+    expect(screen.getByTestId("clave-secreto")).toHaveTextContent(/^•{40}$/);
+    expect(screen.getByTestId("clave-ver")).toHaveTextContent("Ver clave");
+    expect(screen.getByTestId("clave-ver")).toHaveAttribute("aria-pressed", "false");
+    expect(document.body.innerHTML).not.toContain(SECRET);
+  });
+
+  it("puts «Ver clave» and «Copiar» in one row of equal buttons, and «Listo» below at full width", async () => {
+    await openSecretDialog();
+
+    expect(screen.getByTestId("clave-ver").parentElement).toBe(screen.getByTestId("clave-copiar").parentElement);
+    expect(screen.getByTestId("clave-ver")).toHaveClass("min-h-12", "flex-1");
+    expect(screen.getByTestId("clave-copiar")).toHaveClass("min-h-12", "flex-1");
+    expect(screen.getByTestId("clave-listo").parentElement).not.toBe(screen.getByTestId("clave-ver").parentElement);
+  });
+
+  it("selects the whole secret with one tap once it is visible", async () => {
+    await openSecretDialog();
+    await userEvent.click(screen.getByTestId("clave-ver"));
+
+    await userEvent.click(screen.getByTestId("clave-secreto"));
 
     expect(window.getSelection()?.toString()).toBe(SECRET);
   });
 
-  it("after «Listo» the list has the new key by its start and the secret is gone from the page, storage and URL", async () => {
-    await open();
-    await userEvent.click(screen.getByTestId("clave-crear"));
-    await userEvent.type(screen.getByTestId("clave-nombre"), "n8n respaldo");
-    await userEvent.click(screen.getByTestId("clave-guardar"));
-    await screen.findByTestId("clave-secreto");
+  it("after «Listo» and confirming, the list has the new key by its start and the secret is gone from the page, storage and URL", async () => {
+    await openSecretDialog();
+    await userEvent.click(screen.getByTestId("clave-ver"));
 
     await userEvent.click(screen.getByTestId("clave-listo"));
+    await userEvent.click(screen.getByTestId("clave-cerrar-confirmar"));
 
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     expect(screen.queryByTestId("clave-secreto")).not.toBeInTheDocument();
     expect(within(screen.getByTestId("clave-fila-k3")).getByText("flt_bot_7sWd…")).toBeInTheDocument();
     expect(document.body).not.toHaveTextContent(SECRET);
@@ -192,17 +235,89 @@ describe("ChatbotKeySection — crear y ver la clave una sola vez (BOT-10)", () 
     expect(window.location.href).not.toContain(SECRET);
   });
 
-  it("does not show the secret again when the dialog is closed with Escape", async () => {
-    await open();
-    await userEvent.click(screen.getByTestId("clave-crear"));
-    await userEvent.type(screen.getByTestId("clave-nombre"), "n8n respaldo");
-    await userEvent.click(screen.getByTestId("clave-guardar"));
-    await screen.findByTestId("clave-secreto");
+  it("does not show the secret again when the dialog is closed with Escape and confirmed", async () => {
+    await openSecretDialog();
+    await userEvent.click(screen.getByTestId("clave-ver"));
 
     await userEvent.keyboard("{Escape}");
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+    await userEvent.click(screen.getByTestId("clave-cerrar-confirmar"));
 
     expect(screen.queryByTestId("clave-secreto")).not.toBeInTheDocument();
     expect(document.body).not.toHaveTextContent(SECRET);
+  });
+
+  it("asks before closing: «Listo» opens an alertdialog with the question, the text and «Volver» first", async () => {
+    await openSecretDialog();
+
+    await userEvent.click(screen.getByTestId("clave-listo"));
+
+    const confirm = screen.getByRole("alertdialog", { name: "¿Cerrar sin guardar la clave?" });
+    expect(confirm).toHaveTextContent("Si cierras, no podrás volver a ver la clave. ¿Cerrar?");
+    const buttons = within(confirm).getAllByRole("button");
+    expect(buttons.map((b) => b.textContent)).toEqual(["Volver", "Cerrar de todos modos"]);
+    expect(buttons[0]).toHaveAttribute("data-testid", "clave-cerrar-volver");
+    expect(buttons[0]).toHaveClass("border-azul", "bg-white");
+    expect(buttons[1]).toHaveAttribute("data-testid", "clave-cerrar-confirmar");
+    expect(buttons[1]).toHaveClass("bg-rojo", "text-white");
+    expect(buttons[0]).toHaveFocus();
+    expect(screen.getByRole("dialog", { name: "Clave creada" })).toBeInTheDocument();
+  });
+
+  it("«Volver» keeps the dialog and the secret as it was, hidden or visible", async () => {
+    await openSecretDialog();
+    await userEvent.click(screen.getByTestId("clave-listo"));
+    await userEvent.click(screen.getByTestId("clave-cerrar-volver"));
+
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(screen.getByTestId("clave-secreto")).toHaveTextContent(/^•{40}$/);
+    expect(screen.getByTestId("clave-listo")).toHaveFocus();
+
+    await userEvent.click(screen.getByTestId("clave-ver"));
+    await userEvent.click(screen.getByTestId("clave-listo"));
+    await userEvent.click(screen.getByTestId("clave-cerrar-volver"));
+
+    expect(screen.getByTestId("clave-secreto")).toHaveTextContent(SECRET);
+    expect(screen.getByTestId("clave-ver")).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("Escape inside the confirmation goes back to the dialog without closing it", async () => {
+    await openSecretDialog();
+    await userEvent.click(screen.getByTestId("clave-listo"));
+
+    await userEvent.keyboard("{Escape}");
+
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Clave creada" })).toBeInTheDocument();
+    expect(screen.getByTestId("clave-secreto")).toBeInTheDocument();
+  });
+
+  it("tapping outside the dialog asks for the confirmation too and closes nothing yet", async () => {
+    await openSecretDialog();
+    const dialog = screen.getByTestId("clave-dialogo-secreto");
+
+    await userEvent.click(dialog.parentElement as HTMLElement);
+
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+    expect(screen.getByTestId("clave-secreto")).toBeInTheDocument();
+  });
+
+  it("keeps the focus inside the confirmation with Tab", async () => {
+    await openSecretDialog();
+    await userEvent.click(screen.getByTestId("clave-listo"));
+
+    await userEvent.tab();
+    expect(screen.getByTestId("clave-cerrar-confirmar")).toHaveFocus();
+    await userEvent.tab();
+    expect(screen.getByTestId("clave-cerrar-volver")).toHaveFocus();
+  });
+
+  it("lays the confirmation buttons out stacked on a phone and side by side on a wide screen", async () => {
+    await openSecretDialog();
+    await userEvent.click(screen.getByTestId("clave-listo"));
+
+    const row = screen.getByTestId("clave-cerrar-volver").parentElement as HTMLElement;
+    expect(row).toHaveClass("flex-col", "min-[768px]:flex-row");
   });
 
   it("cancels without creating anything", async () => {
@@ -256,7 +371,21 @@ describe("ChatbotKeySection — copiar la clave (patrón de la 026)", () => {
     expect(screen.getByTestId("clave-copiar")).toHaveTextContent("Copiar");
   });
 
-  it("when the browser does not let it copy, says so and keeps the secret selectable", async () => {
+  it("copies the real key while it is hidden, without showing it", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    setClipboard({ writeText });
+    await openSecret();
+
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("clave-copiar"));
+    });
+
+    expect(writeText).toHaveBeenCalledWith(SECRET);
+    expect(screen.getByTestId("clave-secreto")).toHaveTextContent(/^•{40}$/);
+    expect(document.body.innerHTML).not.toContain(SECRET);
+  });
+
+  it("when the browser does not let it copy, says so and shows the secret, selectable", async () => {
     setClipboard({ writeText: vi.fn().mockRejectedValue(new Error("denegado")) });
     await openSecret();
 
@@ -359,6 +488,7 @@ describe("ChatbotKeySection — límite de 2 activas (BOT-10)", () => {
     await userEvent.type(screen.getByTestId("clave-nombre"), "n8n respaldo");
     await userEvent.click(screen.getByTestId("clave-guardar"));
     await userEvent.click(await screen.findByTestId("clave-listo"));
+    await userEvent.click(screen.getByTestId("clave-cerrar-confirmar"));
 
     expect(screen.getByTestId("clave-crear")).toBeDisabled();
     expect(screen.getByTestId("clave-limite")).toBeInTheDocument();

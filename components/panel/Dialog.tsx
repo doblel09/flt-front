@@ -5,13 +5,31 @@ import type { ReactNode } from "react";
 import { useFocusTrap } from "./useFocusTrap";
 
 /** Diálogo del panel: ocupa toda la pantalla en celular y es una tarjeta centrada desde 768 px. */
-export function Dialog({ testId, title, onClose, children }: { testId: string; title: string; onClose: () => void; children: ReactNode }) {
+export function Dialog({
+  testId,
+  title,
+  onClose,
+  onBackdropClick,
+  children,
+}: {
+  testId: string;
+  title: string;
+  onClose: () => void;
+  /** Si se da, tocar fuera de la tarjeta (en el fondo oscuro) la llama. Sin ella, el fondo no hace nada. */
+  onBackdropClick?: () => void;
+  children: ReactNode;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
   useFocusTrap(ref, onClose);
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-center bg-azul-oscuro/60 min-[768px]:items-center min-[768px]:p-4">
+    <div
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onBackdropClick?.();
+      }}
+      className="fixed inset-0 z-50 flex justify-center bg-azul-oscuro/60 min-[768px]:items-center min-[768px]:p-4"
+    >
       <div
         ref={ref}
         role="dialog"

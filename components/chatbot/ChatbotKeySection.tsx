@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Dialog } from "@/components/panel/Dialog";
+import { useFocusTrap } from "@/components/panel/useFocusTrap";
 import { ResponsiveList } from "@/components/panel/ResponsiveList";
 import { Button } from "@/components/ui/Button";
 import { ErrorMessage } from "@/components/ui/ErrorMessage";
@@ -283,11 +284,25 @@ function CreateDialog({ onClose, onCreated, onLimit }: { onClose: () => void; on
 
 type Copy = "idle" | "copied" | "failed";
 
-/** La clave completa, una sola vez. Al cerrar («Listo», Escape) el componente que la guarda la suelta. */
+const HIDDEN_SECRET = "•".repeat(40);
+const ACTION =
+  "flex min-h-12 flex-1 items-center justify-center rounded-md border bg-white font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-azul";
+
+/**
+ * La clave completa, una sola vez. Nace oculta (los puntos son un texto aparte: la clave real no está en el DOM) y cerrar
+ * pide confirmación; solo al confirmar el componente que la guarda la suelta.
+ */
 function SecretDialog({ name, value, onDone }: { name: string; value: string; onDone: () => void }) {
   const [copy, setCopy] = useState<Copy>("idle");
+  const [revealed, setRevealed] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const box = useRef<HTMLDivElement>(null);
+  // El Escape del diálogo de abajo se ignora mientras la confirmación está abierta (ella lo atiende).
+  const confirmingRef = useRef(false);
+  useEffect(() => {
+    confirmingRef.current = confirming;
+  }, [confirming]);
 
   useEffect(() => () => {
     if (timer.current) clearTimeout(timer.current);
@@ -303,6 +318,11 @@ function SecretDialog({ name, value, onDone }: { name: string; value: string; on
     selection?.addRange(range);
   };
 
+  // Si no se pudo copiar, la clave se muestra y se selecciona para copiarla a mano.
+  useEffect(() => {
+    if (copy === "failed" && revealed) selectSecret();
+  }, [copy, revealed]);
+
   const onCopy = async () => {
     if (timer.current) clearTimeout(timer.current);
     try {
@@ -312,55 +332,113 @@ function SecretDialog({ name, value, onDone }: { name: string; value: string; on
       timer.current = setTimeout(() => setCopy("idle"), COPIED_MS);
     } catch {
       setCopy("failed");
-      selectSecret();
+      setRevealed(true);
     }
+  };
+
+  const tryClose = () => {
+    if (!confirmingRef.current) setConfirming(true);
   };
 
   const copied = copy === "copied";
   return (
-    <Dialog testId="clave-dialogo-secreto" title="Clave creada" onClose={onDone}>
-      <p role="note" className="flex gap-2.5 rounded-lg border border-ocre bg-[#FFF4DD] px-3.5 py-3 text-[15px] text-[#5C3700]">
-        <span aria-hidden="true">⚠</span>
-        <span>No se vuelve a mostrar. Guárdala en las credenciales de n8n.</span>
-      </p>
-      <div>
-        <p className="mb-1.5 font-semibold">Clave del chatbot: {name}</p>
-        <div
-          ref={box}
-          tabIndex={0}
-          data-testid="clave-secreto"
-          onClick={selectSecret}
-          className="select-all rounded-lg border border-borde-campo bg-fondo p-3.5 font-mono text-[15px] break-all text-azul-oscuro"
-        >
-          {value}
+    <>
+      <Dialog testId="clave-dialogo-secreto" title="Clave creada" onClose={tryClose} onBackdropClick={tryClose}>
+        <p role="note" className="flex gap-2.5 rounded-lg border border-ocre bg-[#FFF4DD] px-3.5 py-3 text-[15px] text-[#5C3700]">
+          <span aria-hidden="true">⚠</span>
+          <span>No se vuelve a mostrar. Guárdala en las credenciales de n8n.</span>
+        </p>
+        <div>
+          <p className="mb-1.5 font-semibold">Clave del chatbot: {name}</p>
+          <div
+            ref={box}
+            tabIndex={0}
+            data-testid="clave-secreto"
+            {...(revealed ? {} : { role: "img", "aria-label": "Clave oculta" })}
+            onClick={revealed ? selectSecret : undefined}
+            className={`rounded-lg border border-borde-campo bg-fondo p-3.5 font-mono text-[15px] break-all text-azul-oscuro ${revealed ? "select-all" : ""}`}
+          >
+            {revealed ? value : HIDDEN_SECRET}
+          </div>
+          <div className="mt-3 flex gap-2.5">
+            <button
+              type="button"
+              data-testid="clave-ver"
+              aria-pressed={revealed}
+              onClick={() => setRevealed((current) => !current)}
+              className={`${ACTION} border-azul text-azul hover:bg-azul-claro`}
+            >
+              {revealed ? "Ocultar clave" : "Ver clave"}
+            </button>
+            <button
+              type="button"
+              data-testid="clave-copiar"
+              onClick={() => void onCopy()}
+              className={`${ACTION} ${copied ? "border-verde text-verde" : "border-azul text-azul hover:bg-azul-claro"}`}
+            >
+              {copied ? "Copiada" : "Copiar"}
+            </button>
+          </div>
+          {copied ? (
+            <p role="status" data-testid="clave-copiada" className="mt-3 flex gap-2.5 rounded-lg border border-verde bg-[#E6F4EC] px-3.5 py-3 text-[15px] text-[#0F4A2E]">
+              <span aria-hidden="true">✓</span>
+              <span>Clave copiada. Este aviso se quita a los 4 segundos.</span>
+            </p>
+          ) : null}
+          {copy === "failed" ? (
+            <p role="alert" data-testid="clave-copiar-error" className="mt-3 flex gap-2.5 rounded-lg border border-rojo bg-[#FDECEA] px-3.5 py-3 text-[15px] text-[#7A1710]">
+              <span aria-hidden="true">!</span>
+              <span>No se pudo copiar. Selecciona el texto y cópialo.</span>
+            </p>
+          ) : null}
         </div>
-        <button
-          type="button"
-          data-testid="clave-copiar"
-          onClick={() => void onCopy()}
-          className={`mt-3 flex min-h-12 w-full items-center justify-center rounded-md border bg-white font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-azul ${copied ? "border-verde text-verde" : "border-azul text-azul hover:bg-azul-claro"}`}
-        >
-          {copied ? "Copiada" : "Copiar"}
-        </button>
-        {copied ? (
-          <p role="status" data-testid="clave-copiada" className="mt-3 flex gap-2.5 rounded-lg border border-verde bg-[#E6F4EC] px-3.5 py-3 text-[15px] text-[#0F4A2E]">
-            <span aria-hidden="true">✓</span>
-            <span>Clave copiada. Este aviso se quita a los 4 segundos.</span>
-          </p>
-        ) : null}
-        {copy === "failed" ? (
-          <p role="alert" data-testid="clave-copiar-error" className="mt-3 flex gap-2.5 rounded-lg border border-rojo bg-[#FDECEA] px-3.5 py-3 text-[15px] text-[#7A1710]">
-            <span aria-hidden="true">!</span>
-            <span>No se pudo copiar. Selecciona el texto y cópialo.</span>
-          </p>
-        ) : null}
+        <div className="mt-auto min-[768px]:mt-2">
+          <Button testId="clave-listo" onClick={tryClose} className="w-full">
+            Listo
+          </Button>
+        </div>
+      </Dialog>
+      {confirming ? <ConfirmClose onBack={() => setConfirming(false)} onConfirm={onDone} /> : null}
+    </>
+  );
+}
+
+/** «¿Cerrar sin guardar la clave?»: tarjeta centrada sobre el diálogo de la clave. El foco empieza en «Volver». */
+function ConfirmClose({ onBack, onConfirm }: { onBack: () => void; onConfirm: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  useFocusTrap(ref, onBack);
+
+  return (
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-azul-oscuro/45 p-5">
+      <div
+        ref={ref}
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        data-testid="clave-dialogo-cerrar"
+        tabIndex={-1}
+        className="w-full max-w-[440px] rounded-[10px] bg-white p-6 shadow-[0_8px_28px_rgba(4,20,60,0.35)] min-[768px]:p-7"
+      >
+        <h2 id={titleId} className="font-titulo text-xl font-bold text-azul-oscuro">
+          ¿Cerrar sin guardar la clave?
+        </h2>
+        <p className="mt-3">Si cierras, no podrás volver a ver la clave. ¿Cerrar?</p>
+        <div className="mt-6 flex flex-col gap-2.5 min-[768px]:flex-row">
+          <button type="button" data-autofocus data-testid="clave-cerrar-volver" onClick={onBack} className="min-h-12 rounded-md border border-azul bg-white font-semibold text-azul hover:bg-azul-claro focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-azul min-[768px]:flex-1">
+            Volver
+          </button>
+          <button
+            type="button"
+            data-testid="clave-cerrar-confirmar"
+            onClick={onConfirm}
+            className="min-h-12 rounded-md border border-rojo bg-rojo font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-azul min-[768px]:flex-1"
+          >
+            Cerrar de todos modos
+          </button>
+        </div>
       </div>
-      <div className="mt-auto flex flex-wrap gap-3 min-[768px]:mt-2">
-        <Button testId="clave-listo" onClick={onDone} className="flex-[1_1_150px]">
-          Listo
-        </Button>
-      </div>
-    </Dialog>
+    </div>
   );
 }
 

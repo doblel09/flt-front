@@ -11,10 +11,16 @@ test.describe("Clave del chatbot (BOT-02, BOT-10)", () => {
     await keys.revokeAllActive();
 
     try {
-      // Crear: la clave completa se ve solo en el diálogo «Clave creada».
+      // Crear: la clave nace oculta y se lee con «Ver clave», solo en el diálogo «Clave creada».
       const first = await keys.create("e2e primera");
       await expect(keys.secretDialog).toContainText("No se vuelve a mostrar. Guárdala en las credenciales de n8n.");
       expect(await settingsPage.overflowsHorizontally()).toBe(false);
+
+      // Cerrar pide confirmación: «Volver» conserva el diálogo y la clave; «Cerrar de todos modos» la suelta.
+      await keys.tryToClose();
+      await expect(keys.closeConfirmation).toContainText("¿Cerrar sin guardar la clave?");
+      await keys.goBackFromClosing();
+      await expect(keys.secret).toHaveText(first);
       await keys.finishSecretDialog();
       await keys.expectSecretGone(first);
       await keys.expectActive("e2e primera");
