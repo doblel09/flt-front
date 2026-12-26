@@ -188,7 +188,7 @@ test.describe("Borradores del chatbot (E2E: BOR-01 a BOR-06, BOR-09, BOR-11, BOR
     await expect(draft.lines).toContainText(`2 × ${pesosText(PRICE)}`);
     await expect(draft.summaryTotal).toContainText(pesosText(PRICE * 2));
     await expect(draft.chatDay).toContainText("Día elegido en el chat");
-    await expect(draft.property("House")).toHaveCount(0); // la instalación no pregunta el inmueble
+    await expect(draft.property("House")).toHaveCount(1); // la instalación ahora muestra el selector del inmueble (028.8)
     await draft.expectFitsViewport(); // paso 1: resumen con el nombre largo del equipo y el pago inicial
 
     // Correo muy largo y sin espacios: tampoco debe desbordar la pantalla de éxito.

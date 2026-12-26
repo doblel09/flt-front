@@ -68,7 +68,10 @@ export function CompleteDraft({ code, draft, onInvalid }: { code: string; draft:
   const { state: business } = useBusiness();
 
   const chatApartments = draft.repair?.apartmentCount ?? null;
-  const [form, setForm] = useState<RepairDraft>({ ...EMPTY_DRAFT, apartmentCount: chatApartments ? String(chatApartments) : "" });
+  // 028.8: el tipo de inmueble que dijo el cliente en el chat (reparación e instalación). La cantidad se conserva aunque cambie de tipo.
+  const chatType: PropertyType | null = isElectronics ? null : (draft.propertyType ?? null);
+  const hasPropertySelector = type === "Repair" || type === "Installation";
+  const [form, setForm] = useState<RepairDraft>({ ...EMPTY_DRAFT, propertyType: chatType ?? "", apartmentCount: chatApartments ? String(chatApartments) : "" });
   const update = useCallback((change: Partial<RepairDraft>) => setForm((current) => ({ ...current, ...change })), []);
   const [step, setStep] = useState<1 | 2>(1);
   const [location, setLocation] = useState<VisitLocation | null>(null);
@@ -196,7 +199,7 @@ export function CompleteDraft({ code, draft, onInvalid }: { code: string; draft:
     void send(
       {
         ...baseBody(),
-        ...(type === "Repair" ? { propertyType: form.propertyType as PropertyType } : {}),
+        ...(hasPropertySelector && form.propertyType !== "" ? { propertyType: form.propertyType as PropertyType } : {}),
         ...(type === "Repair" && form.propertyType === "Building" ? { apartmentCount: parseApartments(form.apartmentCount) } : {}),
         address: location.address,
         city: location.city,
@@ -380,42 +383,36 @@ export function CompleteDraft({ code, draft, onInvalid }: { code: string; draft:
       </main>
     );
 
-  // ----------------------------------------------------------------- paso 1
-  return (
-    <main className="mx-auto flex w-full max-w-xl flex-col gap-6 px-5 pb-10">
-      <Header step={1} onBack={toStep1} />
-      <div>
-        <h1 className="font-titulo text-3xl font-bold text-azul-oscuro">Completa tu orden</h1>
-        <p className="mt-2 text-gris">Ya armamos lo que pediste en el chat. Solo faltan tus datos.</p>
-      </div>
-
-      <DraftSummary draft={draft} />
-
-      <h2 className="font-titulo text-2xl font-bold text-azul-oscuro">Tus datos</h2>
-      <ContactFields prefix="completar" draft={form} update={update} errors={errors} setErrors={setErrors} />
-
-      {type === "Repair" ? (
-        <fieldset className="flex flex-col gap-2">
-          <legend className="mb-2 font-semibold text-azul-oscuro">¿Dónde está instalado?</legend>
-          <div className="grid grid-cols-3 gap-3">
-            {PROPERTIES.map((p) => (
-              <label key={p.value} className={`flex min-h-[64px] min-w-0 cursor-pointer flex-col items-center justify-center gap-1 break-words rounded-lg border-2 px-2 text-center ${form.propertyType === p.value ? "border-azul bg-azul-claro" : "border-borde bg-white"}`}>
-                <input
-                  type="radio"
-                  name="completar-inmueble"
-                  data-testid={`completar-inmueble-${p.value}`}
-                  checked={form.propertyType === p.value}
-                  onChange={() => { update({ propertyType: p.value }); setPropertyError(undefined); }}
-                  className="size-5 radio-flt"
-                />
-                {p.label}
-              </label>
-            ))}
-          </div>
-          {propertyError ? <p data-testid="completar-inmueble-error" className="text-sm text-rojo">{propertyError}</p> : null}
-        </fieldset>
-      ) : null}
-
+  // 028.8: el selector va dentro de «¿Dónde es la visita?», debajo de Ciudad; la cantidad, justo debajo. El tipo de inmueble solo es obligatorio en reparación.
+  // «Del chat» marca lo que trajo el borrador y se quita si el cliente cambia el tipo. La cantidad sigue en memoria aunque se oculte.
+  const propertyFields: ReactNode = hasPropertySelector ? (
+    <>
+      <fieldset data-testid="completar-tipo-campo" className="flex min-w-0 flex-col gap-2">
+        <div className="flex items-center justify-between gap-2">
+          <legend className="float-left p-0 font-semibold text-azul-oscuro">¿Dónde está instalado?</legend>
+          {chatType && form.propertyType === chatType ? (
+            <span data-testid="completar-tipo-chat" className="rounded-full bg-azul-claro px-3 py-1 text-sm font-semibold text-azul">
+              Del chat
+            </span>
+          ) : null}
+        </div>
+        <div className="grid grid-cols-3 gap-3">
+          {PROPERTIES.map((p) => (
+            <label key={p.value} data-testid={`completar-tipo-${p.label}`} className={`flex min-h-[64px] min-w-0 cursor-pointer flex-col items-center justify-center gap-1 break-words rounded-lg border-2 px-2 text-center ${form.propertyType === p.value ? "border-azul bg-azul-claro" : "border-borde bg-white"}`}>
+              <input
+                type="radio"
+                name="completar-inmueble"
+                data-testid={`completar-inmueble-${p.value}`}
+                checked={form.propertyType === p.value}
+                onChange={() => { update({ propertyType: p.value }); setPropertyError(undefined); }}
+                className="size-5 radio-flt"
+              />
+              {p.label}
+            </label>
+          ))}
+        </div>
+        {propertyError ? <p data-testid="completar-inmueble-error" className="text-sm text-rojo">{propertyError}</p> : null}
+      </fieldset>
       {type === "Repair" && form.propertyType === "Building" ? (
         <ApartmentsField
           testId="completar-apartamentos"
@@ -428,6 +425,22 @@ export function CompleteDraft({ code, draft, onInvalid }: { code: string; draft:
           onChange={(apartmentCount) => { update({ apartmentCount }); setApartmentsError(undefined); }}
         />
       ) : null}
+    </>
+  ) : null;
+
+  // ----------------------------------------------------------------- paso 1
+  return (
+    <main className="mx-auto flex w-full max-w-xl flex-col gap-6 px-5 pb-28">
+      <Header step={1} onBack={toStep1} />
+      <div>
+        <h1 className="font-titulo text-3xl font-bold text-azul-oscuro">Completa tu orden</h1>
+        <p className="mt-2 text-gris">Ya armamos lo que pediste en el chat. Solo faltan tus datos.</p>
+      </div>
+
+      <DraftSummary draft={draft} />
+
+      <h2 className="font-titulo text-2xl font-bold text-azul-oscuro">Tus datos</h2>
+      <ContactFields prefix="completar" draft={form} update={update} errors={errors} setErrors={setErrors} />
 
       {isElectronics ? (
         <>
@@ -460,6 +473,7 @@ export function CompleteDraft({ code, draft, onInvalid }: { code: string; draft:
           purpose={type === "Installation" ? "Equipment" : undefined}
           initial={location}
           beforeContinue={checkStep1}
+          afterCity={propertyFields}
           onContinue={(loc) => {
             setLocation(loc);
             goToStep(2);

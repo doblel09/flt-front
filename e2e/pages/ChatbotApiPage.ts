@@ -53,8 +53,8 @@ export class ChatbotDraftsApiPage {
     return this.create(secret, "repair", conversation, { otherBrand: "Marca Ficticia", model: "KS-100", symptoms: ["NoRing"], ...extra });
   }
 
-  installation(secret: string, conversation: string, items: DraftItems, requestedDate?: string) {
-    return this.create(secret, "installation", conversation, { items, ...(requestedDate ? { requestedDate } : {}) });
+  installation(secret: string, conversation: string, items: DraftItems, requestedDate?: string, extra: Record<string, unknown> = {}) {
+    return this.create(secret, "installation", conversation, { items, ...(requestedDate ? { requestedDate } : {}), ...extra });
   }
 
   electronics(secret: string, conversation: string, pickupPointId: string, items: DraftItems, requestedDate?: string) {

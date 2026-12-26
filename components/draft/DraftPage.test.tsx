@@ -385,7 +385,7 @@ describe("DraftPage — instalación", () => {
     expect(screen.getByTestId("completar-resumen-instalacion")).toHaveTextContent("Incluida");
     expect(screen.getByTestId("completar-resumen-pago-inicial")).toHaveTextContent("Después de aprobar el proyecto acordamos contigo un pago inicial. El resto se paga contra entrega.");
     expect(screen.getByTestId("completar-resumen-dia")).toHaveTextContent("Jueves 24");
-    expect(screen.queryByTestId("completar-inmueble-House")).not.toBeInTheDocument();
+    expect(screen.getByTestId("completar-inmueble-House")).toBeInTheDocument();
   });
 
   it("quotes as equipment (no distance fee), asks the hours with the items, and sends the order without a property type", async () => {

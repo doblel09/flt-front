@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import type { ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
@@ -30,7 +31,9 @@ type Point = { latitude: number; longitude: number };
  * Dentro de la cobertura sigue al calendario. Más lejos ofrece WhatsApp aquí mismo. Si no se pudo medir o se alcanzó el límite
  * (TAR-06, TAR-09) también sigue: la pantalla siguiente lo explica y el técnico coordina con el cliente.
  */
-export function LocationStep({ onContinue, initial, purpose, embedded = false, beforeContinue }: {
+export function LocationStep({ onContinue, initial, purpose, embedded = false, beforeContinue, afterCity }: {
+  /** 028.8: campos propios de la pantalla que lo contiene (el tipo de inmueble del borrador), justo debajo de Ciudad. */
+  afterCity?: ReactNode;
   onContinue: (location: VisitLocation) => void;
   /** Lo que ya se llenó, al volver a este paso. */
   initial?: VisitLocation | null;
@@ -119,6 +122,7 @@ export function LocationStep({ onContinue, initial, purpose, embedded = false, b
       <div hidden={outOfZone} className="flex flex-col gap-5">
         <Field testId="ubicacion-direccion" label="Dirección" placeholder="Calle, número, edificio y apartamento" autoComplete="street-address" value={address} error={errors.address} onChange={(e) => { setAddress(e.target.value); setErrors((c) => ({ ...c, address: undefined })); }} />
         <Field testId="ubicacion-ciudad" label="Ciudad" placeholder="Escribe tu ciudad" autoComplete="address-level2" value={city} error={errors.city} onChange={(e) => { setCity(e.target.value); setErrors((c) => ({ ...c, city: undefined })); }} />
+        {afterCity}
         <div className="flex flex-col gap-1.5">
           <label htmlFor="ubicacion-referencias" className="font-semibold text-azul-oscuro">
             Referencias <span className="font-normal text-gris">(opcional)</span>

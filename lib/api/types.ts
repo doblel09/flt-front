@@ -682,6 +682,8 @@ export type PublicDraftDto = {
   repair: DraftRepairDto | null;
   lines: DraftLineDto[] | null;
   pickupPoint: DraftPickupPointDto | null;
+  /** 028.8: el tipo de inmueble que dijo el cliente en el chat (reparación e instalación); null si no lo dijo y en electrónicos. */
+  propertyType?: PropertyType | null;
 };
 
 /** POST /v1/drafts/{code}/complete: reparación e instalación llevan dirección y `holdId`; electrónicos, `date` y `start`. */
