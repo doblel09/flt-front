@@ -315,7 +315,7 @@ export function CompleteDraft({ code, draft, onInvalid }: { code: string; draft:
         ) : null}
         <div>
           <h1 className="font-titulo text-3xl font-bold text-azul-oscuro">Elige día y hora</h1>
-          <p className="mt-2 text-gris">Recoges en {point.name}, {point.address}.</p>
+          <p className="mt-2 break-words text-gris">Recoges en {point.name}, {point.address}.</p>
         </div>
         {soldOutCard}
         <PickupHoursPicker
@@ -392,7 +392,7 @@ export function CompleteDraft({ code, draft, onInvalid }: { code: string; draft:
           <legend className="mb-2 font-semibold text-azul-oscuro">¿Dónde está instalado?</legend>
           <div className="grid grid-cols-3 gap-3">
             {PROPERTIES.map((p) => (
-              <label key={p.value} className={`flex min-h-[64px] cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border-2 px-2 text-center ${form.propertyType === p.value ? "border-azul bg-azul-claro" : "border-borde bg-white"}`}>
+              <label key={p.value} className={`flex min-h-[64px] min-w-0 cursor-pointer flex-col items-center justify-center gap-1 break-words rounded-lg border-2 px-2 text-center ${form.propertyType === p.value ? "border-azul bg-azul-claro" : "border-borde bg-white"}`}>
                 <input
                   type="radio"
                   name="completar-inmueble"

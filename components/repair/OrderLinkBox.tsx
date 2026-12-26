@@ -14,7 +14,7 @@ export function formatPhone(phone: string): string {
 /** Cómo le avisamos al cliente: por correo si lo dejó; si no, por WhatsApp al número que escribió (REP-08). */
 export function ContactNote({ prefix, email, phone }: { prefix: string; email: string | null; phone: string }) {
   return (
-    <p data-testid={`${prefix}-listo-contacto`} className="text-gris">
+    <p data-testid={`${prefix}-listo-contacto`} className="break-words text-gris">
       {email ? (
         <>
           Te mandamos los detalles a <strong className="font-semibold text-azul-oscuro">{email}</strong>.

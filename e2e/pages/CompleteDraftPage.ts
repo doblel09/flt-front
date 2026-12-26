@@ -53,6 +53,7 @@ export class CompleteDraftPage {
   readonly doneTotal: Locator;
   readonly viewOrder: Locator;
   readonly linkUsed: Locator;
+  readonly orderLinkUrl: Locator;
   // Enlace sin validez
   readonly invalid: Locator;
   readonly newLink: Locator;
@@ -99,6 +100,7 @@ export class CompleteDraftPage {
     this.doneTotal = page.getByTestId("completar-listo-total");
     this.viewOrder = page.getByTestId("completar-ver-orden");
     this.linkUsed = page.getByTestId("completar-enlace-usado");
+    this.orderLinkUrl = page.getByTestId("completar-listo-enlace-url");
     this.invalid = page.getByTestId("completar-invalido");
     this.newLink = page.getByTestId("completar-nuevo-enlace");
     this.noWhatsApp = page.getByTestId("completar-sin-whatsapp");
@@ -200,5 +202,13 @@ export class CompleteDraftPage {
 
   async overflowsHorizontally() {
     return this.page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+  }
+
+  /** La pantalla actual cabe en el ancho del celular (360 px): sin barra de desplazamiento horizontal. Reintenta mientras el diseño se acomoda. */
+  async expectFitsViewport() {
+    await expect
+      .poll(() => this.page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth })))
+      .toEqual(expect.objectContaining({ client: 360 }));
+    await expect.poll(() => this.overflowsHorizontally()).toBe(false);
   }
 }

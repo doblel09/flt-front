@@ -12,7 +12,7 @@ function Row({ testId, label, children }: { testId: string; label: string; child
   return (
     <div data-testid={testId} className="border-t border-borde py-3 first:border-t-0 first:pt-0">
       <dt className="text-gris">{label}</dt>
-      <dd className="text-lg text-azul-oscuro">{children}</dd>
+      <dd className="break-words text-lg text-azul-oscuro">{children}</dd>
     </div>
   );
 }
@@ -67,9 +67,9 @@ export function DraftSummary({ draft }: { draft: PublicDraftDto }) {
                         </span>
                       </span>
                       {l.available && l.unitPrice !== null ? (
-                        <span className="font-semibold text-azul-oscuro">{pesos(l.unitPrice * l.quantity)}</span>
+                        <span className="shrink-0 font-semibold text-azul-oscuro">{pesos(l.unitPrice * l.quantity)}</span>
                       ) : (
-                        <span className="font-semibold text-rojo">Agotado</span>
+                        <span className="shrink-0 font-semibold text-rojo">Agotado</span>
                       )}
                     </li>
                   ))}
@@ -95,12 +95,13 @@ export function DraftSummary({ draft }: { draft: PublicDraftDto }) {
         ) : null}
 
         {draft.type === "Repair" ? <Row testId="completar-resumen-costo" label="Costo de la visita">Se calcula con tu dirección.</Row> : null}
-        {draft.type === "Installation" ? (
-          <p data-testid="completar-resumen-pago-inicial" className="border-t border-borde py-3 text-gris">
-            Después de aprobar el proyecto acordamos contigo un pago inicial. El resto se paga contra entrega.
-          </p>
-        ) : null}
       </dl>
+
+      {draft.type === "Installation" ? (
+        <p data-testid="completar-resumen-pago-inicial" className="border-t border-borde py-3 text-gris">
+          Después de aprobar el proyecto acordamos contigo un pago inicial. El resto se paga contra entrega.
+        </p>
+      ) : null}
 
       <p data-testid="completar-resumen-vence" className="border-t border-borde pt-3 text-gris">
         Este enlace es privado y vence en 24 horas.

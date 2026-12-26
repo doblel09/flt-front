@@ -221,7 +221,7 @@ export function AppointmentStep({
       </div>
 
       <div data-testid="cita-resumen-visita" role="status" className="flex items-center justify-between gap-3 rounded-lg border border-borde-campo bg-azul-claro px-3.5 py-3">
-        <div>
+        <div className="min-w-0 break-words">
           {city ? <p className="text-sm text-gris">Visita en {city}</p> : null}
           <p className="font-semibold text-verde">Estás a {quote.distanceKm.toFixed(1)} km · Llegamos a tu zona</p>
         </div>

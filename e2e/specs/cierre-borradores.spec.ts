@@ -51,8 +51,10 @@ async function fillRepair(draft: CompleteDraftPage, who: ReturnType<typeof custo
   await draft.property("House").check();
   await draft.fillAddress("Calle de Prueba 7, Los Mameyes", "Santo Domingo Este");
   await draft.moveMap("ArrowLeft", 1);
+  await draft.expectFitsViewport(); // paso 1 con todo lleno y el mapa
   await draft.continueToVisitStep();
   const hours = await draft.visitHourTimes();
+  await draft.expectFitsViewport(); // paso 2: calendario y horas de la reparación
   await draft.chooseVisitHour(hour === "first" ? hours[0] : hours[hours.length - 1]);
 }
 
@@ -199,7 +201,7 @@ test.describe("Borradores del chatbot (E2E: BOR-01 a BOR-06, BOR-09, BOR-11, BOR
     await expect(draft.symptoms).toContainText("No suena al tocar el timbre");
     await expect(draft.expiry).toHaveText("Este enlace es privado y vence en 24 horas.");
     await expect(draft.step).toHaveText("Paso 1 de 2");
-    expect(await draft.overflowsHorizontally()).toBe(false);
+    await draft.expectFitsViewport();
 
     // Sin datos no avanza.
     await draft.continueLocation.click();
@@ -208,7 +210,7 @@ test.describe("Borradores del chatbot (E2E: BOR-01 a BOR-06, BOR-09, BOR-11, BOR
 
     const who = customer("R");
     await fillRepair(draft, who, "first");
-    expect(await draft.overflowsHorizontally()).toBe(false);
+    await draft.expectFitsViewport();
 
     // Sin aceptar los términos no se envía; con ellos, la orden nace.
     await draft.sendVisit.click();
@@ -220,11 +222,12 @@ test.describe("Borradores del chatbot (E2E: BOR-01 a BOR-06, BOR-09, BOR-11, BOR
     await expect(draft.orderNumber).toHaveText(/^Orden \d{4}$/);
     shared.repairNumber = ((await draft.orderNumber.textContent()) ?? "").replace("Orden ", "");
     await expect(draft.linkUsed).toContainText("El enlace del chat ya no se puede usar.");
-    expect(await draft.overflowsHorizontally()).toBe(false);
+    await draft.expectFitsViewport();
 
     // Un enlace usado da el mismo aviso que uno que no existe, sin contenido (BOR-06).
     await draft.open(created.path);
     await draft.expectInvalid();
+    await draft.expectFitsViewport();
   });
 
   test("instalación: el enlace abre en el día que se eligió en el chat y el total es solo de los equipos (BOR-04, BOR-11)", async ({
@@ -238,20 +241,26 @@ test.describe("Borradores del chatbot (E2E: BOR-01 a BOR-06, BOR-09, BOR-11, BOR
     await expect(draft.summaryTotal).toContainText(pesosText(PRICE * 2));
     await expect(draft.chatDay).toContainText("Día elegido en el chat");
     await expect(draft.property("House")).toHaveCount(0); // la instalación no pregunta el inmueble
+    await draft.expectFitsViewport(); // paso 1: resumen con el nombre largo del equipo y el pago inicial
 
-    await draft.fillContact(customer("I"));
-    await draft.fillAddress("Calle de Prueba 8, Los Mameyes", "Santo Domingo Este");
+    // Correo muy largo y sin espacios: tampoco debe desbordar la pantalla de éxito.
+    await draft.fillContact({ ...customer("I"), email: `cliente.con.un.correo.muy.largo.para.probar.el.desborde.${suffix}@example.com` });
+    await draft.fillAddress("Calle de Prueba 8, Los Mameyes, Santo Domingo Este, residencial Ficticio, torre 3, apartamento 12-B", "Santo Domingo Este");
     await draft.moveMap("ArrowLeft", 1);
+    await draft.expectFitsViewport();
     await draft.continueToVisitStep();
 
     // El calendario abre en el día del chat y lo marca; la hora la elige el cliente.
     await expect(draft.visitChatDayLegend).toBeVisible();
     const hours = await draft.visitHourTimes();
+    await draft.expectFitsViewport(); // paso 2: calendario con el día del chat y las horas de la instalación
     await draft.chooseVisitHour(hours[hours.length - 1]);
     await draft.terms.check();
     await draft.sendVisit.click();
 
     await expect(draft.done).toBeVisible();
+    await expect(draft.orderLinkUrl).toContainText("/mi-orden/");
+    await draft.expectFitsViewport(); // éxito con el enlace de la orden y el correo largos
     shared.installationNumber = ((await draft.orderNumber.textContent()) ?? "").replace("Orden ", "");
     await expect(draft.doneTotal).toContainText(pesosText(PRICE * 2)); // el total sale del servidor, sin tarifa de distancia
     await expect(draft.doneTotal).toContainText("pago inicial");
@@ -265,9 +274,12 @@ test.describe("Borradores del chatbot (E2E: BOR-01 a BOR-06, BOR-09, BOR-11, BOR
     await expect(draft.summaryTotal).toContainText(pesosText(ELECTRONIC_PRICE));
     await expect(draft.pickupPoint).toContainText(POINT);
     await expect(draft.pickupPoint).toContainText(POINT_ADDRESS);
+    await draft.expectFitsViewport(); // paso 1 de electrónicos: resumen y punto de recogida
 
     await draft.fillContact(customer("E"));
     await draft.continueToPickupStep();
+    await expect(draft.pickupChatDayLegend).toBeVisible();
+    await draft.expectFitsViewport(); // paso 2 sin hora elegida
 
     // Sin hora no se envía; el día del chat sale marcado y la hora la elige el cliente.
     await draft.terms.check();
@@ -276,9 +288,11 @@ test.describe("Borradores del chatbot (E2E: BOR-01 a BOR-06, BOR-09, BOR-11, BOR
     await expect(draft.pickupChatDayLegend).toBeVisible();
     await draft.choosePickupHour("09:00");
     await expect(draft.pickupTotal).toContainText(pesosText(ELECTRONIC_PRICE));
+    await draft.expectFitsViewport(); // paso 2 con hora, total y términos
     await draft.sendPickup.click();
 
     await expect(draft.done).toBeVisible();
+    await draft.expectFitsViewport(); // éxito de la recogida
     shared.electronicsNumber = ((await draft.orderNumber.textContent()) ?? "").replace("Orden ", "");
     await expect(draft.doneTotal).toContainText(pesosText(ELECTRONIC_PRICE));
     await expect(draft.linkUsed).toBeVisible();
@@ -303,7 +317,7 @@ test.describe("Borradores del chatbot (E2E: BOR-01 a BOR-06, BOR-09, BOR-11, BOR
       expect(target.url).toBe("https://wa.me/18095550100");
       expect(target.text).toBe(WHATSAPP_MESSAGE);
       await expect(draft.home).toBeVisible();
-      expect(await draft.overflowsHorizontally()).toBe(false);
+      await draft.expectFitsViewport();
     }
 
     // El enlace verdadero sigue sirviendo (no se gastó ni se anuló nada).
