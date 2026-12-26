@@ -335,6 +335,16 @@ export type OrderType = "Repair" | "Equipment" | "Store";
 /** 028.5: «Chatbot» si la orden nació de un borrador del chatbot; «Web» si la creó el cliente en el sitio. */
 export type OrderChannel = "Web" | "Chatbot";
 
+/** 028.6 (AVI-08): estado del aviso de orden completada que ve el administrador. Sin dirección, secreto, error ni datos del cliente. Fechas en UTC. */
+export type OrderNoticeStatus = "Pending" | "Sent" | "Failed" | "NotConfigured";
+
+export type OrderNoticeDto = {
+  status: OrderNoticeStatus;
+  attempts: number;
+  lastAttemptAt: string | null;
+  sentAt: string | null;
+};
+
 export type OrderStatus = "Pending" | "Confirmed" | "EnRoute" | "Installed" | "Evaluated" | "Closed" | "Cancelled";
 
 export type OrderListItemDto = {

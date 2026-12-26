@@ -20,6 +20,7 @@ import { STATUS_LABEL as INVOICE_STATUS_LABEL } from "@/components/invoices/labe
 import { DeliverCard, PaymentProofCard } from "./ProofParts";
 import { StoreCancelCard, StorePickupCard } from "./StoreOrderParts";
 import { ChannelBadge } from "./ChannelBadge";
+import { OrderNoticeCard } from "./OrderNoticeCard";
 import { Card, Row } from "./parts";
 import { PROPERTY_LABEL, STATUS_STYLE, statusLabel, SYMPTOM_LABEL } from "./labels";
 
@@ -236,6 +237,7 @@ export function OrderDetail({ id }: { id: string }) {
           <p className="mt-2 text-sm text-gris">La preparó el chat y la completó el cliente en su enlace. Los datos los escribió él.</p>
         </section>
       ) : null}
+      {order.channel === "Chatbot" && isAdministrator ? <OrderNoticeCard orderId={order.id} /> : null}
       {canRegisterInitial && summary ? (
         <section data-testid="detalle-pago-inicial" className="flex flex-col rounded-xl border-2 border-azul bg-white p-5 lg:col-span-2">
           <h2 className="font-titulo text-lg font-semibold text-azul-oscuro">Registrar el pago inicial</h2>

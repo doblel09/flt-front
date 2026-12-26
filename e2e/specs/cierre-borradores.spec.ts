@@ -1,15 +1,7 @@
-import type { Browser } from "@playwright/test";
 import { expect, test } from "../fixtures";
-import { AvailabilityPage } from "../pages/AvailabilityPage";
-import { CatalogPanelPage } from "../pages/CatalogPanelPage";
-import { ChatbotKeySection } from "../pages/ChatbotKeySection";
 import type { CompleteDraftPage } from "../pages/CompleteDraftPage";
-import { LoginPage } from "../pages/LoginPage";
-import { PanelPage } from "../pages/PanelPage";
-import { SecondStepPage } from "../pages/SecondStepPage";
-import { SettingsPage } from "../pages/SettingsPage";
+import { attempt, closeIntercomDay, closeOrders, deactivateProduct, expectOk, revokeActiveApiKeys, withAdminApi } from "../support/cleanup";
 import { solidPng } from "../support/images";
-import { TotpCodes, credentialsOf } from "../support/users";
 
 // Borradores de orden del chatbot (028.5: BOR-01 a BOR-06, BOR-09, BOR-11, BOR-12). El modelo y n8n no se usan: el borrador lo crea
 // el spec con la API del chatbot (la clave se crea desde Ajustes, como en cierre-clave-chatbot) y un identificador de conversación opaco.
@@ -32,6 +24,7 @@ const WHATSAPP_MESSAGE = "Hola, mi enlace para completar la orden ya no funciona
 const PRICE = 6500;
 const ELECTRONIC_PRICE = 18000;
 const MINUTES = 60;
+const INTERCOM_DAY = 12;
 
 const pesosText = (amount: number) => `RD$${amount.toLocaleString("en-US")}`;
 const conversation = (name: string) => `e2e-${suffix}-${name}`;
@@ -58,83 +51,43 @@ async function fillRepair(draft: CompleteDraftPage, who: ReturnType<typeof custo
   await draft.chooseVisitHour(hour === "first" ? hours[0] : hours[hours.length - 1]);
 }
 
-const API_URL = process.env.E2E_API_URL ?? "http://localhost:5080";
 const REASON = "Limpieza de la prueba de borradores";
 
 /**
  * Limpieza que corre siempre (también si una prueba falla a la mitad): deja la base como la encontró para los cierre-* que siguen.
- * Es de mejor esfuerzo: cada paso es independiente y un error en uno no impide los demás. Entra como administrador en un contexto aparte
- * (el código del segundo paso se toma del intervalo siguiente, como en cualquier otro inicio de sesión del E2E).
+ * Es de mejor esfuerzo y va por la API con la sesión del administrador (sin pantallas, para que no se cuelgue): cada paso es independiente,
+ * tiene su tope de tiempo y un error en uno no impide los demás (queda registrado en la salida).
  *  - Anula los borradores abiertos y la clave del chatbot.
  *  - Rechaza (reparación e instalación) o cancela (recogida) las órdenes que creó; eso libera horas y devuelve la existencia.
  *  - Cierra el día de intercomunicación y las horas del punto de recogida, y desactiva sus productos.
  */
-async function cleanUp(browser: Browser, baseURL: string | undefined) {
-  const context = await browser.newContext({ baseURL });
-  try {
-    const page = await context.newPage();
-    await new LoginPage(page).open();
-    await new LoginPage(page).signIn(credentialsOf("administrator"));
-    await new SecondStepPage(page).enterCode(new TotpCodes().next("administrator"));
-    await new PanelPage(page).expectOpen();
+async function cleanUp() {
+  await withAdminApi(async (api) => {
+    await attempt("anular los borradores abiertos", async () => expectOk(await api.post("/v1/panel/drafts/revoke-open")));
 
-    const attempt = async (step: () => Promise<unknown>) => {
-      try {
-        await step();
-      } catch {
-        /* mejor esfuerzo: se sigue con lo demás */
-      }
-    };
-
-    await attempt(() => page.request.post(`${API_URL}/v1/panel/drafts/revoke-open`));
-
-    await attempt(async () => {
-      const response = await page.request.get(`${API_URL}/v1/panel/orders`);
-      const listed = (await response.json()) as { id: string; number: string; customer: string; type: string }[];
-      const numbers = [shared.webNumber, shared.repairNumber, shared.installationNumber, shared.electronicsNumber, shared.doubleNumber].filter(Boolean);
-      const mine = listed.filter((o) => numbers.includes(o.number) || /^Cliente [A-Z] de Borrador$/.test(o.customer) || o.customer === `Doble envío ${suffix}`);
-      for (const order of mine)
-        await attempt(() =>
-          page.request.post(`${API_URL}/v1/panel/orders/${order.id}/${order.type === "Store" ? "cancel" : "appointment/reject"}`, { data: { reason: REASON } }),
-        );
-    });
+    const numbers = [shared.webNumber, shared.repairNumber, shared.installationNumber, shared.electronicsNumber, shared.doubleNumber].filter(Boolean);
+    await attempt("cerrar las órdenes", () =>
+      closeOrders(api, (o) => numbers.includes(o.number) || /^Cliente [A-Z] de Borrador$/.test(o.customer) || o.customer === `Doble envío ${suffix}`, REASON),
+    );
 
     if (shared.pointId && shared.pickupDate)
-      await attempt(() => page.request.put(`${API_URL}/v1/panel/pickup-points/${shared.pointId}/availability`, { data: { date: shared.pickupDate, blocks: [] } }));
+      await attempt("cerrar las horas del punto de recogida", async () =>
+        expectOk(await api.put(`/v1/panel/pickup-points/${shared.pointId}/availability`, { data: { date: shared.pickupDate, blocks: [] } })),
+      );
 
-    await attempt(async () => {
-      const availability = new AvailabilityPage(page);
-      await availability.open();
-      await availability.chooseDay(12);
-      await availability.closeChosenDays();
-    });
+    await attempt("cerrar el día de intercomunicación", () => closeIntercomDay(api, INTERCOM_DAY));
+    await attempt("anular la clave del chatbot", () => revokeActiveApiKeys(api));
 
-    await attempt(async () => {
-      await new SettingsPage(page).open();
-      await new ChatbotKeySection(page).revokeAllActive();
-    });
-
-    for (const [area, name] of [["intercom", EQUIPMENT], ["electronics", ELECTRONIC]] as const)
-      await attempt(async () => {
-        const catalog = new CatalogPanelPage(page);
-        await (area === "intercom" ? catalog.open() : catalog.openElectronics());
-        const status = catalog.status(name);
-        await status.waitFor({ timeout: 10_000 });
-        if (((await status.textContent()) ?? "").trim() === "Activo") {
-          await catalog.toggle(name).click();
-          await expect(status).toHaveText("Inactivo");
-        }
-      });
-  } finally {
-    await context.close();
-  }
+    for (const id of [shared.equipmentId, shared.electronicId].filter(Boolean))
+      await attempt("desactivar un producto", () => deactivateProduct(api, id));
+  });
 }
 
 test.describe("Borradores del chatbot (E2E: BOR-01 a BOR-06, BOR-09, BOR-11, BOR-12)", () => {
   // Corre pase lo que pase en las pruebas de arriba (si una falla, las demás se saltan, pero esto no).
-  test.afterAll(async ({ browser }) => {
-    test.setTimeout(180_000);
-    await cleanUp(browser, test.info().project.use.baseURL);
+  test.afterAll(async () => {
+    test.setTimeout(90_000);
+    await cleanUp();
   });
 
   test("preparación: el administrador crea la clave del chatbot, un equipo, horas de intercomunicación y un punto de recogida", async ({
@@ -159,12 +112,7 @@ test.describe("Borradores del chatbot (E2E: BOR-01 a BOR-06, BOR-09, BOR-11, BOR
     shared.equipmentId = await productsApi.idOf("Intercom", EQUIPMENT);
 
     // Horas de intercomunicación en un día lejano (el 12.º); se cierran en la última prueba.
-    await availabilityPage.open();
-    await availabilityPage.chooseDay(12);
-    shared.intercomDate = await availabilityPage.dateOfDay(12);
-    await availabilityPage.setSingleBlock("08:00", "17:00");
-    await availabilityPage.apply.click();
-    await expect(availabilityPage.notice).toContainText("Horas guardadas");
+    shared.intercomDate = await availabilityPage.publishDay(INTERCOM_DAY, "08:00", "17:00");
 
     const point = await storeSetup.createPointWithHours(POINT, POINT_ADDRESS, 3, 3, "08:00", "12:00");
     shared.pointId = point.id;

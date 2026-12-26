@@ -2,13 +2,15 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api/client";
+import { SessionContext } from "@/lib/auth/SessionProvider";
+import type { Role } from "@/lib/api/types";
 import type { OrderDetailDto } from "@/lib/api/types";
 import { OrderDetail } from "./OrderDetail";
 
 const api = vi.hoisted(() => ({
   getOrder: vi.fn(), approveAppointment: vi.fn(), rejectAppointment: vi.fn(), proposeAppointment: vi.fn(), addOrderNote: vi.fn(),
   evaluateOrder: vi.fn(), registerPayment: vi.fn(), closeOrder: vi.fn(), findSlots: vi.fn(), registerInitialPayment: vi.fn(), changeOrderStatus: vi.fn(),
-  getPickupPoints: vi.fn(), getPickupHours: vi.fn(), changeStorePickup: vi.fn(), cancelStoreOrder: vi.fn(), getProofFile: vi.fn(), verifyProof: vi.fn(), deliverOrder: vi.fn(),
+  getPickupPoints: vi.fn(), getPickupHours: vi.fn(), changeStorePickup: vi.fn(), cancelStoreOrder: vi.fn(), getProofFile: vi.fn(), verifyProof: vi.fn(), deliverOrder: vi.fn(), getOrderNotice: vi.fn(),
 }));
 vi.mock("@/lib/api/client", async (original) => ({ ...(await original<typeof import("@/lib/api/client")>()), ...api }));
 
@@ -770,5 +772,75 @@ describe("OrderDetail — proof and delivery (026)", () => {
 
     expect(await screen.findByTestId("detalle-comprobante-aprobar")).toBeInTheDocument();
     expect(screen.queryByTestId("detalle-entregar")).not.toBeInTheDocument();
+  });
+});
+
+describe("OrderDetail: aviso por WhatsApp (028.6, AVI-08)", () => {
+  const renderAs = (role: Role, order: OrderDetailDto) => {
+    api.getOrder.mockResolvedValue(order);
+    const user = { id: "u1", name: "Equipo", email: "equipo@example.com", role, isActive: true };
+    return render(
+      <SessionContext.Provider value={{ status: "authenticated", user, signOut: async () => {}, retry: () => {} }}>
+        <OrderDetail id="o1" />
+      </SessionContext.Provider>,
+    );
+  };
+
+  beforeEach(() => {
+    api.getOrderNotice.mockResolvedValue({ status: "Sent", attempts: 1, lastAttemptAt: "2026-12-26T14:42:00Z", sentAt: "2026-12-26T14:42:00Z" });
+  });
+
+  it("the administrator sees the notice card under the origin card of a chatbot order", async () => {
+    renderAs("Administrator", detail({ channel: "Chatbot" }));
+
+    expect(await screen.findByTestId("aviso-estado")).toHaveTextContent("Enviado");
+    expect(api.getOrderNotice).toHaveBeenCalledWith("o1");
+    const origin = screen.getByTestId("detalle-origen");
+    const card = screen.getByTestId("aviso-tarjeta");
+    expect(origin.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it.each(["Technician", "Salesperson"] as const)("the %s neither sees the card nor asks for the notice", async (role) => {
+    renderAs(role, detail({ channel: "Chatbot" }));
+
+    expect(await screen.findByTestId("detalle-origen")).toBeInTheDocument();
+    expect(screen.queryByTestId("aviso-tarjeta")).not.toBeInTheDocument();
+    expect(api.getOrderNotice).not.toHaveBeenCalled();
+  });
+
+  it("a web order shows no card and the notice is not asked, not even for the administrator", async () => {
+    renderAs("Administrator", detail({ channel: "Web" }));
+
+    expect(await screen.findByTestId("orden-canal")).toHaveTextContent("Web");
+    expect(screen.queryByTestId("aviso-tarjeta")).not.toBeInTheDocument();
+    expect(api.getOrderNotice).not.toHaveBeenCalled();
+  });
+
+  it("an order without channel in the answer is taken as web: no card, no request", async () => {
+    renderAs("Administrator", detail());
+
+    expect(await screen.findByTestId("orden-canal")).toHaveTextContent("Web");
+    expect(api.getOrderNotice).not.toHaveBeenCalled();
+  });
+
+  it("a chatbot order without notice (404) shows the detail with no card and no error", async () => {
+    api.getOrderNotice.mockRejectedValue(new ApiError("AVISO_NO_ENCONTRADO", "No hay aviso."));
+    renderAs("Administrator", detail({ channel: "Chatbot" }));
+
+    expect(await screen.findByTestId("detalle-origen")).toBeInTheDocument();
+    await waitFor(() => expect(api.getOrderNotice).toHaveBeenCalled());
+    await waitFor(() => expect(screen.queryByTestId("aviso-cargando")).not.toBeInTheDocument());
+    expect(screen.queryByTestId("aviso-tarjeta")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("aviso-error")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("detalle-error")).not.toBeInTheDocument();
+  });
+
+  it("a failure loading the notice does not break the order: the detail stays and the card offers «Reintentar»", async () => {
+    api.getOrderNotice.mockRejectedValue(new ApiError("ERROR_DESCONOCIDO", "Falló."));
+    renderAs("Administrator", detail({ channel: "Chatbot" }));
+
+    expect(await screen.findByTestId("aviso-error")).toHaveTextContent("No se pudo cargar el estado del aviso.");
+    expect(screen.getByTestId("detalle-numero")).toHaveTextContent("Orden 0001");
+    expect(screen.queryByTestId("detalle-error")).not.toBeInTheDocument();
   });
 });

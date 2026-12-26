@@ -11,6 +11,7 @@ import type {
   TrackingDto,
   ProofFileDto,
   OrderDetailDto,
+  OrderNoticeDto,
   OrderListItemDto,
   PaymentMethod,
   PublicBrandDto,
@@ -348,6 +349,9 @@ export async function uploadProof(code: string, file: File): Promise<TrackingDto
 export const getOrders = (status?: string) => request<OrderListItemDto[]>(`/v1/panel/orders${status ? `?status=${status}` : ""}`);
 
 export const getOrder = (id: string) => request<OrderDetailDto>(`/v1/panel/orders/${id}`);
+
+/** 028.6 (AVI-08), solo administrador: el estado del aviso de la orden. 404 AVISO_NO_ENCONTRADO si la orden no tiene aviso. */
+export const getOrderNotice = (id: string) => request<OrderNoticeDto>(`/v1/panel/orders/${id}/notice`);
 
 const orderAction = (id: string, path: string, body: object = {}) => request<OrderDetailDto>(`/v1/panel/orders/${id}/${path}`, { method: "POST", body });
 

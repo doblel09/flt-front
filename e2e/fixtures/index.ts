@@ -22,6 +22,8 @@ import { LoginPage } from "../pages/LoginPage";
 import { MailboxPage } from "../pages/MailboxPage";
 import { MobileReviewPage } from "../pages/MobileReviewPage";
 import { OrdersApiPage } from "../pages/OrdersApiPage";
+import { NoticeReceiverApiPage } from "../pages/NoticeReceiverApiPage";
+import { OrderNoticeCardPage } from "../pages/OrderNoticeCardPage";
 import { OrdersPanelPage } from "../pages/OrdersPanelPage";
 import { OrderTrackingPage } from "../pages/OrderTrackingPage";
 import { BusinessApiPage } from "../pages/BusinessApiPage";
@@ -62,6 +64,8 @@ type Fixtures = {
   appointmentPage: AppointmentPage;
   orderTrackingPage: OrderTrackingPage;
   ordersPanelPage: OrdersPanelPage;
+  noticeCard: OrderNoticeCardPage;
+  noticeReceiver: NoticeReceiverApiPage;
   invoicesPage: InvoicesPage;
   customerDataErasurePage: CustomerDataErasurePage;
   ordersApi: OrdersApiPage;
@@ -109,6 +113,12 @@ export const test = base.extend<Fixtures>({
   appointmentPage: async ({ page }, use) => use(new AppointmentPage(page)),
   orderTrackingPage: async ({ page }, use) => use(new OrderTrackingPage(page)),
   ordersPanelPage: async ({ page }, use) => use(new OrdersPanelPage(page)),
+  noticeCard: async ({ page }, use) => use(new OrderNoticeCardPage(page)),
+  noticeReceiver: async ({ playwright }, use) => {
+    const request = await playwright.request.newContext();
+    await use(new NoticeReceiverApiPage(request));
+    await request.dispose();
+  },
   invoicesPage: async ({ page }, use) => use(new InvoicesPage(page)),
   customerDataErasurePage: async ({ page }, use) => use(new CustomerDataErasurePage(page)),
   productsApi: async ({ page }, use) => use(new ProductsApiPage(page)),

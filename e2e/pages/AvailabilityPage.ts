@@ -144,6 +144,22 @@ export class AvailabilityPage {
     await this.block(0).to.fill(to);
   }
 
+  /**
+   * Publica un solo bloque de horas en el día número `index` y devuelve su fecha («2026-12-23»). Si el día ya tenía horas
+   * (otro cierre-* lo dejó abierto), confirma el reemplazo: la preparación no depende de cómo lo encontró.
+   */
+  async publishDay(index: number, from: string, to: string): Promise<string> {
+    await this.open();
+    await this.chooseDay(index);
+    const date = await this.dateOfDay(index);
+    await this.setSingleBlock(from, to);
+    await this.apply.click();
+    await expect(this.notice.or(this.confirmation)).toBeVisible();
+    if (await this.confirmation.isVisible()) await this.replace.click();
+    await expect(this.notice).toContainText("Horas guardadas");
+    return date;
+  }
+
   async overflowsHorizontally() {
     return this.page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
   }
