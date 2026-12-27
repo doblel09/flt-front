@@ -49,7 +49,7 @@ services:
   # Receptor simulado del aviso de orden completada (028.6): hace de n8n, verifica la firma y expone lo recibido en GET /received (solo E2E).
   # El secreto es de prueba y ficticio: no protege nada.
   notice-receiver:
-    image: node:24-alpine
+    image: node:26-alpine
     working_dir: /app
     command: ["node", "server.mjs"]
     environment:
