@@ -13,7 +13,7 @@ test.describe("Gestión de citas y cierre de la visita (E2E-07, E2E-08, E2E-09, 
   test("el administrador publica horas para hoy y los días siguientes", async ({ signInAs, availabilityPage }) => {
     await signInAs("administrator");
     await availabilityPage.open();
-    for (const [index, from, to] of [[0, "06:00", "23:00"], [1, "08:00", "17:00"], [2, "08:00", "17:00"], [9, "08:00", "17:00"]] as const) {
+    for (const [index, from, to] of [[0, "06:00", "23:00"], [1, "00:00", "17:00"], [2, "08:00", "17:00"], [9, "08:00", "17:00"]] as const) {
       await availabilityPage.chooseDay(index);
       await availabilityPage.setSingleBlock(from, to);
       await availabilityPage.apply.click();
@@ -99,10 +99,17 @@ test.describe("Gestión de citas y cierre de la visita (E2E-07, E2E-08, E2E-09, 
   test("con menos de 6 horas no se cancela y se pide escribir; rechazar pide un motivo (E2E-09, CIT-07, CIT-09)", async ({
     signInAs, ordersApi, ordersPanelPage: panel, orderTrackingPage: tracking, mailbox,
   }) => {
-    const today = todayInSantoDomingo();
-    const hours = await ordersApi.freeHours(today);
-    expect(hours.length, "hace falta una hora libre hoy (la prueba no sirve pasadas las 10:00 p. m.)").toBeGreaterThan(0);
-    const order = await ordersApi.create(today, hours[0], "pronto@correo.com");
+    // La hora libre más próxima: la de hoy y, si hoy ya no quedan horas (de noche), la primera de mañana, que se publica desde las 00:00.
+    let date = todayInSantoDomingo();
+    let hours = await ordersApi.freeHours(date);
+    if (hours.length === 0) {
+      date = new Date(Date.now() - 4 * 60 * 60 * 1000 + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+      hours = await ordersApi.freeHours(date);
+    }
+    expect(hours.length, "hace falta una hora libre hoy o mañana").toBeGreaterThan(0);
+    const untilVisit = new Date(`${date}T${hours[0]}:00-04:00`).getTime() - Date.now();
+    expect(untilVisit, "la cita debe quedar a menos de 6 horas").toBeLessThan(6 * 60 * 60 * 1000);
+    const order = await ordersApi.create(date, hours[0], "pronto@correo.com");
 
     await tracking.open(`/mi-orden/${order.trackingCode}`);
     await expect(tracking.title).toHaveText("Tu cita está pendiente");
@@ -126,7 +133,7 @@ test.describe("Gestión de citas y cierre de la visita (E2E-07, E2E-08, E2E-09, 
     expect(await mailbox.waitForEmail("pronto@correo.com", "No podemos atender tu cita")).toContain("Motivo: Hoy no hay técnico disponible.");
 
     // La hora quedó libre otra vez.
-    expect(await ordersApi.freeHours(today)).toContain(hours[0]);
+    expect(await ordersApi.freeHours(date)).toContain(hours[0]);
   });
 
   test("evaluar la visita y cerrar la orden solo con el pago registrado (REP-04, REP-05)", async ({

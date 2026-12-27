@@ -259,6 +259,11 @@ export class OrdersPanelPage {
     return this.page.getByRole("list", { name: "Órdenes" });
   }
 
+  /** Las filas de la lista (tarjetas o tabla). */
+  rows(): Locator {
+    return this.page.locator("[data-testid^='ordenes-fila-']");
+  }
+
   /** Lo que muestra cada orden de la lista (número, tipo y estado), en el orden en que salen; igual en tarjetas y en tabla. */
   async listedOrders() {
     const rows = this.page.locator("[data-testid^='ordenes-fila-']");

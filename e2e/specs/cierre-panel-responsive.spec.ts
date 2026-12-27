@@ -129,10 +129,12 @@ test.describe("RSP-03: las listas se adaptan", () => {
     await panelPage.resize(TABLET.width, TABLET.height);
     await expect(orders.table()).toBeVisible();
     await expect(orders.cards()).toHaveCount(0);
+    await expect(orders.rows()).toHaveCount(asCards.length);
     expect(await orders.listedOrders()).toEqual(asCards);
 
     await panelPage.resize(DESKTOP.width, DESKTOP.height);
     await expect(orders.table()).toBeVisible();
+    await expect(orders.rows()).toHaveCount(asCards.length);
     expect(await orders.listedOrders()).toEqual(asCards);
   });
 });
@@ -146,9 +148,11 @@ test.describe("RSP-06: la agenda se adapta", () => {
 
     await expect(agenda.dayCurrent).toBeVisible();
     const today = await agenda.dayCurrent.textContent();
-    await agenda.dayNext.click();
+    // En el último día de la semana mostrada «Día siguiente» está deshabilitado: se va hacia atrás y se vuelve.
+    const [forward, backward] = (await agenda.dayNext.isEnabled()) ? [agenda.dayNext, agenda.dayPrevious] : [agenda.dayPrevious, agenda.dayNext];
+    await forward.click();
     await expect(agenda.dayCurrent).not.toHaveText(today!);
-    await agenda.dayPrevious.click();
+    await backward.click();
     await expect(agenda.dayCurrent).toHaveText(today!);
     expect(await agenda.overflowsHorizontally()).toBe(false);
 
