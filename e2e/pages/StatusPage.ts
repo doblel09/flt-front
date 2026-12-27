@@ -23,12 +23,12 @@ export class StatusPage {
   /** Simula que la API responde 503 en las siguientes `times` consultas. */
   async simulateDatabaseDown(times = 1) {
     let remaining = times;
-    await this.page.route("**/v1/salud", async (route) => {
+    await this.page.route("**/v1/health", async (route) => {
       if (remaining-- > 0) {
         await route.fulfill({
           status: 503,
           contentType: "application/json",
-          headers: { "Access-Control-Allow-Origin": "*" },
+          headers: { "Access-Control-Allow-Origin": "http://localhost:3000", "Access-Control-Allow-Credentials": "true" },
           body: JSON.stringify({ code: "BASE_DATOS_NO_DISPONIBLE", message: "El servicio no está disponible por ahora. Intenta de nuevo en unos minutos." }),
         });
       } else {

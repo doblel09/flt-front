@@ -16,10 +16,61 @@ services:
       timeout: 3s
       retries: 10
 
+  # Buzón de pruebas: la API le manda los correos y el E2E los lee por su API HTTP (puerto 8025).
+  mailpit:
+    image: axllent/mailpit:v1.35
+    ports: ["127.0.0.1:8025:8025"]
+
+  # Almacenamiento de archivos (011). Las llaves son solo de este entorno de pruebas; no protegen nada.
+  garage:
+    image: dxflrs/garage:v2.6.0
+    environment:
+      GARAGE_RPC_SECRET: "1111111111111111111111111111111111111111111111111111111111111111"
+      GARAGE_ADMIN_TOKEN: e2e-admin-token
+    volumes:
+      - ./garage/garage.toml:/etc/garage.toml:ro
+    ports: ["127.0.0.1:3900:3900"]
+
+  # Prepara Garage una vez (nodo, llave y bucket) y termina. La API espera a que acabe.
+  garage-init:
+    image: curlimages/curl:8.11.1
+    depends_on: [garage]
+    entrypoint: ["/bin/sh", "/init.sh"]
+    environment:
+      GARAGE_ADMIN_URL: http://garage:3903
+      GARAGE_ADMIN_TOKEN: e2e-admin-token
+      STORAGE_ACCESS_KEY: GK0123456789abcdef01234567
+      STORAGE_SECRET_KEY: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+      STORAGE_BUCKET: flt-files
+    volumes:
+      - ./garage/init.sh:/init.sh:ro
+    restart: "no"
+
+  # Receptor simulado del aviso de orden completada (028.6): hace de n8n, verifica la firma y expone lo recibido en GET /received (solo E2E).
+  # El secreto es de prueba y ficticio: no protege nada.
+  notice-receiver:
+    image: node:24-alpine
+    working_dir: /app
+    command: ["node", "server.mjs"]
+    environment:
+      PORT: "8090"
+      NOTICE_SIGNING_SECRET: e2e-notice-signing-secret-not-real
+    volumes:
+      - ./notice-receiver/server.mjs:/app/server.mjs:ro
+    ports: ["127.0.0.1:8090:8090"]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8090/health"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
   api:
     image: ${API_IMAGE:?Define API_IMAGE en .env}
     depends_on:
       postgres: { condition: service_healthy }
+      mailpit: { condition: service_started }
+      garage-init: { condition: service_completed_successfully }
+      notice-receiver: { condition: service_healthy }
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ConnectionStrings__Flt: Host=postgres;Port=5432;Database=flt;Username=flt;Password=${POSTGRES_PASSWORD}
@@ -29,6 +80,40 @@ services:
       InitialUsers__Technician__Email: ${INITIAL_TECHNICIAN_EMAIL:?Define INITIAL_TECHNICIAN_EMAIL en .env}
       InitialUsers__Salesperson__Email: ${INITIAL_SALESPERSON_EMAIL:?Define INITIAL_SALESPERSON_EMAIL en .env}
       InitialUsers__DefaultPassword: ${INITIAL_DEFAULT_PASSWORD:?Define INITIAL_DEFAULT_PASSWORD en .env}
+      Auth__SigningKey: ${JWT_SIGNING_KEY:?Define JWT_SIGNING_KEY en .env}
+      # Cambio de contraseña (005): el enlace del correo apunta a esta web, y el correo sale al buzón de pruebas.
+      Web__BaseUrl: http://localhost:3000
+      # Sin cuenta de Google: distancia en línea recta, solo para el E2E.
+      Travel__Provider: StraightLine
+      # TAR-09: todo el recorrido sale de una sola IP y de pocas sesiones: se suben los límites de cálculo para que las pruebas no se bloqueen.
+      Travel__Limits__PerSession: "100000"
+      Travel__Limits__PerIp: "100000"
+      Storage__Endpoint: http://garage:3900
+      Storage__PublicUrl: http://localhost:3900
+      Storage__Bucket: flt-files
+      Storage__AccessKey: GK0123456789abcdef01234567
+      Storage__SecretKey: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+      Storage__UrlTtlSeconds: "10" # para ver vencer un enlace sin esperar minutos
+      Emails__Smtp__Host: mailpit
+      Emails__Smtp__Port: "1025"
+      Emails__Dispatch__IntervalSeconds: "1" # para no esperar 10 s por cada correo
+      # Todo el recorrido sale de una sola dirección: se suben los límites para que las pruebas no se bloqueen entre sí (006).
+      RateLimits__Panel__PermitLimit: "100000"
+      RateLimits__Public__PermitLimit: "100000"
+      RateLimits__Orders__PermitLimit: "100000"
+      RateLimits__AuthAttempts__PermitLimit: "100000"
+      RateLimits__PasswordLink__PermitLimit: "100000"
+      # 028.9: 10 subidas de fotos por hora y visitante; el E2E sube muchas desde una sola dirección. El tope de 12 fotos sin usar sí rige (cierre-topes-fotos).
+      RateLimits__Uploads__PermitLimit: "100000"
+      # 028.95: 20 creaciones de apartado por hora y dirección; el E2E aparta decenas de horas desde una sola dirección. El tope de 6 apartados
+      # vigentes por área y dirección NO se sube: los specs existentes consumen o sueltan sus apartados, y cierre-apartados-direccion lo ejerce.
+      RateLimits__Holds__PermitLimit: "100000"
+      # Un código de un solo uso no se reutiliza y el E2E no espera 30 s entre inicios de sesión: ventana ancha solo aquí.
+      Auth__TotpWindowSteps: "120"
+      # Aviso de orden completada (028.6): al receptor simulado de este compose (nombre sin punto, por eso http es válido), con un secreto de prueba.
+      Notices__WebhookUrl: http://notice-receiver:8090/hook
+      Notices__SigningSecret: e2e-notice-signing-secret-not-real
+      Notices__PollSeconds: "1" # para no esperar 15 s por cada aviso
     ports: ["5080:8080"]
 
   web:

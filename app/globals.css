@@ -7,6 +7,7 @@
   --color-fondo: #f5f7fb;
   --color-gris: #55617a;
   --color-borde: #d5dceb;
+  --color-borde-campo: #7c88a1;
   --color-verde: #1e7b4f;
   --color-ocre: #9a5b00;
   --color-rojo: #b3261e;
@@ -18,4 +19,30 @@ body {
   background: var(--color-fondo);
   color: var(--color-azul-oscuro);
   font-family: var(--font-sans);
+}
+
+/* Botón de opción propio: el nativo no siempre muestra el relleno al marcarse (visto en el teléfono). */
+@utility radio-flt {
+  appearance: none;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  border: 2px solid #7c88a1;
+  background: #fff;
+  &:checked {
+    border-color: var(--color-azul);
+    background: radial-gradient(circle, var(--color-azul) 0 45%, #fff 50%);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--color-azul);
+    outline-offset: 2px;
+  }
+}
+
+/* Mapa de ubicación de los puntos de recogida (TIE-08): botones de zoom de 44 px para el dedo. */
+.flt-zoom-44 .leaflet-bar a.leaflet-control-zoom-in,
+.flt-zoom-44 .leaflet-bar a.leaflet-control-zoom-out {
+  width: 44px;
+  height: 44px;
+  line-height: 44px;
+  font-size: 22px;
 }
