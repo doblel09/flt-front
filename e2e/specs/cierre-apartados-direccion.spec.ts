@@ -4,7 +4,7 @@ import { attempt } from "../support/cleanup";
 // Tope de apartados por dirección (028.95: APD-01, APD-03). Todo el E2E sale de una sola dirección.
 //
 // Cada apartado se pide sin cookie (un contexto de petición nuevo por llamada): el tope por visitante (2) no aplica y lo único que
-// cuenta es la dirección. A la 7.ª hora del mismo área la API responde 429 APARTADOS_MAXIMOS; soltar una permite apartar de nuevo.
+// cuenta es la dirección. A la 7.ª hora del mismo área la API responde 429 APARTADOS_DIRECCION_MAXIMOS; soltar una permite apartar de nuevo.
 // Un apartado vencido no suma, pero vencer toma 10 minutos: eso (y que otra dirección no se afecte, que pide una red de confianza
 // que este compose no configura) lo cubren las pruebas de integración del backend (HoldAddressLimitTests).
 //
@@ -14,7 +14,7 @@ import { attempt } from "../support/cleanup";
 const DAY = 6;
 const NEXT_DAY = 7;
 const MAX = 6;
-const MESSAGE = "Ya tienes 2 horas apartadas. Termina tu solicitud con una de ellas o espera a que se libere una.";
+const MESSAGE = "Hay demasiadas horas apartadas desde tu conexión. Termina tu solicitud o intenta más tarde.";
 
 test.describe("Tope de apartados por dirección (APD-01)", () => {
   test("una dirección sin cookie no pasa de 6 apartados en un área, y soltar uno la deja apartar otra vez", async ({ signInAs, visitorLimits: limits }) => {
@@ -49,7 +49,7 @@ test.describe("Tope de apartados por dirección (APD-01)", () => {
       const slot7 = await nextFree();
       const seventh = await limits.holdWithoutCookie(slot7.date, slot7.start);
       expect(seventh.status, `7.º apartado: ${seventh.code} ${seventh.message}`).toBe(429);
-      expect(seventh.code).toBe("APARTADOS_MAXIMOS");
+      expect(seventh.code).toBe("APARTADOS_DIRECCION_MAXIMOS");
       expect(seventh.message).toBe(MESSAGE);
 
       // Soltar uno deja espacio: se puede apartar otra hora; y vuelve a topar.
@@ -63,7 +63,7 @@ test.describe("Tope de apartados por dirección (APD-01)", () => {
       const slotBlocked = await nextFree();
       const blocked = await limits.holdWithoutCookie(slotBlocked.date, slotBlocked.start);
       expect(blocked.status).toBe(429);
-      expect(blocked.code).toBe("APARTADOS_MAXIMOS");
+      expect(blocked.code).toBe("APARTADOS_DIRECCION_MAXIMOS");
     } finally {
       for (const step of cleanup.reverse()) await attempt("limpieza de cierre-apartados-direccion", step);
     }
