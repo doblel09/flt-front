@@ -14,8 +14,8 @@ jobs:
     name: Lint, tipos, componentes y build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
@@ -36,8 +36,8 @@ jobs:
       # Repositorio de la API publicado por flt-back (ver su workflow "imagen").
       API_IMAGE: ghcr.io/${{ github.repository_owner }}/flt-back:latest
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
@@ -73,7 +73,7 @@ jobs:
       - name: Registros si falla
         if: failure()
         run: docker compose --env-file .env -f e2e/docker-compose.yml logs --no-color
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: playwright-report
