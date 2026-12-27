@@ -39,11 +39,15 @@ import { SettingsPage } from "../pages/SettingsPage";
 import { StoreCheckoutPage } from "../pages/StoreCheckoutPage";
 import { StoreSetupApiPage } from "../pages/StoreSetupApiPage";
 import { StatusPage } from "../pages/StatusPage";
+import { SecurityHeadersPage } from "../pages/SecurityHeadersPage";
+import { VisitorLimitsPage } from "../pages/VisitorLimitsPage";
 import { TotpCodes, credentialsOf } from "../support/users";
 import type { Credentials, RoleKey } from "../support/users";
 
 type Fixtures = {
   statusPage: StatusPage;
+  securityHeaders: SecurityHeadersPage;
+  visitorLimits: VisitorLimitsPage;
   catalog: CatalogPage;
   catalogPanel: CatalogPanelPage;
   electronicsShop: ElectronicsShopPage;
@@ -93,6 +97,8 @@ type Fixtures = {
 
 export const test = base.extend<Fixtures>({
   statusPage: async ({ page }, use) => use(new StatusPage(page)),
+  securityHeaders: async ({ page }, use) => use(new SecurityHeadersPage(page)),
+  visitorLimits: async ({ page }, use) => use(new VisitorLimitsPage(page)),
   catalog: async ({ page }, use) => use(new CatalogPage(page)),
   catalogPanel: async ({ page }, use) => use(new CatalogPanelPage(page)),
   electronicsShop: async ({ page }, use) => use(new ElectronicsShopPage(page)),

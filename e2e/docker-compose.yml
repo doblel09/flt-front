@@ -103,6 +103,8 @@ services:
       RateLimits__Orders__PermitLimit: "100000"
       RateLimits__AuthAttempts__PermitLimit: "100000"
       RateLimits__PasswordLink__PermitLimit: "100000"
+      # 028.9: 10 subidas de fotos por hora y visitante; el E2E sube muchas desde una sola dirección. El tope de 12 fotos sin usar sí rige (cierre-topes-fotos).
+      RateLimits__Uploads__PermitLimit: "100000"
       # Un código de un solo uso no se reutiliza y el E2E no espera 30 s entre inicios de sesión: ventana ancha solo aquí.
       Auth__TotpWindowSteps: "120"
       # Aviso de orden completada (028.6): al receptor simulado de este compose (nombre sin punto, por eso http es válido), con un secreto de prueba.
