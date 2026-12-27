@@ -1,4 +1,4 @@
-import { expect } from "@playwright/test";
+import { expect, request } from "@playwright/test";
 import type { APIResponse, Locator, Page } from "@playwright/test";
 
 const API_URL = process.env.E2E_API_URL ?? "http://localhost:5080";
@@ -44,6 +44,30 @@ export class VisitorLimitsPage {
 
   async release(id: string) {
     await this.page.request.delete(`${API_URL}/v1/visits/holds/${id}`);
+  }
+
+  /**
+   * 028.95: un visitante sin cookie (cada petición es un contexto nuevo, como quien borra sus cookies). Todo el E2E sale de una sola
+   * dirección, así que estas peticiones cuentan contra el tope de apartados por dirección.
+   */
+  async holdWithoutCookie(date: string, start: string): Promise<{ status: number; id?: string; code?: string; message?: string }> {
+    const anonymous = await request.newContext();
+    try {
+      const response = await anonymous.post(`${API_URL}/v1/visits/holds`, { data: { ...POINT, date, start } });
+      // El cuerpo se lee antes de cerrar el contexto.
+      return { status: response.status(), ...((await response.json()) as { id?: string; code?: string; message?: string }) };
+    } finally {
+      await anonymous.dispose();
+    }
+  }
+
+  async releaseWithoutCookie(id: string) {
+    const anonymous = await request.newContext();
+    try {
+      await anonymous.delete(`${API_URL}/v1/visits/holds/${id}`);
+    } finally {
+      await anonymous.dispose();
+    }
   }
 
   /** El código y el mensaje de una respuesta de error de la API. */
